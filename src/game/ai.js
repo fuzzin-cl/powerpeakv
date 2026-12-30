@@ -21,9 +21,9 @@ export class AI {
   fit(p, d) {
     const f = this.f, K = f.kit.s, last = f.hp < HP * .22 && (f.tier > 3 || f.rage < 50) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
     const cast = () => { const n = any(sp); return go(n, ({ tk: 1.1, drain: 2.6 }[n] || .35) * (.8 + R() * .5)); }, sp = K.filter(t => USE[t]?.(f, d) && ready(f, t)); if (sp.length && p !== 'charge' && R() < .34) return cast();
-    if (p === 'rush' && f.ki > 30) { if (last && K.includes('self') && R() < .3) return go('self', 3); if (K.includes('nova') && d < f.novaR(1) * .6 && R() < .14) return go('nova', .5 + R()); if (K.includes('after') && !f.mask && d < 60 && R() < .08) return go('after', .3); } // the close-range ones
-    if (!TECH[p]) return p; const ki = K.filter(t => TECH[t].k === 'ki'), has = K.includes(p); if (!ki.length) return sp.length ? cast() : go('rush', 1.5); let n = has && R() < .5 ? p : any(ki); const ok = { nova: d < f.novaR(1) * .8, mouth: d < f.T.reach * .4, finger: d > 12, after: !f.mask && d < 90, self: last }[n] ?? true; if (!ok) n = has ? p : 'strafe';
-    if (n !== p) this.t = { nova: .7 + R() * 1.3, finger: .4 + R() * 1.4, mouth: 1.3, self: 3, after: .3, orb: .9 + R() * 1.4, beam: 1 + R() * .9, disc: .7 + R() * 1.6 }[n] ?? this.t; return n;
+    if (p === 'rush' && f.ki > 30) { if (last && K.includes('self') && R() < .3) return go('self', 3); if (K.includes('nova') && d < f.novaR(1) * .6 && R() < .14) return go('nova', .5 + R()); if (K.includes('volley') && d < 40 && R() < .16) return go('volley', .3 + R() * .8); if (K.includes('after') && !f.mask && d < 60 && R() < .08) return go('after', .3); } // the close-range ones
+    if (!TECH[p]) return p; const ki = K.filter(t => TECH[t].k === 'ki'), has = K.includes(p); if (!ki.length) return sp.length ? cast() : go('rush', 1.5); let n = has && R() < .5 ? p : any(ki); const ok = { nova: d < f.novaR(1) * .8, mouth: d < f.T.reach * .4, finger: d > 12, after: !f.mask && d < 90, self: last, volley: d < 60, mine: d < 80, snare: d < 150 && !(f.target.freeT > f.G.time), rain: d > 15, guide: d > 25 }[n] ?? true; if (!ok) n = has ? p : 'strafe';
+    if (n !== p) this.t = { nova: .7 + R() * 1.3, finger: .4 + R() * 1.4, mouth: 1.3, self: 3, after: .3, orb: .9 + R() * 1.4, beam: 1 + R() * .9, disc: .7 + R() * 1.6, volley: .4 + R(), swarm: .4, guide: 2 + R() * 2, rain: 1, mine: .5, snare: .3 }[n] ?? this.t; return n;
   }
   pick(d) { const p = this.fit(this.choose(d), d), G = this.f.G; if (p === 'rush' && this.f.target.launch <= 0 && G.fighters.length > 2 && R() < .65 && G.ais.some(a => a !== this && a.f.team === this.f.team && a.plan === 'rush' && a.f.target === this.f.target && a.f.hp > 0)) { this.t = .8 + R(); return this.f.ki > 40 && R() < .6 ? this.fit('blast', d) : 'strafe'; } return p; } // take turns instead of piling on
   choose(d) {
@@ -35,7 +35,7 @@ export class AI {
   }
   threat(d) { // something worth reacting to, once per attack
     const f = this.f, G = f.G, t = f.target; if (t.act && (t.act.n === 'punch' || t.act.n === 'smash') && d < 15 && !t.act.hit) return t.act; if (t.act?.n === 'lunge' && d < 18 && !t.act.hit) return t.act; if (t.act?.n === 'slash' && d < 50 && !t.act.hit) return t.act; if (isBeam(t.act) && t.act.go && _a.copy(f.p).sub(t.p).normalize().dot(t.aim) > .97) return t.act;
-    for (const s of G.shots) if (s.own.team !== f.team && !s.hold && !s.open && !s.dead) { _a.copy(f.p).sub(s.m.position); const q = _a.length(); if (s.k === 'ghost') { if (q < 9) return s; continue; } if (q < 55 + s.s * 6 && _a.dot(s.d) / q > .9) return s; } return null;
+    for (const s of G.shots) if (s.own.team !== f.team && !s.hold && !s.open && !s.dead && s.x !== 'mine') { _a.copy(f.p).sub(s.m.position); const q = _a.length(); if (s.k === 'ghost') { if (q < 9) return s; continue; } if (q < 55 + s.s * 6 && _a.dot(s.d) / q > .9) return s; } return null;
   }
   spots(o) { const f = this.f, eye = f.chest(new V()), to = o.chest(new V()).sub(eye), d = to.length(); return !unseen(o, f) && d < SIGHT && (d < NEAR || to.dot(f.aim) > d * CONE) && f.G.clear(eye, o); }
   look(dt) { // keeps f.target / f.locked honest: only someone it has seen, and only while it can keep track of them
@@ -73,6 +73,7 @@ export class AI {
     if (!t) { this.hunt(dt); if (f.web > 0) I.dash = true; return this.hop(dt); } const to = _b.copy(t.p).sub(f.p), d = to.length(); to.divideScalar(d);
     const tb = t.act; if (tb && (tb.n === 'nova' && !tb.go && d < t.novaR(1) || tb.n === 'self' && d < t.selfR) && tb !== this.seen && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = d < 30 && R() < .5 ? 'rush' : 'back'; this.t = 1.6; } }
     const an = ['beam', 'mouth'].find(n => f.kit.s.includes(n)); if (an && isBeam(tb) && !tb.go && tb !== this.seen && d > 22 && f.ki > 25 && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = an; this.t = 2.4; } }
+    if (t.bound > .5 && this.plan !== 'rush' && !f.act) { this.plan = 'rush'; this.t = 1.5; } // caught in a ring: go and hit them
     const th = this.threat(d); if (th && th !== this.seen) { this.seen = th; const r = R(); if (th.k === 'ghost' && r < .4 + this.L.dodge) { I.punch = true; return; } if (f.kit.h === 'ward' && !f.act && ready(f, 'ward') && R() < this.L.guard + this.L.dodge) { I.smash = true; return; } if (r < this.L.dodge) { I.move.crossVectors(to, up).multiplyScalar(this.side); I.vanish = true; return; } if (r < this.L.dodge + this.L.guard) this.g = .35 + R() * .5; }
     if (this.g > 0) { this.g -= dt; if (!f.act) { I.guard = true; return; } }
     if (f.mask && f.mask !== this.mk) { this.mk = f.mask; if (R() < .75) { this.plan = 'back'; this.t = 1 + R() * 1.6; } } // scatters along with its own copies

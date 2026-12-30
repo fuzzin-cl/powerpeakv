@@ -15,6 +15,12 @@ export const TECH = {
   beam: { n: 'BEAM', k: 'ki', h: 'beam', d: 'Hold to keep firing. Long two-handed beam that carves whatever it touches. Can clash.', cost: 10, hold: 1 },
   disc: { n: 'CUTTING DISC', k: 'ki', h: 'cutting disc', d: 'Hold to grow, release to throw. Spinning blade that slices buildings and splits the ground.', cost: 12, hold: 1 },
   orb: { n: 'CHARGED SPHERE', k: 'ki', h: 'charged sphere', d: 'Hold to grow, release to throw. Slow and enormous. Drags people into the ground with it.', cost: 22, hold: 1 },
+  volley: { n: 'SCATTER SHOT', k: 'ki', h: 'scatter shot', d: 'Hold to charge, release. A cone of up to 14 blasts at once. Brutal up close.', cost: 14, hold: 1 },
+  swarm: { n: 'SEEKER SWARM', k: 'ki', h: 'seeker swarm', d: 'Shots fan out sideways, then curve in and chase one rival. Weak alone, hard to shake.', cost: 18 },
+  guide: { n: 'GUIDED SPHERE', k: 'ki', h: 'steer a sphere', d: 'Hold to steer it with your eyes while you keep moving, release to blow it up. Drains energy.', cost: 16, hold: 1 },
+  rain: { n: 'SKY RAIN', k: 'ki', h: 'sky rain', d: 'Blasts pour down from the sky around your aim. Stops if you are hit.', cost: 24 },
+  mine: { n: 'KI MINES', k: 'ki', h: 'leave a ki mine', d: 'Leaves a floating charge that bursts when a rival comes near. Up to six at a time.', cost: 10 },
+  snare: { n: 'BINDING RING', k: 'ki', h: 'binding ring', d: 'Barely hurts, but holds a rival still for a moment. Vanishing breaks it.', cost: 18 },
   mouth: { n: 'MOUTH BLAST', k: 'ki', h: 'mouth blast', d: 'Hold, up to 2 seconds. Short, very wide beam you can fly with. Blows up where it ends. Can clash.', cost: 10, hold: 1 },
   nova: { n: 'FULL NOVA', k: 'ki', h: 'full nova', d: 'Hold to charge, release. Bursts out of you in every direction and wipes out incoming shots.', cost: 24, hold: 1 },
   finger: { n: 'PRECISION FINGER BLAST', c: 'FINGER BLAST', k: 'ki', h: 'finger blast', d: 'Hold to charge, release. Instant thin ray that drills through rock and people. A full charge ignores guard.', cost: 9, hold: 1 },
@@ -40,6 +46,6 @@ export function normKit(k) { // whatever came from storage or another player, ma
 export function randKit() { // for the computer: anything goes, as long as something reaches across a street
   if (R() < .35) { const p = Object.values(PRESETS); return normKit(p[R() * p.length | 0]); }
   const L = [...NAMES]; for (let i = L.length - 1; i > 0; i--) { const j = R() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; }
-  const s = L.slice(0, 4), far = ['blast', 'beam', 'orb']; if (!s.some(t => far.includes(t))) s[0] = far[R() * 3 | 0]; return normKit({ l: R() < .5 ? 'fist' : 'zap', h: ['smash', 'slash', 'ward'][R() * 3 | 0], s });
+  const s = L.slice(0, 4), far = ['blast', 'beam', 'orb', 'swarm', 'guide', 'rain']; if (!s.some(t => far.includes(t))) s[0] = far[R() * far.length | 0]; return normKit({ l: R() < .5 ? 'fist' : 'zap', h: ['smash', 'slash', 'ward'][R() * 3 | 0], s });
 }
 export const ready = (f, t) => { const S = TECH[t] || HEAVY[t]; return !(f.scd[t] > 0) && f.ki >= (S.cost || 0); };

@@ -18,10 +18,11 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 7. **Lighting** (done): moving time of day with sun, dusk, moon and lit windows, three-step sun shadows, coloured light from beams, spheres and auras, reflections on water and glass, light shafts, physically based roughness, metal and relief for every surface. Settings > Time of day fixes the hour
 8. **Techniques** (done): pick four of nine before every match and put them on `Q` `E` `F` `R`. New: mouth blast, full nova, precision finger blast, after images, self destruct. The computer brings a random four
 9. **Polish** (done): glazed arena floor with an inlaid star and reflections, molten craters that cool into cracked plates and light up what is around them, petals, fireflies and embers in the air, cheaper reflections, Settings > Graphics (automatic, high, medium, low)
-10. **Magic** (done): choose your arts before a match and mix freely. Left click: fists or zaps. Right click: smash, arc slash or ward. `Q` `E` `F` `R`: any four of the nine ki techniques and six spells (teleport, telekinesis, invisibility, drain, slow web, specters)
+10. **Magic** (done): choose your arts before a match and mix freely. Left click: fists or zaps. Right click: smash, arc slash or ward. `Q` `E` `F` `R`: any four of the fifteen ki techniques and six spells (teleport, telekinesis, invisibility, drain, slow web, specters)
 
 11. **Hearing and sensing** (done): every sound has a side, a distance and whatever stands in between, echoes in tunnels, craters and streets, other fighters' wind, charging and beams, and sense ki on `B`
 12. **Art style** (done): ink outlines and crisp drawn shadow edges in natural sunlight, on clean surfaces. Settings > Art style also has Original, Battle anime and Cinematic
+13. **More ki techniques** (done): scatter shot, seeker swarm, guided sphere, sky rain, ki mines, binding ring. Shots that behave differently carry `x` in `G.shots`
 
 ![Before and after](screenshots/s6-1-before-after.jpg)
 ![Lighting, before and after](screenshots/s7-1-before-after.jpg)
