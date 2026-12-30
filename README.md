@@ -61,7 +61,7 @@ From the second form on you can fly to both. They have fixed places over the sta
 ## Split screen and controllers
 Split screen on the title menu: two players side by side, each on keyboard and mouse or a controller (at least one controller). Versus, together, two on two, free-for-all. Swap sides with the button there or in the pause menu, `F2`, or View on a controller; it is remembered. The planet breaking up, transformations in versus, and clashes between the two players take the whole screen for a moment.
 
-Controllers also work alone, online and in the menus: sticks move and look, A up, RB down, X light, Y heavy, LB + X / Y / B / A techniques, RT dash, LT guard, B vanish, R3 lock on, d-pad up transform, down charge, left sense ki, right grab, Menu pause.
+Controllers also work alone, online and in the menus: sticks move and look, A up, RB down, X light, Y heavy, LB + X / Y / B / A techniques, RT dash, LT guard, B vanish, R3 lock on, d-pad up transform, down charge, left sense ki, right grab, Menu pause. The line under Settings shows whether the browser sees a controller. If Windows sees it but the browser does not, close the browser completely and reopen it. Keys and clicks that Steam's desktop layout makes from the controller are ignored (`noCopies`).
 
 `src/game/pads.js` turns buttons into the keyboard's key codes. In `main.js` each person at this computer has a `View` (fighter, camera, HUD, `Post`). `me`, `cam`, `cs`, `G.me` and `G.hud` belong to the current view: use `each(fn)` for all, `G.mine(f, fn)` for the owner of a fighter, and `H(sel)` instead of `$` for anything in the HUD.
 

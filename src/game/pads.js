@@ -5,11 +5,11 @@ const HOLD = { 2: 'm0', 3: 'm2', 0: 'Space', 5: 'KeyC', 7: 'ShiftLeft', 6: 'KeyG
 export const PADCAP = ['X', 'Y', 'LB+X', 'LB+Y', 'LB+B', 'LB+A'], PADHELP = [['L STICK', 'move'], ['R STICK', 'look / aim'], ['A', 'jump, fly up'], ['RB', 'fly down'], ['RT hold', 'sprint / dash'], ['LT hold', 'guard'], ['B', 'vanish'], ['R3', 'lock on / off'], ['D-PAD UP', 'transform, when the pink bar is full'], ['D-PAD DOWN hold', 'charge energy'], ['D-PAD LEFT', 'sense ki'], ['D-PAD RIGHT / L3', 'grab. Grabbed? mash X'], ['VIEW', 'swap sides (split screen)'], ['MENU', 'pause']];
 const stick = (x = 0, y = 0) => { const l = Math.hypot(x, y); if (l < DEAD) return [0, 0]; const k = Math.min(1, (l - DEAD) / (1 - DEAD)) / l; return [x * k, y * k]; };
 export class Pad {
-  constructor(i) { this.i = i; this.was = []; this.map = {}; this.move = [0, 0]; this.look = [0, 0]; this.code = {}; this.on = false; this.act = 0; this.arm = false; }
+  constructor(i) { this.i = i; this.was = []; this.map = {}; this.move = [0, 0]; this.look = [0, 0]; this.code = {}; this.on = false; this.act = 0; this.arm = false; this.at = []; this.last = -1; }
   read(g) { // returns what was pressed just now
     this.on = !!g; if (!g) { this.code = {}; this.map = {}; this.move = [0, 0]; this.look = [0, 0]; this.was = []; return []; }
     const b = i => { const q = g.buttons[i]; return !!q && (q.pressed || q.value > .35); }, hit = []; this.move = stick(g.axes[0], g.axes[1]); this.look = stick(g.axes[2], g.axes[3]); this.g = g;
-    for (let i = 0; i < 16; i++) { const d = b(i); if (d && !this.was[i]) { hit.push(i); this.map[i] = b(4) && TECH[i] || HOLD[i]; } else if (!d) this.map[i] = null; this.was[i] = d; } // LB decides at the moment of pressing, so a technique stays held after you let go of LB
+    for (let i = 0; i < 16; i++) { const d = b(i); if (d && !this.was[i]) { hit.push(i); this.last = i; this.map[i] = b(4) && TECH[i] || HOLD[i]; } else if (!d) this.map[i] = null; if (d) this.at[i] = performance.now(); this.was[i] = d; } // LB decides at the moment of pressing, so a technique stays held after you let go of LB
     if (!this.was.some(Boolean)) this.arm = true; this.code = {}; if (this.arm) for (const i in this.map) if (this.map[i]) this.code[this.map[i]] = 1; if (hit.length || this.move[0] || this.move[1] || this.look[0] || this.look[1]) this.act = performance.now(); return hit;
   }
   tap(i) { return this.was[4] && TECH[i] ? null : TAP[i]; }
@@ -17,9 +17,22 @@ export class Pad {
   key(c) { const m = this.move; return c === 'KeyW' ? Math.max(0, -m[1]) : c === 'KeyS' ? Math.max(0, m[1]) : c === 'KeyA' ? Math.max(0, -m[0]) : c === 'KeyD' ? Math.max(0, m[0]) : this.code[c] || 0; }
   rumble(k) { const n = performance.now(); if (n - (this.rt || 0) < 90) return; this.rt = n; try { this.g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 90 + 160 * k, strongMagnitude: Math.min(1, k), weakMagnitude: Math.min(1, k * .7) })?.catch?.(() => { }); } catch { } }
 }
-export const pads = [0, 1, 2, 3].map(i => new Pad(i));
+export const pads = [0, 1, 2, 3, 4, 5, 6, 7].map(i => new Pad(i));
 export const live = () => pads.filter(p => p.on);
 export function poll(each) { const L = navigator.getGamepads?.() || []; for (const p of pads) { const g = L[p.i], hit = p.read(g?.connected ? g : null); if (p.on) each(p, hit); } }
+
+// Steam's desktop layout (and similar tools) also types and clicks for the controller: B sends Escape, a trigger clicks, and so on. The game already heard the button itself,
+// so the copy is dropped before anything else sees it; otherwise B would pause and MENU would pause and resume at once. mouseToo(): false while somebody plays with the real mouse
+const COPY = { Escape: [1, 9, 8], Enter: [0], NumpadEnter: [0], Tab: [8, 9], Space: [0, 2], Backspace: [2], ArrowUp: [12], ArrowDown: [13], ArrowLeft: [14], ArrowRight: [15] };
+const down = L => { const now = performance.now(), G = navigator.getGamepads?.() || []; return pads.some(p => p.on && L.some(i => now - (p.at[i] ?? -1e9) < 250 || G[p.i]?.buttons[i]?.pressed || G[p.i]?.buttons[i]?.value > .1)); };
+const tilt = c => pads.some(p => p.on && (c === 'ArrowUp' ? p.move[1] < 0 : c === 'ArrowDown' ? p.move[1] > 0 : c === 'ArrowLeft' ? p.move[0] < 0 : p.move[0] > 0));
+export function noCopies(mouseToo) {
+  const drop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  addEventListener('keydown', e => { const L = COPY[e.code]; if (L && !(e.code === 'Space' && !mouseToo()) && (down(L) || e.code.startsWith('Arrow') && tilt(e.code))) drop(e); }, true);
+  for (const k of ['mousedown', 'click']) addEventListener(k, e => { if (e.isTrusted && e.detail > 0 && mouseToo() && down([6, 7, 10, 11])) drop(e); }, true); // a click made by our own menu code is not trusted
+}
+const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'L3', 'R3', 'D-PAD UP', 'D-PAD DOWN', 'D-PAD LEFT', 'D-PAD RIGHT'];
+export const status = () => live().map((p, i) => `CONTROLLER ${i + 1}: ` + (p.g?.mapping === 'standard' ? p.last < 0 ? 'READY' : 'WORKING, LAST BUTTON ' + NAMES[p.last] : 'UNKNOWN LAYOUT, BUTTONS MAY BE MIXED UP')).join('  /  ') || 'NO CONTROLLER YET: CLICK THE PAGE, THEN PRESS A BUTTON ON IT.\nSTILL NOTHING? EXIT STEAM, THEN CLOSE THE BROWSER COMPLETELY AND OPEN IT AGAIN';
 
 // ---- menus: d-pad or left stick moves to the nearest thing in that direction, A presses it, B goes back
 const REP = {}, DIRS = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };

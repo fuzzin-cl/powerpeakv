@@ -23,7 +23,7 @@ import { NAMES as TECHS, SLOTS, isBeam, normKit, randKit } from './game/tech.js'
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
 import { stepMirage, wake } from './game/mirage.js';
 import { Net } from './game/net.js';
-import { poll, pads, menu, live } from './game/pads.js';
+import { poll, pads, menu, live, noCopies, status } from './game/pads.js';
 import { upAt, onMoon, height, away, moon, sun, pull, placeOrbs, sunGap, SUN_R, MOON_R } from './world/gravity.js';
 import { Moon, Sun, moonMaterial } from './world/orbs.js';
 import { R0, LAVA_R, CORE_R, CITY_R, ARENA, ARENA_D, APRON, arenaDist } from './world/heightfield.js';
@@ -342,9 +342,11 @@ function tap(c) {
 }
 const kbv = () => G.views.find(v => v.src === 'kb' || v.src === 'any'); // who has the keyboard and mouse, if anybody
 const fighting = () => ['fight', 'ready'].includes(G.phase) && !G.paused && !document.body.classList.contains('paused') && !document.body.classList.contains('picking');
-function control(dt) { // controllers, every frame, also in menus
-  const B = document.body.classList; poll((p, hit) => {
-    if (hit.length || p.move[0] || p.move[1]) { if (!B.contains('pad')) { B.add('pad'); ui.device(); } } if (hit.includes(9)) { if (B.contains('paused')) { ui.resume(); p.hold(); } else if (fighting()) ui.pause(); return; }
+noCopies(() => !G.split || !G.views.some(v => v.src === 'kb'));
+let padT = 0; function control(dt) { // controllers, every frame, also in menus
+  const B = document.body.classList; if ((padT -= dt) < 0) { padT = .15; const s = status(); for (const e of document.querySelectorAll('.padst')) if (e.textContent !== s) e.textContent = s; }
+  poll((p, hit) => {
+    if (hit.length || p.move[0] || p.move[1]) { if (!B.contains('pad')) { B.add('pad'); ui.device(); if (!G.split && fighting()) ui.lock(); } } if (hit.includes(9)) { if (B.contains('paused')) { ui.resume(); p.hold(); } else if (fighting()) ui.pause(); return; }
     if (!fighting()) { p.hold(); menu(p, hit, () => ui.back()); return; } const v = G.views.find(v => v.src === 'any' || v.src === 'pad' + p.i); if (!v || !p.arm) return;
     on(v, () => { const [x, y] = p.look, k = 3 * G.set.stick * dt; if (x || y) { cs.yaw -= x * Math.abs(x) ** .6 * k; const m = Math.max(1.45, Math.abs(cs.pitch)); cs.pitch = THREE.MathUtils.clamp(cs.pitch - y * Math.abs(y) ** .6 * k * .75 * (G.set.invert ? -1 : 1), -m, m); }
       for (const i of hit) { const c = p.tap(i); if (c) tap(c); if (i === 2 || i === 0) tap('Mash'); } });
