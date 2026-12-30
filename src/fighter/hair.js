@@ -27,15 +27,22 @@ const STYLES = {
   ].map(a => guide(a[0], a[1], v(a[2], a[3], a[4]), a[5], v(a[6], a[7], a[8]), a[9])) },
   // lifted flame
   hairB: { n: 18000, w: .0014, ink: .8, push: .15, make: () => { const g = [], r = rng(11); rings(g, r, [[1, 90, 1, .0, .40], [7, 66, 1, .34, .37], [10, 42, .95, .62, .30], [11, 18, .70, .85, .22], [6, -12, -.25, .8, .17, 1]]); temples(g, .15); bangs(g, [[-30, -.55, .185], [6, .12, .125], [32, .60, .160]]); return g; } },
-  // long swept mane: a few big clean locks, full fringe, side locks, coloured tips
-  hairC: { n: 32000, w: .00115, ink: .8, push: .24, clean: 1, make: () => [ // root (from skull centre), direction, length, bend
-    [0, .137, .02, .02, .82, -.50, .50, 0, -.08, -.20], [.05, .124, .01, .30, .74, -.56, .48, .02, -.12, -.18], [-.05, .124, .01, -.28, .78, -.50, .52, -.02, -.12, -.18],
-    [0, .132, -.04, .05, .55, -.80, .66, 0, -.16, -.12], [.075, .102, -.02, .48, .52, -.70, .56, .02, -.17, -.12], [-.075, .102, -.02, -.50, .50, -.70, .58, -.02, -.17, -.12],
-    [.03, .092, -.09, .20, .30, -.80, .98, -.01, -.27, .06], [-.04, .082, -.09, -.24, .26, -.80, 1.04, .01, -.27, .06], [.10, .052, -.05, .62, .16, -.62, .86, -.05, -.26, .03], [-.10, .052, -.05, -.64, .18, -.60, .88, .05, -.26, .03],
-    [.08, -.01, -.08, .44, -.16, -.66, .98, -.05, -.22, .06], [-.08, -.01, -.08, -.44, -.12, -.66, .95, .05, -.22, .06], [0, -.01, -.11, .02, -.12, -.80, 1.10, 0, -.24, .08], [.045, .035, -.115, .20, -.02, -.72, 1.06, 0, -.27, .08], [-.045, .035, -.115, -.20, -.02, -.72, 1.08, 0, -.27, .08], [.05, -.07, -.09, .22, -.50, -.60, .85, 0, -.14, .06], [-.05, -.07, -.09, -.22, -.50, -.60, .85, 0, -.14, .06],
-    [.066, .088, .098, .50, .30, .62, .195, .045, -.20, -.03], [.026, .094, .112, .16, .34, .74, .180, .03, -.27, -.02], [-.02, .095, .113, -.20, .34, .74, .220, -.055, -.27, -.03], [-.066, .088, .098, -.60, .26, .56, .200, -.035, -.21, -.03], [.10, .074, .058, .74, .10, .36, .230, .01, -.21, 0], [-.102, .070, .056, -.78, .06, .34, .230, -.01, -.21, 0],
-    [.118, .02, .036, .36, -.86, .30, .52, -.05, -.02, .02], [-.118, .02, .036, -.36, -.86, .30, .48, .05, -.02, .02],
-  ].map(a => ({ root: v(a[0] / .125, a[1] / .15, a[2] / .134).normalize(), d: v(a[3], a[4], a[5]).normalize(), len: a[6], curl: v(a[7], a[8], a[9]).divideScalar(.28), tufts: 2 })) },
+  // crown and comet: tall swept crest, forelock, and a layered mane of broad locks that fall, then flick out, over a coloured under-layer
+  hairC: { n: 32000, w: .00115, ink: .8, push: .24, clean: 1, make: () => { const g = [], both = f => { f(-1); f(1); };
+    // lock: root az/el, then control points relative to the root, swell in the middle, streak flag, sub-tufts
+    const lock = (az, el, a, b, c, fat = 1.6, streak = 0, tufts = 2) => { const A = v(...a), T = v(...c); g.push({ ...guide(az, el, A.clone(), T.length(), v(0, 0, 0), streak, tufts), pts: [A, v(...b), T], fat }); };
+    // crest, swept towards +x with uneven spikes
+    lock(4, 64, [.00, .21, .02], [.06, .42, -.12], [.17, .56, -.42], 3.0); lock(-42, 60, [-.09, .16, .01], [-.12, .31, -.10], [-.05, .45, -.34], 2.6); lock(46, 58, [.10, .14, 0], [.24, .24, -.10], [.38, .31, -.32], 2.6);
+    lock(180, 76, [.01, .20, -.13], [.06, .33, -.36], [.16, .38, -.70], 3.0); lock(-88, 52, [-.14, .09, -.03], [-.26, .17, -.16], [-.27, .30, -.40], 2.6); lock(92, 48, [.15, .06, -.04], [.31, .08, -.18], [.47, .11, -.44], 2.6);
+    lock(-136, 52, [-.12, .08, -.16], [-.23, .11, -.40], [-.23, .23, -.72], 3.0); lock(138, 50, [.12, .08, -.16], [.27, .06, -.38], [.42, .07, -.68], 3.0); lock(-102, 24, [-.13, .00, -.07], [-.24, -.07, -.21], [-.36, .00, -.44], 2.6); lock(104, 20, [.14, -.02, -.07], [.25, -.16, -.20], [.41, -.17, -.42], 2.6);
+    // mane: upper layer, then the longer coloured one below. The upper locks overlap into one sheet that splits at the ends
+    lock(176, 32, [0, .06, -.24], [.03, -.36, -.40], [.12, -.60, -.78], 7); lock(-150, 28, [-.09, .05, -.21], [-.16, -.40, -.34], [-.19, -.70, -.64], 6.5); lock(148, 26, [.10, .04, -.20], [.21, -.34, -.33], [.38, -.50, -.66], 6.5);
+    lock(-126, 14, [-.13, .00, -.12], [-.25, -.40, -.20], [-.35, -.58, -.46], 5); lock(126, 12, [.13, 0, -.12], [.27, -.38, -.20], [.46, -.52, -.44], 5);
+    lock(180, -6, [0, -.06, -.18], [.02, -.72, -.24], [.12, -1.04, -.66], 7, 1); lock(-154, -4, [-.07, -.05, -.17], [-.14, -.72, -.20], [-.12, -1.10, -.54], 6.5); lock(154, -4, [.07, -.05, -.17], [.17, -.64, -.20], [.35, -.90, -.54], 6.5); both(s => lock(s * 124, -6, [s * .10, -.05, -.09], [s * .20, -.48, -.12], [s * .30 + .05, -.76, -.34], 4.5, 1));
+    // fringe swept to one side, side locks
+    lock(-14, 48, [.05, .09, .10], [.16, .02, .15], [.17, -.13, .08], 1.7); lock(14, 46, [.07, .07, .09], [.17, 0, .12], [.21, -.13, .03], 1.7); lock(40, 42, [.09, .05, .06], [.18, -.01, .07], [.21, -.16, -.02], 1.6);
+    lock(-34, 46, [-.05, .08, .08], [-.12, .01, .13], [-.10, -.17, .08], 1.7); lock(-56, 38, [-.08, .05, .05], [-.15, -.03, .07], [-.15, -.22, .03], 1.6); lock(3, 42, [0, .04, .06], [.03, -.03, .09], [.00, -.13, .05], 1.2, 1, 1);
+    both(s => lock(s * 82, 10, [s * .05, -.07, .02], [s * .06, -.22, .05], [s * .10, -.38, .09], 1.3, 0, 1)); return g; } },
 };
 function rings(g, r, defs) { defs.forEach(([n, el, up, out, len, back], k) => { for (let i = 0; i < n; i++) { const az = 360 * (i + .5 * (k % 2)) / n + (r() - .5) * 14, o = dirOf(az, 0); if (back && o.z > -.1) continue; g.push(guide(az, el, v(o.x * out, up, o.z * out - .22), len * (.86 + r() * .28), v(-o.x * .18, up > 0 ? .12 : -.3, -o.z * .18 - .30), r() < .15)); } }); }
 function bangs(g, l) { for (const [az, x, len] of l) g.push(guide(az, 40, v(x, .22, .8), len, v(x * .35, -1, -.10), 0, 3)); }
@@ -45,7 +52,7 @@ function temples(g, len) { for (const s of [-1, 1]) g.push(guide(s * 76, 4, v(s 
 const cache = {};
 function build(name) {
   if (cache[name]) return cache[name]; const S = STYLES[name], G = S.make(), r = rng(97), rows = [], q = new V(), rv = () => new V(r() - .5, r() - .5, r() - .5).multiplyScalar(2);
-  G.forEach((g, i) => { g.base = scalp(g.root); g.c1 = g.base.clone().addScaledVector(g.d, g.len / 3); g.c2 = g.base.clone().addScaledVector(g.d, g.len * 2 / 3).addScaledVector(g.curl, g.len / 3); g.tip = g.base.clone().addScaledVector(g.d, g.len).addScaledVector(g.curl, g.len); g.sh = hash(i + 3);
+  G.forEach((g, i) => { g.base = scalp(g.root); g.c1 = g.base.clone().addScaledVector(g.d, g.len / 3); g.c2 = g.base.clone().addScaledVector(g.d, g.len * 2 / 3).addScaledVector(g.curl, g.len / 3); g.tip = g.base.clone().addScaledVector(g.d, g.len).addScaledVector(g.curl, g.len); if (g.pts) [g.c1, g.c2, g.tip].forEach((p, k) => p.copy(g.base).add(g.pts[k])); g.sh = hash(i + 3);
     g.sub = [...Array(g.tufts)].map((_, k) => ({ at: rv().multiplyScalar(.035), off: rv().multiplyScalar(k ? .10 * g.len : 0), k: k ? .68 + r() * .26 : 1 })); });
   const clear = (p, k) => { q.copy(p).sub(C).divide(R); const l = q.length(); if (l < k) p.copy(q.multiplyScalar(k / l).multiply(R).add(C)); };
   for (let i = 0; rows.length < S.n && i < S.n * 6; i++) {
@@ -53,9 +60,9 @@ function build(name) {
     if (el < hairline(az) + (r() - .3) * 5) continue;
     let g = null, bd = 9; for (const c of G) { const e = 1 - d.dot(c.root) + r() * .012; if (e < bd) { bd = e; g = c; } }
     const p0 = scalp(d), off = p0.clone().sub(g.base); let s = g.sub[0]; bd = 9; for (const c of g.sub) { const e = c.at.distanceTo(off) + r() * .008; if (e < bd) { bd = e; s = c; } }
-    const stray = r() < (S.clean ? .006 : .035), k = s.k * (S.clean ? 1 - .34 * r() ** 2.2 : .93 + r() * .07) * (stray ? .8 : 1), loose = rv().multiplyScalar(stray ? g.len * .07 : g.len * .005);
+    const stray = r() < (S.clean ? .0015 : .035), k = s.k * (S.clean ? 1 - .34 * r() ** 2.2 : .93 + r() * .07) * (stray ? .8 : 1), loose = rv().multiplyScalar(stray ? g.len * .07 : g.len * .005);
     const at = (p, w, o) => p0.clone().lerp(p.clone().addScaledVector(off, w).addScaledVector(s.off, o), k);
-    const p1 = at(g.c1, .95, .1), p2 = at(g.c2, S.clean ? .74 : .46, .55).addScaledVector(loose, 1.5), p3 = at(g.tip, S.clean ? .03 : .015, 1).add(loose); p1.addScaledVector(d, .012); clear(p1, 1.19); clear(p2, 1.20); clear(p3, 1.15);
+    const p1 = at(g.c1, .95 * Math.max(1, (g.fat || 1) * .32), .1), p2 = at(g.c2, S.clean ? .74 * (g.fat || 1) : .46, .55).addScaledVector(loose, 1.5), p3 = at(g.tip, S.clean ? .03 : .015, 1).add(loose); p1.addScaledVector(d, .012); clear(p1, 1.19); clear(p2, 1.20); clear(p3, 1.15);
     const n = off.clone().addScaledVector(g.d, -off.dot(g.d)).normalize().multiplyScalar(.9).add(d).normalize(), kind = g.streak ? 1 : 0;
     rows.push([p0, S.w * (.7 + r() * .6), p1, p2, p3, n, r(), kind, g.sh, g.len]);
   }
@@ -95,7 +102,7 @@ export class Hair {
     this.mat = toon({
       side: THREE.DoubleSide, uniforms, vpars: PARS + 'varying vec4 vH; varying vec3 vT;', fpars: FP,
       vmain: `strand(uv.y); { vec4 q=ribbon(uv.x,uv.y,0.); mat3 m=mat3(modelViewMatrix); float s2=dot(m[0],m[0]); transformed=(q.xyz-modelViewMatrix[3].xyz)*m/s2; transformedNormal=normalize(m*hN); vH=vec4(uv.y,aN.w,aK.x,aK.y); vT=normalize(mat3(modelMatrix)*hT); }`,
-      color: `float t=vH.x,sd=vH.y; HT=1.-uClean; bool st=vH.z>.5||fract(sd*37.)>.985+uClean||uClean>.5&&t>.74+.16*sd; col=uPal[st?11:10]; edge=0.; vec3 base=col, V=normalize(cameraPosition-vW), T=normalize(vT); float ab=abs(vU.x); N=normalize(N+T*(ab-.5)*.30);
+      color: `float t=vH.x,sd=vH.y; HT=1.-uClean; bool st=vH.z>.5||fract(sd*37.)>.985+uClean||uClean>.5&&t>.80+.14*sd; col=uPal[st?11:10]; edge=0.; vec3 base=col, V=normalize(cameraPosition-vW), T=normalize(vT); float ab=abs(vU.x); N=normalize(N+T*(ab-.5)*.30);
 col*=mix(vec3(.50,.46,.62),vec3(1.),smoothstep(-.05,.42,t+sd*.12)); col*=.90+.18*vH.w; float f=fract(sd*7.); col*=f<.16?vec3(.60,.56,.72):f<.40?vec3(.84,.82,.90):vec3(1.); if(f>.86)col=min(col*1.16+.03,vec3(1.)); if(uClean>.5)col=mix(base*mix(vec3(.62,.58,.76),vec3(1.),smoothstep(0.,.22,t)),col,.38);
 vec3 H=normalize(uSun+V); float th=dot(T,H), sp=sqrt(max(0.,1.-th*th)); float hi=step(.968+.018*fract(sd*13.)+.016*ab*ab,sp)*step(.05,dot(N,H))*smoothstep(.12,.2,t); hi=mix(hi,smoothstep(.90,.915,dot(N,H)+(sd-.5)*.05),uClean); col=mix(col,min(col*1.35+.17,vec3(1.)),hi*.85);
 glow=uGlow*.45; hdr=uGlow*.28*hi; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); } if(uVeil>0.){ if(fract(sd*53.)>.22)discard; col=vec3(.66,.93,1.); glow=1.; edge=0.; hdr=.15; }` });
