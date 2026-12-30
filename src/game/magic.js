@@ -111,7 +111,7 @@ function blink(f) {
 function raise(f, a) { // pull something heavy out of the world
   const G = f.G, P = G.planet, i = a.cnt; let p = null, m = takePiece(G, f.p, 75, 11 + f.tier * 2), s; if (m) { s = Math.min(4.5, m.userData.piece * .55); p = m.position.clone(); }
   else { s = 1.5 + f.tier * .55; _a.randomDirection().cross(f.up).normalize().multiplyScalar(6 + R() * 12).add(f.p); const dn = _b.copy(f.up).negate(), g = P.raycast(_a, dn, 100); if (g >= 0) { p = _a.clone().addScaledVector(dn, g); if (g > 0) { P.sphere(p, Math.max(3.2, s * 1.5), .3); G.fx.dust(p, s * 1.4, 5, f.up); G.fx.rubble(p, f.up, s, 6, 18); } p.addScaledVector(f.up, s); } else if (P.broken) p = _a.randomDirection().multiplyScalar(16).add(f.p).clone(); else return false; } // among the fragments there is always something drifting by
-  a.held.push(spawn(G, 'rock', f, p, f.up, { s, ax: new V().randomDirection(), hold: true, i, pow: [3.5, 7, 12, 20, 30][f.tier], deb: m ? 1 : 0 }, m)); a.cnt++; sfx('stone'); f.shk(.15); return true;
+  a.held.push(spawn(G, 'rock', f, p, f.up, { s, ax: new V().randomDirection(), hold: true, i, pow: [3.5, 7, 12, 17, 23, 30][f.tier], deb: m ? 1 : 0 }, m)); a.cnt++; sfx('stone'); f.shk(.15); return true;
 }
 // one step of a magic attack in progress
 export function stepCast(f, a, dt) {

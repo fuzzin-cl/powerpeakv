@@ -29,12 +29,14 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 ## Start and forms
 Every match starts on foot in the arena: a flat white tile square, 240 m a side, on the grass next to the first city (`Planet.pickArena`, `ARENA` in `heightfield.js`). It is ordinary ground, so it breaks like everything else.
 
-| Form | Gains |
-| --- | --- |
-| 1 Ember | on the ground: run, sprint, jump (also off crater walls) |
-| 2 Kindled | flight, drilling through the ground |
-| 3 Heartflare | cruise speed |
-| 4 Stormcrest, 5 Worldbreaker | faster and stronger |
+| Form | Hair and aura | Gains |
+| --- | --- | --- |
+| Base | black, no flames | on the ground: run, sprint, jump (also off crater walls) |
+| 1 Awakened | black, blue-white flames | flight |
+| 2 Legendary | yellow | cruise speed, drilling through ground and buildings |
+| 3 Red, 4 God, 5 Supergod | red, cyan, white | faster and stronger |
+
+Every form, Base included, gets an outline aura while transforming, charging or using ki. Its thickness follows the ki bar.
 
 The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot. Once the planet has broken apart, or deep down a shaft, everyone floats.
 

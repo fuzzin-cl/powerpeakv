@@ -2,23 +2,24 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, U } from '../world/toon.js';
-import { Hair } from './hair.js';
+import { Hair, HALO_F } from './hair.js';
 const V = THREE.Vector3, D = Math.PI / 180;
 export const SCALE = 1.85, HIP = 1.02 * SCALE;
 const PAL = ['skin', 'face', 'shirt', 'jacket', 'trim', 'pants', 'sash', 'boot', 'wrap', 'scarf', 'hair', 'streak'];
 export const SKINS = {
-  hero: { skin: '#ffd9b8', shirt: '#3a3560', jacket: '#fff3dc', trim: '#ff7a3c', pants: '#3f55a8', sash: '#e8437f', boot: '#4a3b66', wrap: '#fff0e0', scarf: '#ef3f6e', hair: '#2c4a63', streak: '#ff8a5c', eye: '#1fa39a' },
-  rival: { skin: '#e9b48c', shirt: '#5a2438', jacket: '#4b3f7a', trim: '#7fe0c8', pants: '#e9dccb', sash: '#35b59a', boot: '#33284a', wrap: '#cfe9e2', scarf: '#2fb7b0', hair: '#f1e4d4', streak: '#8b5cf0', eye: '#d8562f' },
-  third: { skin: '#8f5b3e', shirt: '#20424a', jacket: '#ffcf4a', trim: '#2b2440', pants: '#5b3f8c', sash: '#ff7a3c', boot: '#2f2a44', wrap: '#f4e2c4', scarf: '#ff9a2e', hair: '#5a2f86', streak: '#ff9ad0', eye: '#c98a1c' },
-  fourth: { skin: '#f6cfc0', shirt: '#f1ece2', jacket: '#c8443a', trim: '#ffe08a', pants: '#2f4a44', sash: '#3f8f6a', boot: '#3a2a2a', wrap: '#e6d6c4', scarf: '#5fbf7a', hair: '#3f8a5a', streak: '#e8ffb0', eye: '#3a7ad8' },
+  hero: { skin: '#ffd9b8', shirt: '#3a3560', jacket: '#fff3dc', trim: '#ff7a3c', pants: '#3f55a8', sash: '#e8437f', boot: '#4a3b66', wrap: '#fff0e0', scarf: '#ef3f6e', hair: '#1d1b26', streak: '#2c2a3a', eye: '#1fa39a' },
+  rival: { skin: '#e9b48c', shirt: '#5a2438', jacket: '#4b3f7a', trim: '#7fe0c8', pants: '#e9dccb', sash: '#35b59a', boot: '#33284a', wrap: '#cfe9e2', scarf: '#2fb7b0', hair: '#1d1b26', streak: '#33284a', eye: '#d8562f' },
+  third: { skin: '#8f5b3e', shirt: '#20424a', jacket: '#ffcf4a', trim: '#2b2440', pants: '#5b3f8c', sash: '#ff7a3c', boot: '#2f2a44', wrap: '#f4e2c4', scarf: '#ff9a2e', hair: '#1d1b26', streak: '#3a2638', eye: '#c98a1c' },
+  fourth: { skin: '#f6cfc0', shirt: '#f1ece2', jacket: '#c8443a', trim: '#ffe08a', pants: '#2f4a44', sash: '#3f8f6a', boot: '#3a2a2a', wrap: '#e6d6c4', scarf: '#5fbf7a', hair: '#1d1b26', streak: '#22342e', eye: '#3a7ad8' },
 };
-// hair shape + colours per form. aura = [inner, outer], pow = the same for energy where aura is too pale
+// hair shape + colours per form; without col it is the fighter's own black hair, which does not glow. The first form has no flames, only the outline aura. aura = [inner, outer], pow = the same for energy where aura is too pale
 export const FORMS = [
-  { name: 'EMBER', hair: 'hairA', aura: ['#e8fbff', '#8fe4ff'], pow: ['#38e1ff', '#ff4fb0'] },
-  { name: 'KINDLED', hair: 'hairA', col: '#ffc21a', streak: '#fff2a6', eye: '#f0a010', aura: ['#fff3a8', '#ffc21a'] },
-  { name: 'HEARTFLARE', hair: 'hairB', col: '#ff4f94', streak: '#ffe08a', eye: '#ff2f86', aura: ['#ffb14d', '#ff2f86'] },
-  { name: 'STORMCREST', hair: 'hairB', col: '#19b8c9', streak: '#e9ffff', eye: '#12d3e6', aura: ['#7df3ff', '#2a8dff'] },
-  { name: 'WORLDBREAKER', hair: 'hairC', col: '#fbf6ff', streak: '#7de9ff', eye: '#b44dff', aura: ['#7df3ff', '#c63dff'] },
+  { name: 'BASE', hair: 'hairA', aura: ['#e8fbff', '#8fe4ff'], pow: ['#38e1ff', '#ff4fb0'] },
+  { name: 'AWAKENED', hair: 'hairA', aura: ['#eaf6ff', '#4468e8'] },
+  { name: 'LEGENDARY', hair: 'hairB', col: '#ffc21a', streak: '#fff2a6', eye: '#f0a010', aura: ['#fff3a8', '#ffc21a'] },
+  { name: 'RED', hair: 'hairB', col: '#e3202c', streak: '#ff9a6a', eye: '#e8283a', aura: ['#ff9a7a', '#e8121f'] },
+  { name: 'GOD', hair: 'hairB', col: '#19b8c9', streak: '#e9ffff', eye: '#12d3e6', aura: ['#7df3ff', '#2a8dff'] },
+  { name: 'SUPERGOD', hair: 'hairC', col: '#fbf6ff', streak: '#7de9ff', eye: '#b44dff', aura: ['#7df3ff', '#c63dff'] },
 ];
 let src = null;
 export async function loadFighter(gltf) { src = gltf; }
@@ -93,6 +94,26 @@ const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Quater
 // light the face like a smooth egg, so nose and eye sockets do not break the cel shading into blotches
 function roundNormals(g, head) { const p = g.attributes.position, n = g.attributes.normal, c = _a.copy(head); c.y += .135; for (let i = 0; i < p.count; i++) { _b.fromBufferAttribute(p, i).sub(c); _b.y *= .7; _b.normalize().multiplyScalar(4).add(_p3.fromBufferAttribute(n, i)).normalize(); n.setXYZ(i, _b.x, _b.y, _b.z); } }
 
+// one normal per point in space, however many faces meet there, so a fattened copy of the mesh has no cracks
+const SOFT = {};
+function softNormals(g, key) {
+  if (SOFT[key]) return SOFT[key]; const p = g.attributes.position, n = g.attributes.normal, m = new Map(), at = i => Math.round(p.getX(i) * 2000) + ',' + Math.round(p.getY(i) * 2000) + ',' + Math.round(p.getZ(i) * 2000), o = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const k = at(i), s = m.get(k) || [0, 0, 0]; s[0] += n.getX(i); s[1] += n.getY(i); s[2] += n.getZ(i); m.set(k, s); }
+  for (let i = 0; i < p.count; i++) { const s = m.get(at(i)), l = Math.hypot(...s) || 1; for (let j = 0; j < 3; j++) o[i * 3 + j] = s[j] / l; } return SOFT[key] = new THREE.BufferAttribute(o, 3);
+}
+// the outline aura: a fattened copy of the body in one flat colour, pushed behind it so only the rim shows. uOut: how much, uOW: width
+const HALO = { vertexShader: `#include <common>
+#include <skinning_pars_vertex>
+uniform float uTime,uOut,uOW;
+void main(){
+#include <beginnormal_vertex>
+#include <skinbase_vertex>
+#include <skinnormal_vertex>
+#include <begin_vertex>
+#include <skinning_vertex>
+vec4 q=modelViewMatrix*vec4(transformed,1.); vec3 n=normalize(normalMatrix*objectNormal),y=normalize(mat3(modelViewMatrix)*vec3(0.,1.,0.)); float k=max(uOW,-q.z*.0045)*uOut*(.85+.30*sin(position.y*13.-uTime*8.+position.x*8.)+.20*sin(position.y*29.-uTime*14.-position.z*17.))*(1.+.7*max(0.,dot(n,y)));
+q.xyz+=n*k+normalize(q.xyz)*.46; gl_Position=projectionMatrix*q; }`, fragmentShader: HALO_F };
+
 export class Model {
   constructor(skin = 'hero') {
     this.skin = SKINS[skin]; this.root = new THREE.Group(); this.inner = new THREE.Group(); this.inner.scale.setScalar(SCALE); this.root.add(this.inner);
@@ -103,7 +124,7 @@ export class Model {
     const bones = oldSk.bones.map(b => { const n = this.b[b.name], p = this.b[b.parent?.name]; n.position.copy(wp[b.name]); if (p) { n.position.sub(wp[b.parent.name]); p.add(n); } else this.inner.add(n); return n; });
     this.inner.position.y = 0; this.hip0 = this.b.hips.position.clone(); this.b.hips.position.set(0, 0, 0); this.off = wp.hips.clone();
     this.pal = PAL.map(k => new THREE.Color(this.skin[k] || '#ffffff')); this.pal[1] = this.pal[0]; this.canvas = faceCanvas(); this.faceTex = new THREE.CanvasTexture(this.canvas); this.faceTex.flipY = false; this.faceTex.anisotropy = 8;
-    this.uni = { uPal: { value: this.pal }, uFace: { value: this.faceTex }, uFlash: { value: 0 }, uGlow: { value: 0 }, uRim: { value: new THREE.Color() }, uRimK: { value: 0 }, uVeil: { value: 0 } };
+    this.uni = { uPal: { value: this.pal }, uFace: { value: this.faceTex }, uFlash: { value: 0 }, uGlow: { value: 0 }, uRim: { value: new THREE.Color() }, uRimK: { value: 0 }, uVeil: { value: 0 }, uTime: U.uTime, uOut: { value: 0 }, uOW: { value: .11 }, uOC: { value: new THREE.Color() } }; this.rim = [];
     this.mat = toon({
       uniforms: this.uni, vpars: 'attribute float aPal; varying float vP;', vmain: 'vP=aPal;', fpars: 'varying float vP; uniform vec3 uPal[12],uRim; uniform sampler2D uFace; uniform float uFlash,uGlow,uRimK,uVeil;',
       color: `int id=int(vP+.5); col=uPal[id]; edge=.35; if(id<2){ SH=vec3(.86,.64,.74); RO=.56; HT=.4; } else if(id==7||id==4){ RO=.36; } else { RO=.80; HT=.6; float wv=sin(vL.x*70.+vL.y*22.)*sin(vL.y*70.-vL.z*22.); N=bump(vW,N,wv*.006*smoothstep(26.,7.,distance(vW,cameraPosition))+tri(vL*.35,normalize(vLN)).g*.09); } SH*=1.+.55*uNight; if(id==1){ N=normalize(N+normalize(cameraPosition-vW)*.35+normalize(vW)*.25); vec4 t=texture2D(uFace,vU); col=mix(col,t.rgb/max(t.a,.01),t.a); glow=.12+t.a*.45; }
@@ -119,20 +140,23 @@ void main(){ vP=aPal;
 #include <begin_vertex>
 #include <skinning_vertex>
 vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*(aPal>.5&&aPal<1.5?.7:1.); q.xyz+=normalize(normalMatrix*objectNormal)*k; gl_Position=projectionMatrix*q; }`, fragmentShader: 'varying float vP; uniform vec3 uPal[12]; uniform float uVeil; void main(){ if(uVeil>0.)discard; gl_FragColor=vec4(uPal[int(vP+.5)]*vec3(.20,.15,.26)+vec3(.06,.03,.09),0.); }' });
+    this.halo = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.uni, ...HALO });
     const inv = bones.map(b => new THREE.Matrix4().makeTranslation(wp[b.name].clone().negate())); this.sk = new THREE.Skeleton(bones, inv); this.mesh = {};
     for (const n in groups) {
       const gs = groups[n].map(o => { const g = o.geometry.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k); const id = PAL.indexOf(o.material.name.split('.')[0]); if (id === 1) roundNormals(g, wp.head); g.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1)); return g; });
       const g = mergeGeometries(gs), mk = mat => { const s = new THREE.SkinnedMesh(g, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; this.inner.add(s); return s; };
       const a = mk(this.mat), o = mk(this.ink); a.castShadow = a.receiveShadow = true; this.mesh[n] = [a, o];
+      const h = new THREE.BufferGeometry(); for (const k of ['position', 'skinIndex', 'skinWeight']) h.setAttribute(k, g.attributes[k]); h.setAttribute('normal', softNormals(g, n)); h.setIndex(g.index); const hg = new THREE.Group(), s = mk(this.halo); this.inner.add(hg); s.geometry = h; hg.add(s); this.rim.push(s); this.mesh[n].push(hg); // in a group: the hand swap and the aura each switch their own
     }
     { // pointing finger, shown with the fist. The arm hangs 45 degrees out in the rest pose
       const g = new THREE.CapsuleGeometry(.0125, .075, 4, 10).rotateZ(-Math.PI / 4).translate(-.105, -.090, .022); g.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-      this.finger = new THREE.Group(); this.finger.scale.setScalar(1.17); /* HAND in blender/build_fighter.py */ this.finger.visible = false; for (const mt of [this.mat, this.ink]) { const o = new THREE.Mesh(g, mt); o.frustumCulled = false; this.finger.add(o); } this.b.hand_R.add(this.finger); }
-    this.hair = new Hair(this.b.head, this.uni);
+      this.finger = new THREE.Group(); this.finger.scale.setScalar(1.17); /* HAND in blender/build_fighter.py */ this.finger.visible = false; for (const mt of [this.mat, this.ink, this.halo]) { const o = new THREE.Mesh(g, mt); o.frustumCulled = false; this.finger.add(o); if (mt === this.halo) this.rim.push(o); } this.b.hand_R.add(this.finger); }
+    this.hair = new Hair(this.b.head, this.uni); this.rim.push(this.hair.rim); this.outline(0);
     this.cur = {}; for (const k in this.b) this.cur[k] = new THREE.Quaternion(); this.hipY = 0; this.scarf = null; this.expr = ''; this.blink = 2; this.setForm(0); this.setPose('stand'); this.open(false);
   }
   open(v) { if (this.isOpen === v) return; this.isOpen = v; for (const o of this.mesh.fist) o.visible = !v; for (const o of this.mesh.open) o.visible = v; }
-  setForm(i) { const f = FORMS[i]; this.form = i; this.hair.style(f.hair); this.pal[10].set(f.col || this.skin.hair); this.pal[11].set(f.streak || this.skin.streak); this.eye = f.eye || this.skin.eye; this.uni.uGlow.value = i ? .55 + i * .1 : 0; this.expr = ''; }
+  outline(k) { this.uni.uOut.value = k; for (const o of this.rim) o.visible = k > .05; }
+  setForm(i) { const f = FORMS[i]; this.form = i; this.hair.style(f.hair); this.pal[10].set(f.col || this.skin.hair); this.pal[11].set(f.streak || this.skin.streak); this.eye = f.eye || this.skin.eye; this.uni.uGlow.value = f.col ? .55 + i * .08 : 0; this.expr = ''; }
   face(e) { const k = e + this.eye; if (k === this.expr) return; this.expr = k; drawFace(this.canvas, e, this.eye); this.faceTex.needsUpdate = true; }
   setPose(n) { this.pose = n; }
   update(dt, t, { sharp = 12, run = 0, runT = 0, sway = 1 } = {}) {

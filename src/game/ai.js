@@ -19,7 +19,7 @@ export class AI {
   constructor(f, level = 'normal') { this.f = f; this.L = LEVELS[level]; this.plan = 'strafe'; this.t = 1; this.g = 0; this.seen = null; this.side = 1; this.esc = 0; this.tierT = 0; this.eyeT = 0; this.hideT = 0; this.lost = 0; this.scan = 0; this.goalT = 0; this.last = new V(); this.goal = new V(); this.mark = null; f.locked = true; }
   // swap a planned attack for something this fighter actually brought
   fit(p, d) {
-    const f = this.f, K = f.kit.s, last = f.hp < HP * .22 && (f.tier > 3 || f.rage < 50) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
+    const f = this.f, K = f.kit.s, last = f.hp < HP * .22 && (f.tier > 4 || f.rage < 50) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
     const cast = () => { const n = any(sp); return go(n, ({ tk: 1.1, drain: 2.6 }[n] || .35) * (.8 + R() * .5)); }, sp = K.filter(t => USE[t]?.(f, d) && ready(f, t)); if (sp.length && p !== 'charge' && R() < .34) return cast();
     if (p === 'rush' && f.ki > 30) { if (last && K.includes('self') && R() < .3) return go('self', 3); if (K.includes('nova') && d < f.novaR(1) * .6 && R() < .14) return go('nova', .5 + R()); if (K.includes('after') && !f.mask && d < 60 && R() < .08) return go('after', .3); } // the close-range ones
     if (!TECH[p]) return p; const ki = K.filter(t => TECH[t].k === 'ki'), has = K.includes(p); if (!ki.length) return sp.length ? cast() : go('rush', 1.5); let n = has && R() < .5 ? p : any(ki); const ok = { nova: d < f.novaR(1) * .8, mouth: d < f.T.reach * .4, finger: d > 12, after: !f.mask && d < 90, self: last }[n] ?? true; if (!ok) n = has ? p : 'strafe';
@@ -56,7 +56,7 @@ export class AI {
       if ((this.scan -= dt) <= 0) { this.side = R() < .5 ? -1 : 1; const a = Math.min(Math.PI, (90 + this.lost * 22) / 1000) * (.5 + .5 * R()), n = _a.copy(this.last).normalize(), ax = _b.randomDirection().cross(n).normalize(); this.goal.copy(n).applyAxisAngle(ax, a).multiplyScalar(1040); this.goalT = Math.max(8, a * 1000 / 60); } return;
     }
     const ray = _c.copy(tan).addScaledVector(up, climb * .5).normalize(); if (G.planet.raycast(f.p, ray, 60, 4) >= 0) climb = 1;
-    I.move.copy(tan).addScaledVector(up, climb).normalize(); I.dash = d > 70; if (f.flies && !G.planet.broken && el < ground - 12) { I.move.copy(up); I.dash = true; } // dig itself out
+    I.move.copy(tan).addScaledVector(up, climb).normalize(); I.dash = d > 70; if (f.drills && !G.planet.broken && el < ground - 12) { I.move.copy(up); I.dash = true; } // dig itself out
     f.aim.lerp(_c.copy(tan).addScaledVector(up, -.15).normalize().applyAxisAngle(up, Math.sin(G.time * 2) * .9), Math.min(1, dt * 5)).normalize();
   }
   update(dt) {
@@ -69,7 +69,7 @@ export class AI {
     }
     const up = f.up; if (t) f.aim.lerp(_b.copy(t.p).sub(f.p).normalize(), 1 - Math.exp(-this.L.aim * dt * (isBeam(f.act) && f.act.go ? .35 : 2.5))).normalize();
     if (f.stun > 0) { this.esc -= dt; if (this.esc <= 0) { this.esc = .3; if (f.ki > 30 && R() < this.L.escape) I.vanish = true; } return; }
-    if (f.rage >= 100 && f.tier < 4 && !f.act) { this.tierT += dt; if (this.tierT > .5 + this.L.think * 2) { this.tierT = 0; f.transform(); return; } }
+    if (f.rage >= 100 && f.tier < 5 && !f.act) { this.tierT += dt; if (this.tierT > .5 + this.L.think * 2) { this.tierT = 0; f.transform(); return; } }
     if (!t) { this.hunt(dt); if (f.web > 0) I.dash = true; return this.hop(dt); } const to = _b.copy(t.p).sub(f.p), d = to.length(); to.divideScalar(d);
     const tb = t.act; if (tb && (tb.n === 'nova' && !tb.go && d < t.novaR(1) || tb.n === 'self' && d < t.selfR) && tb !== this.seen && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = d < 30 && R() < .5 ? 'rush' : 'back'; this.t = 1.6; } }
     const an = ['beam', 'mouth'].find(n => f.kit.s.includes(n)); if (an && isBeam(tb) && !tb.go && tb !== this.seen && d > 22 && f.ki > 25 && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = an; this.t = 2.4; } }
