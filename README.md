@@ -15,8 +15,10 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 
 5. **Online** (done): rooms with a five-letter code, up to 4 players: versus, together against the computer, two on two, free-for-all
 6. **Looks**: light and nature (done): energy, lava and the sun glow, contact shadows, smooth ink lines, thick wind-blown grass, painted leafy trees
+7. **Lighting** (done): moving time of day with sun, dusk, moon and lit windows, three-step sun shadows, coloured light from beams, spheres and auras, reflections on water and glass, light shafts, physically based roughness, metal and relief for every surface. Settings > Time of day fixes the hour
 
 ![Before and after](screenshots/s6-1-before-after.jpg)
+![Lighting, before and after](screenshots/s7-1-before-after.jpg)
 
 ## Online
 On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
@@ -34,5 +36,6 @@ Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 - `fighter/model.js` rig, poses, face, forms; `game/fighter.js` movement + attacks (`TIERS` = destruction per form).
 - `game/ai.js` opponent brain, `LEVELS` = difficulty.
 - `game/cine.js` transformation scene, `game/clash.js` clashes, `game/doom.js` planet decay + break-up cutaway (`Planet.crack/split/drift` do the real fracturing).
+- `world/light.js` time of day, the three shadow sizes and the eight brightest energy lights; the surface shading itself is `toon()` in `world/toon.js` (`RO` roughness, `ME` metal, `bump()`, `relief()`, `mirror()`).
 - `game/ui.js` menus, `MODES`, settings; `G.start(mode, difficulty)` in `main.js` sets up a match. `game/music.js` score sequencer.
 - `game/post.js` ink outlines, speed lines, drawn impact frames. `public/dbg.js` console test helpers.

@@ -1,6 +1,7 @@
 // Title menu, pause, settings and results. The game itself only sees G.start / G.paused.
 import { FORMS } from '../fighter/model.js';
 import { makeRoom, goRoom } from './net.js';
+import { TIMES } from '../world/light.js';
 import { setVol, musicSet, pauseAudio, initAudio, sfx } from './audio.js';
 const $ = s => document.querySelector(s), B = document.body.classList;
 export const MODES = {
@@ -9,13 +10,13 @@ export const MODES = {
 };
 export const NETMODES = { versus: ['VERSUS', 'Players only, everyone for themselves.'], coop: ['TOGETHER', 'All players on one side against the computer.'], team: ['TWO ON TWO', 'Players split into two teams. The computer fills empty places.'], ffa: ['FREE-FOR-ALL', 'Four fighters, no sides. The computer fills empty places.'] }; const NAME = ['RENN', 'VOLKA', 'MIRU', 'TORREN'];
 export const DIFF = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', brutal: 'MERCILESS' }; const FORM_OF = { easy: 0, normal: 1, hard: 2, brutal: 4 };
-const SET = { music: ['Music', 0, 1, .7], sfx: ['Effects', 0, 1, .8], mouse: ['Mouse speed', .3, 2.5, 1], shake: ['Screen shake', 0, 1.4, 1] };
+const SET = { music: ['Music', 0, 1, .7], sfx: ['Effects', 0, 1, .8], mouse: ['Mouse speed', .3, 2.5, 1], shake: ['Screen shake', 0, 1.4, 1], time: ['Time of day', 0, 3, 0, TIMES] };
 let store = {}; try { store = JSON.parse(localStorage.wb || '{}'); } catch { } const save = () => { try { localStorage.wb = JSON.stringify(store); } catch { } };
 export class UI {
   constructor(G) {
     this.G = G; G.set = {}; for (const k in SET) G.set[k] = store[k] ?? SET[k][3]; this.mode = MODES[store.mode] ? store.mode : 'duel'; this.diff = DIFF[store.diff] ? store.diff : 'normal';
     $('#modes').innerHTML = Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}">${m.n}</button>`).join(''); $('#nmodes').innerHTML = Object.entries(NETMODES).map(([k, m]) => `<button data-net="${k}">${m[0]}</button>`).join(''); this.nmode = NETMODES[store.nmode] ? store.nmode : 'versus'; $('#code').addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') this.joinRoom(); }); $('#diffs').innerHTML = Object.entries(DIFF).map(([k, n]) => `<button data-diff="${k}">${n}</button>`).join('');
-    document.querySelectorAll('.sets').forEach(e => { e.innerHTML = Object.entries(SET).map(([k, s]) => `<label>${s[0]}<input type="range" data-set="${k}" min="${s[1]}" max="${s[2]}" step=".05"></label>`).join(''); });
+    document.querySelectorAll('.sets').forEach(e => { e.innerHTML = Object.entries(SET).map(([k, s]) => s[4] ? `<label>${s[0]}<select data-set="${k}">${s[4].map((n, i) => `<option value="${i}">${n}</option>`).join('')}</select></label>` : `<label>${s[0]}<input type="range" data-set="${k}" min="${s[1]}" max="${s[2]}" step=".05"></label>`).join(''); });
     document.addEventListener('input', e => { const k = e.target.dataset.set; if (k) { G.set[k] = store[k] = +e.target.value; save(); this.apply(); } });
     document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; initAudio(); this.apply(); const D = b.dataset; if (D.mode) this.pick(D.mode, this.diff); else if (D.diff) this.pick(this.mode, D.diff); else if (D.net) { if (G.net?.host) { store.nmode = this.nmode = D.net; save(); this.lobby(); } } else if (D.do) this[D.do](); sfx('guard'); });
     addEventListener('keydown', e => { const k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.code]; if (k && document.activeElement?.tagName !== 'INPUT' && (B.contains('inmenu') || B.contains('paused') || B.contains('results'))) { const L = [...document.querySelectorAll('button')].filter(b => b.offsetParent), i = L.indexOf(document.activeElement); L[(i + k + L.length) % L.length].focus(); e.preventDefault(); } }); addEventListener('keydown', e => { if (e.code !== 'Escape' && e.code !== 'KeyP' || e.repeat) return; if (B.contains('paused')) { if (!B.contains('wait')) this.resume(); } else if (!document.pointerLockElement) this.pause(); else if (e.code === 'KeyP') document.exitPointerLock(); });
