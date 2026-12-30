@@ -32,16 +32,21 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 ## Start and forms
 Every match starts on foot in the arena: a flat white tile square, 240 m a side, on the grass next to the first city (`Planet.pickArena`, `ARENA` in `heightfield.js`). It is ordinary ground, so it breaks like everything else. A tall stone spire stands outside each corner, on the lower stone step that runs round the floor (`APRON`) (`SPIRE` in `city.js`); it is cut, toppled and shattered like a building, but is not counted as one.
 
-| Form | Gains |
-| --- | --- |
-| 1 Ember | on the ground: run, sprint, jump (also off crater walls) |
-| 2 Kindled | flight, drilling through the ground |
-| 3 Heartflare | cruise speed |
-| 4 Stormcrest, 5 Worldbreaker | faster and stronger |
+| Form | Hair and aura | Gains |
+| --- | --- | --- |
+| Base | black, no flames | on the ground: run, sprint, jump (also off crater walls) |
+| 1 Awakened | black, blue-white flames | flight |
+| 2 Legendary | yellow | cruise speed, drilling through ground and buildings |
+| 3 Red, 4 God, 5 Supergod | red, cyan, white | faster and stronger |
+
+Every form, Base included, gets an outline aura while transforming, charging or using ki. Its thickness follows the ki bar.
 
 The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot. Once the planet has broken apart, or deep down a shaft, everyone floats.
 
 ![A slow web](screenshots/s10-2-slow-web.jpg)
+
+## Grab
+`T` reaches for whoever is close, guard or not (10 energy, 6 seconds before the next). The one holding rams the other into the ground, along under it and out again. The one being held mashes `E`, `SPACE` or click to break free, which leaves the holder open. `src/game/grab.js`; it runs in place of a clash (`G.clash`).
 
 ## Sense ki
 `B` makes every opponent's ki glow for seven seconds, then rests for three. In plain sight it rings them; hidden by rock, buildings, after images or invisibility it sways around the true spot; off screen it waits at the edge on the side to turn to. Bigger means stronger, faster beats mean nearer. Without pressing anything you also feel an opponent off screen, within 160 m, who is powering up or firing a big attack at you. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).

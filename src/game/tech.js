@@ -17,7 +17,7 @@ export const TECH = {
   orb: { n: 'CHARGED SPHERE', k: 'ki', h: 'charged sphere', d: 'Hold to grow, release to throw. Slow and enormous. Drags people into the ground with it.', cost: 22, hold: 1 },
   volley: { n: 'SCATTER SHOT', k: 'ki', h: 'scatter shot', d: 'Hold to charge, release. A cone of up to 14 blasts at once. Brutal up close.', cost: 14, hold: 1 },
   swarm: { n: 'SEEKER SWARM', k: 'ki', h: 'seeker swarm', d: 'Shots fan out sideways, then curve in and chase one rival. Weak alone, hard to shake.', cost: 18 },
-  guide: { n: 'GUIDED SPHERE', k: 'ki', h: 'steer a sphere', d: 'Hold to steer it with your eyes while you keep moving, release to blow it up. Drains energy.', cost: 16, hold: 1 },
+  guide: { n: 'GUIDED SPHERE', k: 'ki', h: 'steer a sphere', d: 'Hold to steer it with your eyes while you keep moving, release to blow it up. Drains energy.', cost: 16, cd: 1.5, hold: 1 },
   rain: { n: 'SKY RAIN', k: 'ki', h: 'sky rain', d: 'Blasts pour down from the sky around your aim. Stops if you are hit.', cost: 24 },
   mine: { n: 'KI MINES', k: 'ki', h: 'leave a ki mine', d: 'Leaves a floating charge that bursts when a rival comes near. Up to six at a time.', cost: 10 },
   snare: { n: 'BINDING RING', k: 'ki', h: 'binding ring', d: 'Barely hurts, but holds a rival still for a moment. Vanishing breaks it.', cost: 18 },

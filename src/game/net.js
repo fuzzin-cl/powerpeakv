@@ -7,6 +7,7 @@ import { shotMesh, dropShot, takePiece, unseen } from './magic.js';
 import { sfx, hook } from './audio.js';
 import { Cine } from './cine.js';
 import { Clash } from './clash.js';
+import { Grab, tell } from './grab.js';
 import { hostRoom, joinHost, newRoom, isHost, forget } from './p2p.js';
 import { normKit, randKit } from './tech.js';
 import { mkCode } from '../../server/rooms.js';
@@ -64,9 +65,9 @@ export class Net {
   tapFighter(f) { if (f.tapped) return; f.tapped = true; const s = f.shk; f.shk = (k, soft) => { this.rec('shk', [this.G.fighters.indexOf(f), k, soft]); this.quiet(() => s.call(f, k, soft)); }; }
   fromGuest(i, m) {
     const G = this.G, f = G.fighters.find(f => f.slot === i && f.eye); if (m.kit) { this.kits[i] = normKit(m.kit); return; } if (m.c) { this.crackOk?.add(i); return; } if (!f || !this.live) return; if (m.z) f.transform(); else if (m.p) { if (G.clash?.has(f)) G.clash.press(f); }
-    else if (Array.isArray(m.k)) { const [bits, look, eye, dist, tg, locked, van] = m.k, K = this.keys[i] ||= { now: 0, hit: 0 }; K.now = bits | 0; K.hit |= K.now; if (van) K.van = true; const l = _a.set(num(look?.[0]), num(look?.[1]), num(look?.[2])); if (l.lengthSq() > .5) f.eye.look.copy(l).normalize(); f.eye.p.set(num(eye?.[0]), num(eye?.[1]), num(eye?.[2])); if (f.eye.p.distanceTo(f.p) > 120) f.eye.p.copy(f.p); f.eye.dist = Math.min(80, Math.max(0, num(dist, 11))); const t = G.fighters[tg | 0]; f.target = tg >= 0 && t && t.team !== f.team && !unseen(t, f) ? t : null; f.locked = !!locked && !!f.target; }
+    else if (Array.isArray(m.k)) { const [bits, look, eye, dist, tg, locked, van] = m.k, K = this.keys[i] ||= { now: 0, hit: 0 }; K.now = bits | 0; K.hit |= K.now; if (van & 1) K.van = true; if (van & 2) K.grab = true; const l = _a.set(num(look?.[0]), num(look?.[1]), num(look?.[2])); if (l.lengthSq() > .5) f.eye.look.copy(l).normalize(); f.eye.p.set(num(eye?.[0]), num(eye?.[1]), num(eye?.[2])); if (f.eye.p.distanceTo(f.p) > 120) f.eye.p.copy(f.p); f.eye.dist = Math.min(80, Math.max(0, num(dist, 11))); const t = G.fighters[tg | 0]; f.target = tg >= 0 && t && t.team !== f.team && !unseen(t, f) ? t : null; f.locked = !!locked && !!f.target; }
   }
-  driveGuests() { const G = this.G; for (const f of G.fighters) if (f.eye) { const K = this.keys[f.slot] || { now: 0, hit: 0 }, b = K.now | K.hit; K.hit = 0; G.drive(f, c => b >> KEYS.indexOf(c) & 1, b >> 13 & 1, b >> 14 & 1, f.eye.look); if (K.van) { K.van = false; f.in.vanish = true; } } }
+  driveGuests() { const G = this.G; for (const f of G.fighters) if (f.eye) { const K = this.keys[f.slot] || { now: 0, hit: 0 }, b = K.now | K.hit; K.hit = 0; G.drive(f, c => b >> KEYS.indexOf(c) & 1, b >> 13 & 1, b >> 14 & 1, f.eye.look); if (K.van) { K.van = false; f.in.vanish = true; } if (K.grab) { K.grab = false; f.in.grab = true; } } }
   hostStep(dt) { // after the tick
     if (!this.live) return; this.clock += dt; if (this.clock - this.sent < .028) return; this.sent = this.clock; const G = this.G, P = G.planet, c = G.clash, n = G.cine;
     const s = G.fighters.map(f => { const a = f.act, B = f.beam, O = f.orb, D = f.hd, I = f.in, fl = (f.shown ? 1 : 0) | (f.grounded ? 2 : 0) | (I.charge ? 4 : 0) | (f.guarding ? 8 : 0) | (B.visible ? 16 : 0) | (O.visible ? 32 : 0) | (D.visible ? 64 : 0) | (a?.go ? 128 : 0) | (a?.aura ? 256 : 0) | (I.dash ? 512 : 0) | (f.locked ? 1024 : 0) | (f.dry !== undefined && G.time - f.dry < .3 ? 2048 : 0), L = f.vis || {};
@@ -75,7 +76,7 @@ export class Net {
   }
   get waiting() { return this.live && this.host && this.G.doom.ready && this.players.some(p => p.i && p.on && this.G.fighters.some(f => f.slot === p.i && f.eye) && !this.crackOk?.has(p.i)); }
   // ---- guest
-  sendKeys() { const G = this.G, f = G.me, k = G.keys, m = G.mouse; let b = 0; KEYS.forEach((c, i) => k[c] && (b |= 1 << i)); if (m[0]) b |= 1 << 13; if (m[2]) b |= 1 << 14; const van = f.in.vanish; f.in.vanish = false; if (G.phase !== 'fight') b = 0; this.toHost({ k: [b, v4(G.cs.look), v2(G.cam.position), r2(G.cs.dist), G.fighters.indexOf(f.target), f.locked ? 1 : 0, van ? 1 : 0] }); }
+  sendKeys() { const G = this.G, f = G.me, k = G.keys, m = G.mouse; let b = 0; KEYS.forEach((c, i) => k[c] && (b |= 1 << i)); if (m[0]) b |= 1 << 13; if (m[2]) b |= 1 << 14; const van = (f.in.vanish ? 1 : 0) | (f.in.grab ? 2 : 0); f.in.vanish = f.in.grab = false; if (G.phase !== 'fight') b = 0; this.toHost({ k: [b, v4(G.cs.look), v2(G.cam.position), r2(G.cs.dist), G.fighters.indexOf(f.target), f.locked ? 1 : 0, van] }); }
   step(dt) { // move the playback clock and return how much game time went by
     const G = this.G, S = this.snaps; this.age += dt; document.body.classList.toggle('stall', this.age > 2.5); if (!S.length) return 0; const last = S[S.length - 1], want = last.w - DELAY; if (!this.w8 || Math.abs(want - this.w8) > .6) this.w8 = want; else this.w8 += dt + (want - this.w8) * Math.min(1, dt * 3); this.w8 = Math.min(this.w8, last.w); while (S.length > 2 && S[1].w <= this.w8) S.shift();
     const A = S[0], B = S[1] || A, k = B === A ? 1 : THREE.MathUtils.clamp((this.w8 - A.w) / (B.w - A.w), 0, 1), t = A.t + (B.t - A.t) * k, d = Math.min(.1, Math.max(0, t - G.time)); G.setTime(t); const N = k > .5 ? B : A; if (N.ph !== G.phase && G.phase === 'ready' && N.ph === 'fight') { G.phase = 'fight'; G.say('FIGHT!', '', 700); sfx('boom', .3); }
@@ -95,7 +96,7 @@ export class Net {
   }
   scenes(N, dt) { // transformation close-up and clashes: only their cameras run here
     const G = this.G, F = G.fighters, n = N.n, c = N.c; if (n && !G.cine) { G.cine = Object.assign(Object.create(Cine.prototype), { G, f: F[n[0]], t: 0, side: n[3], fired: false }); document.body.classList.add('cine'); G.say('', ''); } if (n) { G.cine.t = Math.max(G.cine.t + dt, n[1]); G.cine.fired = !!n[2]; } else if (G.cine) { G.cine.end(); G.cine = null; }
-    if (c && !G.clash) { const a = F[c[0]], b = F[c[1]], x = G.clash = Object.assign(Object.create(Clash.prototype), { G, a, b, type: c[2], tier: Math.max(a.tier, b.tier), mid: new V(), dir: new V() }); x.ui = x.has(G.me); x.press = () => this.toHost({ p: 1 }); if (x.ui) document.body.classList.add('clash'); if (c[8]) { x.ball = orbMesh(a.pa, b.pb, true); x.ball.frustumCulled = false; G.scene.add(x.ball); } }
+    if (c && !G.clash) { const a = F[c[0]], b = F[c[1]], x = G.clash = Object.assign(Object.create((c[2] === 'grab' ? Grab : Clash).prototype), { G, a, b, type: c[2], tier: Math.max(a.tier, b.tier), mid: new V(), dir: new V() }); x.ui = x.has(G.me); x.press = () => this.toHost({ p: 1 }); x.note?.(); if (x.ui) document.body.classList.add('clash'); if (c[8]) { x.ball = orbMesh(a.pa, b.pb, true); x.ball.frustumCulled = false; G.scene.add(x.ball); } }
     if (c) { const x = G.clash; x.k = c[3]; x.t = c[4]; x.mid.fromArray(c[5]); x.dir.fromArray(c[6]); x.L = c[7]; if (x.ball) { x.ball.position.copy(x.mid); x.ball.scale.setScalar(c[8]); } } else if (G.clash) { G.clash.end(); G.clash = null; }
   }
   play([k, ...raw]) {
@@ -104,7 +105,7 @@ export class Net {
     switch (k) {
       case 'sparks': return G.fx.sparks.spawn(a[0]); case 'rocks': return G.fx.rocks.spawn(a[0]); case 'shk': return F[a[0]].shk(a[1], a[2]); case 'sfx': return sfx(a[0], a[1], a[2] || null);
       case 'topple': if (I[a[0]]?.alive) G.cities.topple(I[a[0]], a[1]); return; case 'shatter': case 'cut': { const it = I[a[0]], s = it && G.cities.take(it); if (!s) return; s.gen = 1; return k === 'cut' ? G.cities.cutPiece(s, s.parts, a[1], a[2], it) : G.cities.shatter(s, s.parts, a[1], a[2], a[3]); }
-      case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
+      case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'grab': return tell(G, F[a[0]], F[a[1]], a[2], a[3]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
     }
   }
 }

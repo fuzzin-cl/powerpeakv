@@ -12,7 +12,7 @@ export const MODES = {
   team: { n: 'TWO ON TWO', d: 'An ally fights beside you.', t: [0, 0, 1, 1] }, ffa: { n: 'FREE-FOR-ALL', d: 'Four fighters, no sides. Last one standing wins.', t: [0, 1, 2, 3] }, sandbox: { n: 'SANDBOX', d: 'A passive opponent, endless energy, every form on 1 - 5.', t: [0, 1] },
 };
 export const NETMODES = { versus: ['VERSUS', 'Players only, everyone for themselves.'], coop: ['TOGETHER', 'All players on one side against the computer.'], team: ['TWO ON TWO', 'Players split into two teams. The computer fills empty places.'], ffa: ['FREE-FOR-ALL', 'Four fighters, no sides. The computer fills empty places.'] }; const NAME = ['RENN', 'VOLKA', 'MIRU', 'TORREN'];
-export const DIFF = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', brutal: 'MERCILESS' }; const FORM_OF = { easy: 0, normal: 1, hard: 2, brutal: 4 };
+export const DIFF = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', brutal: 'MERCILESS' }; const FORM_OF = { easy: 0, normal: 1, hard: 2, brutal: 5 };
 const SET = { music: ['Music', 0, 1, .7], sfx: ['Effects', 0, 1, .8], mouse: ['Mouse speed', .3, 2.5, 1], shake: ['Screen shake', 0, 1.4, 1], time: ['Time of day', 0, 3, 0, TIMES], gfx: ['Graphics', 0, 3, 0, ['Automatic', 'High', 'Medium', 'Low']], art: ['Art style', 0, 3, 3, STYLES] };
 let store = {}; try { store = JSON.parse(localStorage.wb || '{}'); } catch { } const save = () => { try { localStorage.wb = JSON.stringify(store); } catch { } };
 export class UI {

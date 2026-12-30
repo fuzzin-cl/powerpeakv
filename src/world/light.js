@@ -42,7 +42,7 @@ export class Light {
   gather(G, cam) {
     const L = this.list, t = U.uTime.value; L.length = 0; const boost = 1 + U.uNight.value * .35;
     for (const f of G.fighters) {
-      if (f.aura.visible && f.root.visible) this.add(f.p, 13 + f.tier * 5 + f.auraK * 9, f.col, Math.min(1, f.auraK) * (.72 + .10 * Math.sin(t * 23 + f.slot * 2)));
+      if (f.auraK > .06 && f.root.visible && !(f.veil > 0) && !G.ghosts.some(g => g.of === f)) this.add(f.p, 13 + f.tier * 5 + f.auraK * 9, f.col, Math.min(1, f.auraK) * (.72 + .10 * Math.sin(t * 23 + f.slot * 2)));
       const b = f.beam; if (b.vis.visible) { const w = b.u.uW.value, o = b.vis.position; this.add(o.clone(), 26 + w * 10, f.col, b.u.uK.value * (.95 + .08 * Math.sin(t * 40)), o.clone().addScaledVector(b.u.uAxis.value, b.u.uLen.value)); }
       if (f.orb.visible) this.add(f.orb.position, 12 + f.orb.scale.x * 8, f.col, .95); if (f.hd.visible) this.add(f.hd.position, 14, f.pa, .6);
     }

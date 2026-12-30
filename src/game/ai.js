@@ -20,10 +20,10 @@ export class AI {
   constructor(f, level = 'normal') { this.f = f; this.L = LEVELS[level]; this.plan = 'strafe'; this.t = 1; this.g = 0; this.seen = null; this.side = 1; this.esc = 0; this.tierT = 0; this.eyeT = 0; this.hideT = 0; this.lost = 0; this.scan = 0; this.goalT = 0; this.last = new V(); this.goal = new V(); this.mark = null; f.locked = true; }
   // swap a planned attack for something this fighter actually brought
   fit(p, d) {
-    const f = this.f, K = f.kit.s, last = f.hp < HP * .22 && (f.tier > 3 || f.rage < 50) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
+    const f = this.f, K = f.kit.s, last = f.hp < HP * .22 && (f.tier > 4 || f.rage < 50) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
     const cast = () => { const n = any(sp); return go(n, ({ tk: 1.1, drain: 2.6 }[n] || .35) * (.8 + R() * .5)); }, sp = K.filter(t => USE[t]?.(f, d) && ready(f, t)); if (sp.length && p !== 'charge' && R() < .34) return cast();
     if (p === 'rush' && f.ki > 30) { if (last && K.includes('self') && R() < .3) return go('self', 3); if (K.includes('nova') && d < f.novaR(1) * .6 && R() < .14) return go('nova', .5 + R()); if (K.includes('volley') && d < 40 && R() < .16) return go('volley', .3 + R() * .8); if (K.includes('after') && !f.mask && d < 60 && R() < .08) return go('after', .3); } // the close-range ones
-    if (!TECH[p]) return p; const ki = K.filter(t => TECH[t].k === 'ki'), has = K.includes(p); if (!ki.length) return sp.length ? cast() : go('rush', 1.5); let n = has && R() < .5 ? p : any(ki); const ok = { nova: d < f.novaR(1) * .8, mouth: d < f.T.reach * .4, finger: d > 12, after: !f.mask && d < 90, self: last, volley: d < 60, mine: d < 80, snare: d < 150 && !(f.target.freeT > f.G.time), rain: d > 15, guide: d > 25 }[n] ?? true; if (!ok) n = has ? p : 'strafe';
+    if (!TECH[p]) return p; const ki = K.filter(t => TECH[t].k === 'ki'), has = K.includes(p); if (!ki.length) return sp.length ? cast() : go('rush', 1.5); let n = has && R() < .5 ? p : any(ki); const ok = { nova: d < f.novaR(1) * .8, mouth: d < f.T.reach * .4, finger: d > 12, after: !f.mask && d < 90, self: last, volley: d < 60, mine: d < 80, snare: d < 150 && !(f.target.freeT > f.G.time), rain: d > 15, guide: d > 25 && ready(f, 'guide') }[n] ?? true; if (!ok) n = has ? p : 'strafe';
     if (n !== p) this.t = { nova: .7 + R() * 1.3, finger: .4 + R() * 1.4, mouth: 1.3, self: 3, after: .3, orb: .9 + R() * 1.4, beam: 1 + R() * .9, disc: .7 + R() * 1.6, volley: .4 + R(), swarm: .4, guide: 2 + R() * 2, rain: 1, mine: .5, snare: .3 }[n] ?? this.t; return n;
   }
   pick(d) { const p = this.fit(this.choose(d), d), G = this.f.G; if (p === 'rush' && this.f.target.launch <= 0 && G.fighters.length > 2 && R() < .65 && G.ais.some(a => a !== this && a.f.team === this.f.team && a.plan === 'rush' && a.f.target === this.f.target && a.f.hp > 0)) { this.t = .8 + R(); return this.f.ki > 40 && R() < .6 ? this.fit('blast', d) : 'strafe'; } return p; } // take turns instead of piling on
@@ -35,7 +35,7 @@ export class AI {
     if (r < .66) { this.t = 1.5; return 'rush'; } if (r < .80) return 'blast'; if (r < .86 && k > 30) { this.t = .7 + R() * 1.6; return 'disc'; } if (r < .93 && k > 40 && f.tier > 1) { this.t = 1; return 'beam'; } return r < .96 ? 'back' : 'strafe';
   }
   threat(d) { // something worth reacting to, once per attack
-    const f = this.f, G = f.G, t = f.target; if (t.act && (t.act.n === 'punch' || t.act.n === 'smash') && d < 15 && !t.act.hit) return t.act; if (t.act?.n === 'lunge' && d < 18 && !t.act.hit) return t.act; if (t.act?.n === 'slash' && d < 50 && !t.act.hit) return t.act; if (isBeam(t.act) && t.act.go && _a.copy(f.p).sub(t.p).normalize().dot(t.aim) > .97) return t.act;
+    const f = this.f, G = f.G, t = f.target; if (t.act && (t.act.n === 'punch' || t.act.n === 'smash' || t.act.n === 'grab') && d < 15 && !t.act.hit) return t.act; if (t.act?.n === 'lunge' && d < 18 && !t.act.hit) return t.act; if (t.act?.n === 'slash' && d < 50 && !t.act.hit) return t.act; if (isBeam(t.act) && t.act.go && _a.copy(f.p).sub(t.p).normalize().dot(t.aim) > .97) return t.act;
     for (const s of G.shots) if (s.own.team !== f.team && !s.hold && !s.open && !s.dead && s.x !== 'mine') { _a.copy(f.p).sub(s.m.position); const q = _a.length(); if (s.k === 'ghost') { if (q < 9) return s; continue; } if (q < 55 + s.s * 6 && _a.dot(s.d) / q > .9) return s; } return null;
   }
   spots(o) { const f = this.f, eye = f.chest(new V()), to = o.chest(new V()).sub(eye), d = to.length(); return !unseen(o, f) && d < SIGHT && (d < NEAR || to.dot(f.aim) > d * CONE) && f.G.clear(eye, o); }
@@ -57,7 +57,7 @@ export class AI {
       if ((this.scan -= dt) <= 0) { this.side = R() < .5 ? -1 : 1; const a = Math.min(Math.PI, (90 + this.lost * 22) / 1000) * (.5 + .5 * R()), n = upAt(this.last, _a), ax = _b.randomDirection().cross(n).normalize(); this.goal.copy(n).applyAxisAngle(ax, luna ? a * 6 : a).multiplyScalar(luna ? 70 : 1040); if (luna) this.goal.add(moon.c); this.goalT = Math.max(8, a * 1000 / 60); } return;
     }
     const ray = _c.copy(tan).addScaledVector(up, climb * .5).normalize(); if (G.planet.raycast(f.p, ray, 60, 4) >= 0) climb = 1;
-    I.move.copy(tan).addScaledVector(up, climb).normalize(); I.dash = d > 70; if (f.flies && !G.planet.broken && el < ground - 12) { I.move.copy(up); I.dash = true; } // dig itself out
+    I.move.copy(tan).addScaledVector(up, climb).normalize(); I.dash = d > 70; if (f.drills && !G.planet.broken && el < ground - 12) { I.move.copy(up); I.dash = true; } // dig itself out
     f.aim.lerp(_c.copy(tan).addScaledVector(up, -.15).normalize().applyAxisAngle(up, Math.sin(G.time * 2) * .9), Math.min(1, dt * 5)).normalize();
   }
   voyage(to, dt) { // off the planet: fly there in a straight line, round the planet or moon when it is in the way, and stay clear of the sun. True while on the way
@@ -66,7 +66,7 @@ export class AI {
     I.move.copy(w); I.dash = d > 60; f.aim.lerp(w, Math.min(1, dt * 6)).normalize(); return true;
   }
   update(dt) {
-    const f = this.f, G = f.G, I = f.in; for (const k of ['dash', 'charge', 'guard', 'punch', 'smash', 'jump', ...NAMES]) I[k] = false; I.move.set(0, 0, 0); if (f.hp <= 0 || G.phase !== 'fight') return;
+    const f = this.f, G = f.G, I = f.in; for (const k of ['dash', 'charge', 'guard', 'punch', 'smash', 'jump', 'grab', ...NAMES]) I[k] = false; I.move.set(0, 0, 0); if (f.hp <= 0 || G.phase !== 'fight') return;
     if (!this.dummy && G.clash?.has(f)) return; let t = null, bd = 1e9; if (!this.dummy) t = this.look(dt); else for (const o of G.fighters) if (o.team !== f.team && o.hp > 0) { const q = o.p.distanceTo(f.p) * (o === f.target ? .7 : 1); if (q < bd) { bd = q; t = o; } } if (this.dummy) { f.target = t; if (!t || G.clash?.has(f)) return; }
     if (t?.mask && !this.dummy) { if (!(this.fool?.hp > 0) || this.fool.of !== t) { const L = G.ghosts.filter(g => g.of === t); this.fool = L[R() * L.length | 0] || t; } const lu = G.ghosts.find(g => g.of === t && g.act && g !== this.lu && g.p.distanceTo(f.p) < 45); if (lu) { this.lu = lu; if (R() < .6) this.fool = lu; } f.target = t = this.fool; } // goes for one of the copies
     if (this.dummy) { if (t.tier !== f.tier) { this.tierT += dt; if (this.tierT > 2.2 && !f.stun && !f.act) { f.setTier(t.tier); this.tierT = 0; } } else this.tierT = 0; // training: stands there, takes hits, heals, walks back if knocked far away
@@ -75,7 +75,7 @@ export class AI {
     }
     const up = f.up; if (t) f.aim.lerp(_b.copy(t.p).sub(f.p).normalize(), 1 - Math.exp(-this.L.aim * dt * (isBeam(f.act) && f.act.go ? .35 : 2.5))).normalize();
     if (f.stun > 0) { this.esc -= dt; if (this.esc <= 0) { this.esc = .3; if (f.ki > 30 && R() < this.L.escape) I.vanish = true; } return; }
-    if (f.rage >= 100 && f.tier < 4 && !f.act) { this.tierT += dt; if (this.tierT > .5 + this.L.think * 2) { this.tierT = 0; f.transform(); return; } }
+    if (f.rage >= 100 && f.tier < 5 && !f.act) { this.tierT += dt; if (this.tierT > .5 + this.L.think * 2) { this.tierT = 0; f.transform(); return; } }
     if (!t) { this.hunt(dt); if (f.web > 0) I.dash = true; return this.hop(dt); } const to = _b.copy(t.p).sub(f.p), d = to.length(); to.divideScalar(d); const luna = onMoon(f.p);
     if (f.flies && !f.act && (away(t.p) || away(f.p)) && this.voyage(t.p, dt)) { this.t = 0; return; } to.copy(t.p).sub(f.p).divideScalar(d);
     const tb = t.act; if (tb && (tb.n === 'nova' && !tb.go && d < t.novaR(1) || tb.n === 'self' && d < t.selfR) && tb !== this.seen && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = d < 30 && R() < .5 ? 'rush' : 'back'; this.t = 1.6; } }
@@ -89,6 +89,7 @@ export class AI {
     const el = height(f.p) + 1000, tl = height(t.p) + 1000, tan = _a.copy(to).addScaledVector(up, -to.dot(up)); if (tan.lengthSq() > 1e-4) tan.normalize(); const side = _c.crossVectors(up, tan).multiplyScalar(this.side); let climb = THREE.MathUtils.clamp((tl + (P === 'rush' && d < 60 ? 0 : this.alt || 0) - el) / 22, -1, 1);
     const top = 60 + f.tier * 15 + G.planet.h0(up.x, up.y, up.z); if (!G.planet.broken && !luna && !away(t.p) && el - 1000 > top && (P !== 'rush' || el - 1000 > top * 1.8)) climb = -1; if (luna && el - 1000 > 50 && (P !== 'rush' || d > 60)) climb = -1; // keep the brawl near things worth breaking
     if (G.planet.solid(_b.copy(f.p).addScaledVector(up, -7)) > 0) climb = Math.max(climb, P === 'rush' && d < 25 ? 0 : .5); if (d > 30 && G.planet.raycast(f.p, _b.copy(t.p).sub(f.p).normalize(), Math.min(d, 60), 4) >= 0) climb = 1;
+    if (P === 'rush' && !f.act && f.cd <= 0 && !(f.gcd > 0) && f.ki > 25 && d < 20 + f.tier * 7 && t.launch <= 0 && !G.clash && R() < (t.guarding ? .5 : .15 + .25 * this.L.smash)) { I.grab = true; I.move.copy(tan); return; } // instead of a blow, more so against a guard
     if (P === 'rush' && f.kit.l === 'zap') { const z = zapRange(f) * .85; I.move.copy(tan).multiplyScalar(d > z * .65 ? 1 : d < 12 ? -.5 : .1).addScaledVector(side, d < z ? .7 : 0).addScaledVector(up, climb); I.dash = d > 45; if (d < z && t.launch <= 0) { if (f.combo === 2 && this.fin && f.kit.h !== 'ward' && d < 34 && G.time - (f.lp || -9) < .45) I.smash = true; else I.punch = true; } }
     else if (P === 'rush') { I.move.copy(tan).multiplyScalar(d > 9 ? 1 : .2).addScaledVector(up, climb); I.dash = d > 40; if (d < 32 + f.tier * 12) { if (f.combo === 2 && this.fin && f.kit.h !== 'ward' && G.time - (f.lp || -9) < .45) { I.sv = R() < .3 + f.tier * .08 ? -1 : R() < .25 ? 1 : 0; I.smash = true; } else I.punch = true; if (t.launch > 0) { if (d > 25 && R() > .02) I.punch = false; if (this.t > .5) this.t = .5; } } }
     else if (P === 'back') { I.move.copy(tan).negate().addScaledVector(side, .5).addScaledVector(up, .3); I.dash = true; }

@@ -49,6 +49,7 @@ function bangs(g, l) { for (const [az, x, len] of l) g.push(guide(az, 40, v(x, .
 
 function temples(g, len) { for (const s of [-1, 1]) g.push(guide(s * 76, 4, v(s * .45, -.75, .12), len, v(-s * .1, -.25, .1), 0, 2), guide(s * 104, 12, v(s * .7, .25, -.75), len * 1.3, v(-s * .1, .15, -.3), 0, 2)); }
 
+export const HALO_F = `uniform vec3 uOC; uniform float uVeil; void main(){ if(uVeil>0.)discard; gl_FragColor=vec4(uOC*1.7,0.); }`; // outline aura, colour only
 const cache = {};
 function build(name) {
   if (cache[name]) return cache[name]; const S = STYLES[name], G = S.make(), r = rng(97), rows = [], q = new V(), rv = () => new V(r() - .5, r() - .5, r() - .5).multiplyScalar(2);
@@ -72,7 +73,8 @@ function build(name) {
   const m = uv.length / 2; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(m * 3).fill(1), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   const put = (k, n, f) => g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(rows.flatMap(f)), n));
   put('aP0', 4, x => [...x[0].toArray(), x[1]]); put('aP1', 3, x => x[2].toArray()); put('aP2', 3, x => x[3].toArray()); put('aP3', 3, x => x[4].toArray()); put('aN', 4, x => [...x[5].toArray(), x[6]]); put('aK', 3, x => [x[7], x[8], x[9]]);
-  g.instanceCount = rows.length; g.userData.n = rows.length; Object.assign(g.userData, { ink: S.ink || 1, push: S.push || .10, clean: S.clean || 0 }); return cache[name] = g;
+  g.instanceCount = rows.length; g.userData.n = rows.length; Object.assign(g.userData, { ink: S.ink || 1, push: S.push || .10, clean: S.clean || 0 });
+  const t = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(idx); t.instanceCount = Math.ceil(rows.length * .1); g.userData.thin = t; return cache[name] = g; // thin: a tenth of the strands, plenty for the outline aura
 }
 let capGeo = null;
 function cap() { // dark under-layer so no skin shows between strands
@@ -107,6 +109,7 @@ col*=mix(vec3(.50,.46,.62),vec3(1.),smoothstep(-.05,.42,t+sd*.12)); col*=.90+.18
 vec3 H=normalize(uSun+V); float th=dot(T,H), sp=sqrt(max(0.,1.-th*th)); float hi=step(.968+.018*fract(sd*13.)+.016*ab*ab,sp)*step(.05,dot(N,H))*smoothstep(.12,.2,t); hi=mix(hi,smoothstep(.90,.915,dot(N,H)+(sd-.5)*.05),uClean); col=mix(col,min(col*1.35+.17,vec3(1.)),hi*.85);
 glow=uGlow*.45; hdr=uGlow*.28*hi; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); } if(uVeil>0.){ if(fract(sd*53.)>.22)discard; col=vec3(.66,.93,1.); glow=1.; edge=0.; hdr=.15; }` });
     this.ink = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...uniforms, uStyle: U.uStyle }, vertexShader: PARS + 'varying float vS; uniform float uInkW,uPush; void main(){ vS=aK.x; strand(uv.y); float z=-(modelViewMatrix*vec4(hP,1.)).z, k=clamp(z*.0016,.010,.09)*uInkW; vec4 q=ribbon(uv.x,uv.y,k*(1.-.85*uv.y*uv.y)); q.xyz+=normalize(q.xyz)*(uPush+k); gl_Position=projectionMatrix*q; }', fragmentShader: 'varying float vS; uniform vec3 uPal[12]; uniform float uVeil,uStyle; void main(){ if(uVeil>0.||uStyle>1.5&&uStyle<2.5)discard; gl_FragColor=vec4((uPal[vS>.5?11:10]*vec3(.20,.15,.26)+vec3(.06,.03,.09))*(uStyle>.5?.4:1.),0.); }' });
+    const halo = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms, vertexShader: PARS + `uniform float uOut,uOW,uTime; void main(){ strand(uv.y); float z=-(modelViewMatrix*vec4(hP,1.)).z, k=max(uOW,z*.0045)*uOut*(.85+.30*sin(hP.y*13.-uTime*8.+hP.x*8.)+.20*sin(hP.y*29.-uTime*14.-hP.z*17.))*(1.-.8*uv.y*uv.y); vec4 q=ribbon(uv.x,uv.y,k); q.xyz+=normalize(q.xyz)*.46; gl_Position=projectionMatrix*q; }`, fragmentShader: HALO_F });
     // shadows: fewer, wider strands, pushed away from the light so hair does not speckle itself
     this.depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...this.u, uWide: wideS }, vertexShader: PARS + 'void main(){ strand(uv.y); vec4 q=ribbon(uv.x,uv.y,0.); q.z-=1.5; gl_Position=projectionMatrix*q; }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
     this.capMat = toon({ side: THREE.DoubleSide, uniforms: uni, fpars: 'uniform vec3 uPal[12]; uniform float uFlash,uGlow,uVeil;', color: 'if(uVeil>0.)discard; col=uPal[10]*vec3(.46,.42,.58); edge=0.; glow=uGlow*.45; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }' });
@@ -114,10 +117,11 @@ glow=uGlow*.45; hdr=uGlow*.28*hi; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); g
     for (const k in STYLES) build(k); // all up front, so transforming mid-fight never stalls
     const g = build('hairA'), wp = new V(), lod = (_, __, cam) => { const G = this.a.geometry, d = this.bone.getWorldPosition(wp).distanceTo(cam.position) * Math.tan(cam.fov * RAD / 2), k = Math.min(1, Math.max(.12, 5 / d)); G.instanceCount = Math.ceil(G.userData.n * k); wide.value = 1 / Math.sqrt(k); inkW.value = G.userData.ink; push.value = G.userData.push; clean.value = G.userData.clean; };
     this.a = new THREE.Mesh(g, this.mat); this.o = new THREE.Mesh(g, this.ink); this.cap = new THREE.Mesh(cap(), this.capMat); for (const m of [this.a, this.o, this.cap]) { m.frustumCulled = false; this.group.add(m); }
+    this.rim = new THREE.Mesh(g.userData.thin, halo); this.rim.frustumCulled = false; this.group.add(this.rim);
     this.a.onBeforeRender = this.o.onBeforeRender = lod; this.a.castShadow = this.a.receiveShadow = this.cap.receiveShadow = true; this.a.customDepthMaterial = this.depth; this.a.onBeforeShadow = () => { const G = this.a.geometry; G.instanceCount = Math.ceil(G.userData.n * .3); wideS.value = 1.9; };
     this.L = new V(); this.S = new V(); this.last = null; this.rise = 0;
   }
-  style(n) { this.a.geometry = this.o.geometry = build(n); }
+  style(n) { this.a.geometry = this.o.geometry = build(n); this.rim.geometry = build(n).userData.thin; }
   // damped spring in world space: hair trails the motion of the crown, overshoots, settles
   update(dt, t, up, charge) {
     const p = this.bone.localToWorld(_p.set(0, .28, 0)), h = Math.min(dt, .033); if (!this.last || this.last.distanceTo(p) > 60) { this.last = p.clone(); this.L.set(0, 0, 0); this.S.set(0, 0, 0); } if (h <= 0) return;

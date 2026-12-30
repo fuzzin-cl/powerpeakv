@@ -98,14 +98,27 @@ export function orbMesh(a = C.cya, b = C.mag, big) {
 const HOOP = new THREE.TorusGeometry(1.42, .045, 6, 72), COIL = (() => { const g = new THREE.PlaneGeometry(1, 1, 200, 1).translate(.5, 0, 0), h = g.clone(); h.attributes.position.array.forEach((_, i, a) => { if (i % 3 === 2) a[i] = Math.PI; }); return mergeGeometries([g, h]); })();
 const ORB = new THREE.IcosahedronGeometry(1, 8), DISC = new THREE.CircleGeometry(1, 72).rotateX(-Math.PI / 2);
 export function discMesh(a = C.cya, b = C.mag) { const m = new THREE.Mesh(DISC, fx({ solid: true, side: THREE.DoubleSide, uniforms: { uA: { value: a.clone() }, uB: { value: b.clone() } }, fpars: 'uniform vec3 uA,uB;', frag: 'float r=length(vL.xz),sp=atan(-vL.z,vL.x)*.15915+uTime*4.,ed=.90+.10*fract(sp*18.); if(r>ed)discard; float n=texture2D(uPaint,vec2(sp+r*.35,r*.4)).g; if(r<.45&&n<.60)discard; vec3 c=mix(uA,uB,smoothstep(.70,.74,r+(n-.5)*.18)); c=mix(c,vec3(1.),smoothstep(.10,.06,abs(r-.62-(n-.5)*.1))); o=vec4(mix(c,vec3(1.),step(ed-.055,r)),0.);' })); m.renderOrder = 6; m.frustumCulled = false; const hub = orbMesh(m.material.uniforms.uA, m.material.uniforms.uB); hub.scale.set(.42, .17, .42); m.add(hub); m.material.addEventListener('dispose', () => hub.material.dispose()); return m; } // the hub keeps it readable edge-on
-// a flat teardrop of fire standing behind the fighter, always turned to the camera; its +Y is where the flames stream
+// a flame wrapped round the fighter: licks peel off both sides and climb to a peak. Three camera-facing layers share one outline:
+// an inked rim and a see-through glow behind the body, and thin wisps in front of it that keep clear of the face. Its +Y is where the flames stream; seen along that axis it becomes a ring of tongues
+// laid out at the fighter's own depth, then slid along the line of sight, so it stays put on screen from any camera angle. uG: on the ground, where the base must not sink into the floor behind the feet
+const AURA_V = z => `vec3 ce=modelMatrix[3].xyz,z=normalize(cameraPosition-ce),ax=modelMatrix[1].xyz; float S=length(ax); ax/=S; vec3 y=ax-z*dot(ax,z); float fs=length(y); y=normalize(y+.0001); vP=vec2(position.x*3.3,position.y*4.3+1.2); vF=vec2(fs,S); vec3 P=ce+(cross(y,z)*vP.x+y*vP.y)*S-cameraPosition; float back=${z}; wp=vec4(cameraPosition+P*(1.+back/length(P)),1.);`;
+const AURA_F = `uniform vec3 uA,uB; uniform float uK; varying vec2 vP,vF;
+float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+float lick(float q,float sd,float k){ float i=floor(q),f=q-i; return (f<.80?pow(f/.80,1.8):1.-smoothstep(.80,1.,f))*mix(h1(i+k),h1(i+k+31.),sd); } // swells slowly, then drops back: a tongue. Its height differs left and right
+float form(vec2 p){ // how far inside the outline; negative is outside
+  float t=uTime,fs=vF.x,D=1.+.22*(vF.y-1.),y=p.y/mix(.6,1.,fs),h=(y+2.8)/7.7,n=texture2D(uPaint,vec2(p.x*.04+.3,y*.036-t*.30)).r-.5,x=p.x+n*1.5*max(0.,h)*h,a=abs(x),sd=smoothstep(-.9,.9,x),j2=texture2D(uPaint,vec2(y*.075-t*.19,sd*.41+.13)).r-.5,e;
+  if(h<.27)e=(1.-length(vec2(a/1.34,(.27-h)/.27)))*1.34; else { float u=(h-.27)/.73; e=1.34*(1.-u*u)*(1.-.42*u)-a; }
+  float g=smoothstep(.04,.30,h)*(1.-.62*smoothstep(.45,1.,h)),q=h*3.1*D-t*1.55-a*.46+sd*.47+j2*.9,r=h*6.7*D-t*2.5-a*.85-sd*.36+j2;
+  e+=g*(lick(q,sd,7.)*.95+lick(q,0.,2.)*.25+lick(r,sd,3.)*.34-.10);
+  float R=length(p),w=atan(p.y,p.x)*.159155+R*.022,m=texture2D(uPaint,p/max(R,.01)*.23+vec2(t*.21,-t*.33)).r,k=1.-abs(fract(w*11.)-.5)*2.,j=1.-abs(fract(w*17.+.3)-.5)*2.;
+  float c=1.5+pow(k,1.5)*1.35*m+pow(j,1.5)*.5*(1.-m)-R; return mix(c,e,smoothstep(.22,.62,fs))-(1.-min(1.,uK))*.7; }
+float edge(vec2 p){ float e=form(p); if(e<0.)return e; float g=(form(p+vec2(0.,.08))-e)*12.5; return mix(e/min(4.,sqrt(1.+g*g)),e,smoothstep(.45,1.,e)); } // near the outline a true distance, so the rim keeps its width over every tip`;
 export function auraMesh() {
-  const u = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uK: { value: 0 } };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fx({ solid: true, side: THREE.DoubleSide, uniforms: u, vpars: 'uniform float uK; varying vec2 vP;', vmain: 'vP=position.xy;',
-    fpars: 'uniform vec3 uA,uB; uniform float uK; varying vec2 vP;', frag: `vec2 p=vP; float t=uTime,h=(p.y+1.)*.5,n1=texture2D(uPaint,vec2(p.x*.26+.5,p.y*.15-t*.60)).r-.5,n2=texture2D(uPaint,vec2(p.x*.62-.3,p.y*.30-t*1.05)).r-.5;
-float x=p.x+n1*.62*h*h+n2*.10*h,foot=sqrt(max(0.,1.-pow(1.-min(1.,h/.34),2.))),w=.62*foot*mix(1.,.40,smoothstep(.30,1.,h))*(1.+n2*.35); // rounded foot, tongues that split and sharpen toward the top
-float tg=abs(fract(x*2.6/(1.2-h*.5)+n1*.6+t*.12)-.5)*2.,top=1.02-.60*tg*(.75+n2)-abs(x)*.62,d=max(abs(x)/max(.02,w),1.-(top-h)*2.8)+(1.-min(1.,uK))*.7; if(d>1.)discard;
-vec3 c=mix(uB,uA,step(d,.90)); c=mix(c,vec3(1.),step(d,.775)*step(.70,d)); if(d<.70){ float k=smoothstep(.10,.70,d)*.50+n1*.22; vec2 q=fract(mat2(.7071,.7071,-.7071,.7071)*gl_FragCoord.xy/5.)-.5; if(smoothstep(-.12,.12,k*.897-length(q))<.5)discard; c=uA; } o=vec4(c,0.);` }));
-  m.material.vertexShader = m.material.vertexShader.replace('wp=modelMatrix*wp;', `vec3 ce=modelMatrix[3].xyz,z=normalize(cameraPosition-ce),ax=modelMatrix[1].xyz; float S=length(ax)*max(1.,uK); ax=normalize(ax); vec3 y=ax-z*dot(ax,z); float fs=length(y); y=normalize(y+.0001); wp=vec4(ce-z*1.5*S+(cross(y,z)*position.x*2.35+y*(position.y*3.3*mix(.62,1.,fs)+.95*fs))*S,1.);`);
-  m.u = u; m.visible = false; m.frustumCulled = false; m.renderOrder = 4; return m;
+  const u = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uK: { value: 0 }, uG: { value: 0 } }, geo = new THREE.PlaneGeometry(2, 2, 1, 24);
+  const layer = (back, order, frag, solid) => { const m = new THREE.Mesh(geo, fx({ solid, add: false, side: THREE.DoubleSide, uniforms: u, vpars: 'uniform float uG; varying vec2 vP,vF;', fpars: AURA_F, frag: 'float e=edge(vP); ' + frag })); m.material.vertexShader = m.material.vertexShader.replace('wp=modelMatrix*wp;', AURA_V(back)); m.frustumCulled = false; m.renderOrder = order; return m; };
+  const m = layer('mix(1.2+.3*S,mix(.6,1.2+.3*S,smoothstep(.6,4.,(vP.y+2.35)*S)),uG*fs)', 4, 'if(e<0.||e>.30)discard; o=vec4(e<.13?uB:uA,0.);', true);
+  // the glow is opaque where it meets the rim, which also wipes the ink there, then thins out toward the body in flat steps
+  const glow = layer('mix(1.2+.3*S,mix(.6,1.2+.3*S,smoothstep(.6,4.,(vP.y+2.35)*S)),uG*fs)', 5, 'if(e<.27)discard; float n=texture2D(uPaint,vec2(vP.x*.20,vP.y*.045-uTime*.55)).r-.5,k=e+n*.7; o=e<.40?vec4(1.):vec4(mix(uA,vec3(1.),.25),k<.72?.55:k<1.12?.32:.15);'); glow.material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  const wisp = layer('-1.5', 7, 'float n=texture2D(uPaint,vec2(vP.x*.33+.6,vP.y*.050-uTime*.62)).r,k=n-.70-.10*smoothstep(.5,2.6,vP.y)-.2*smoothstep(1.5,.7,length(vP*vF.y+vec2(0.,2.35*(vF.y-1.)-1.7))); if(e<.34||k<0.)discard; o=vec4(k>.07?vec3(1.):uA,.42);');
+  m.add(glow, wisp); m.u = u; m.visible = false; return m;
 }
