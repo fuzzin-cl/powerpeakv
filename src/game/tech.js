@@ -6,7 +6,7 @@ export const LIGHT = {
   zap: { n: 'ZAPS', k: 'magic', h: 'zap combo, short to mid range', d: 'Lightning combo, close to mid range. Weaker than fists.' },
 };
 export const HEAVY = {
-  smash: { n: 'SMASH', k: 'body', h: 'smash (+ SPACE / C aims it)', d: 'Heavy hit that launches. SPACE or C aims it up or down.' },
+  smash: { n: 'SMASH', k: 'body', h: 'smash (+ SPACE / C aims it)', d: 'Heavy hit that drives them into the ground, deeper in higher forms. SPACE sends them up instead, C straight down.' },
   slash: { n: 'ARC SLASH', k: 'magic', h: 'magical slash (+ SPACE / C turns it)', d: 'Wide cutting wave, short range. SPACE or C turns it upright.', cd: .75 },
   ward: { n: 'WARD', k: 'magic', h: 'brief shield, reflects blasts', d: 'Brief shield that sends blasts back.', cost: 10, cd: 1.9 },
 };
