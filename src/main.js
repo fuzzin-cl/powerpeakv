@@ -148,11 +148,11 @@ function tick(dt) {
   post.render(scene, cam); if (net?.host) net.hostStep(dt);
 }
 G.tick = tick; G.drive = drive;
-// drop render resolution on slow GPUs, climb back when there is headroom
-const PRM = Math.min(devicePixelRatio, 1.5), ad = { pr: PRM, n: 0, t: 0, hold: 0, prev: 0 };
+// drop render resolution on slow GPUs, climb back when there is headroom. If a drop buys no speed the GPU was not the limit, so undo it
+const PRM = Math.min(devicePixelRatio, 1.5), ad = { pr: PRM, n: 0, t: 0, hold: 0, prev: 0, from: 0, back: 0, cpu: 0 };
 function adapt(t) {
   if (t - ad.prev > 120) { ad.n = 0; ad.t = t; } ad.prev = t; if (t - ad.t < 1000) { ad.n++; return; }
-  const f = G.fps = ad.n / (t - ad.t) * 1000; ad.n = 0; ad.t = t; ad.hold--; let p = ad.pr; if (f < 48) { p = Math.max(.6, p * .85); ad.hold = 12; } else if (f > 57 && ad.hold < 0) p = Math.min(PRM, p * 1.1); if (Math.abs(p - ad.pr) > .01) { ad.pr = p; renderer.setPixelRatio(p); post.size(); }
+  const f = G.fps = ad.n / (t - ad.t) * 1000; ad.n = 0; ad.t = t; ad.hold--; let p = ad.pr; if (ad.from && f < ad.from * 1.08) { p = ad.back; ad.cpu = 20; ad.hold = 0; ad.from = 0; } else if (ad.from = 0, ad.cpu > 0) ad.cpu--; else if (f < 48) { p = Math.max(.6, p * .85); ad.hold = 12; if (p < ad.pr) { ad.from = f; ad.back = ad.pr; } } else if (f > 57 && ad.hold < 0) p = Math.min(PRM, p * 1.1); if (Math.abs(p - ad.pr) > .01) { ad.pr = p; renderer.setPixelRatio(p); post.size(); }
 }
 const NAMES = ['RENN', 'VOLKA', 'MIRU', 'TORREN'], POWER = { easy: .7, normal: 1, hard: 1.12, brutal: 1.3 };
 function hold(x, a, b) { // put x at street coordinates a (east), b (north), hovering clear of whatever is below

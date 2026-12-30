@@ -99,7 +99,7 @@ export class Model {
       uniforms: this.uni, vpars: 'attribute float aPal; varying float vP;', vmain: 'vP=aPal;', fpars: 'varying float vP; uniform vec3 uPal[12],uRim; uniform sampler2D uFace; uniform float uFlash,uGlow,uRimK;',
       color: `int id=int(vP+.5); col=uPal[id]; edge=.35; if(id<2)SH=vec3(.86,.64,.74); if(id==1){ N=normalize(N+normalize(cameraPosition-vW)*.35+normalize(vW)*.25); vec4 t=texture2D(uFace,vU); col=mix(col,t.rgb/max(t.a,.01),t.a); glow=.12+t.a*.45; }
 vec3 V=normalize(cameraPosition-vW);
-float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uRimK>0.){ float q=uRimK*smoothstep(.38,.62,1.-dot(N,V)); col=mix(col,uRim,q); glow=max(glow,q); } if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
+float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uRimK>0.){ float q=uRimK*smoothstep(.38,.62,1.-dot(N,V)); col=mix(col,uRim,q); glow=max(glow,q); hdr=q*.4; } if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
     this.ink = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.uni, vertexShader: `#include <common>
 #include <skinning_pars_vertex>
 attribute float aPal; varying float vP;
