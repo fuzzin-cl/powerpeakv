@@ -4,6 +4,7 @@ import { HAIRS, setHair } from '../fighter/hair.js';
 import { makeRoom, goRoom } from './net.js';
 import { TIMES } from '../world/light.js';
 import { U, STYLES } from '../world/toon.js';
+import { HP } from './fighter.js';
 import { LIGHT, HEAVY, TECH, PRESETS, SLOTS, NONE, normKit, randKit } from './tech.js';
 import { CITIES } from './map.js';
 import { moon } from '../world/gravity.js';
@@ -64,7 +65,7 @@ export class UI {
   back() { if (B.contains('mapping')) this.mapBack(); else if (B.contains('picking')) this.artsBack(); else if (B.contains('paused')) B.contains('ctl') ? this.showCtl(false) : this.resume(); else if (B.contains('splitting') && B.contains('inmenu')) this.splitBack(); else if (B.contains('joining') && !B.contains('inroom')) this.online(); else if (B.contains('inmenu') && B.contains('sub') && !B.contains('inroom')) this.subBack(); }
   // ---- fighting style: what goes on each button
   buildArts() {
-    const btn = (a, k, o) => `<button data-${a}="${k}" class="${o.k || ''}">${o.n}${o.chg ? TAG : ''}</button>`, row = (id, a, L) => { $(id).innerHTML = Object.entries(L).map(([k, o]) => btn(a, k, o)).join(''); }; row('#kp', 'preset', { ...PRESETS, random: { n: 'RANDOM' } }); row('#kl', 'l', LIGHT); row('#kh', 'h', HEAVY);
+    const btn = (a, k, o) => `<button data-${a}="${k}" class="${o.k || ''}">${o.n}</button>`, row = (id, a, L) => { $(id).innerHTML = Object.entries(L).map(([k, o]) => btn(a, k, o)).join(''); }; row('#kp', 'preset', { ...PRESETS, random: { n: 'RANDOM' } }); row('#kl', 'l', LIGHT); row('#kh', 'h', HEAVY);
     const of = k => Object.fromEntries(Object.entries(TECH).filter(([, o]) => o.k === k)); row('#kki', 'tech', of('ki')); row('#ksp', 'tech', of('spell')); $('#ks').innerHTML = ['Q', 'E', 'F', 'R'].map((q, i) => `<button data-slot="${i}"><kbd>${q}</kbd><span></span></button>`).join(''); $('#kit6').innerHTML = CAP.map((c, i) => `<div data-k="${['m0', 'm2', ...SLOTS][i]}"><i></i><kbd>${c}</kbd><b></b></div>`).join('') + '<span id="sk" data-k="KeyB"><i></i><kbd>B</kbd><b>SENSE KI</b></span>';
     const tell = e => { const D = e.target.closest?.('#kit button')?.dataset; if (!D) return; const o = LIGHT[D.l] || HEAVY[D.h] || TECH[D.tech] || (D.slot && TECH[this.kit.s[D.slot]]); if (o) this.about(o); }; $('#kit').addEventListener('mouseover', tell); $('#kit').addEventListener('focusin', tell); this.grip();
   }
@@ -113,7 +114,7 @@ export class UI {
   slots(f, time, v) {
     const T = this.G.trainers, ask = T.asks(f), out = T.trade(f) ? T.outOf(f) : -9; v.cells?.forEach((e, i) => { e.classList.toggle('out', !ask && i - 2 === out); e.classList.toggle('ask', ask && i > 1); });
     const k = f.kit; v.cells?.forEach((e, i) => { const id = i === 0 ? k.l : i === 1 ? k.h : k.s[i - 2], o = info(k, i), cd = f.scd[id] || 0; e.firstChild.style.height = (o.cd ? Math.min(1, cd / o.cd) * 100 : 0) + '%'; e.classList.toggle('low', f.ki < (o.cost || 0)); e.classList.toggle('on', !!id && f.act?.n === id); });
-    const h = f.hp <= 0 ? '' : ask ? `SWAP ONE OUT:  ${B.contains('touch') ? 'TAP' : 'PRESS'} ${[0, 1, 2, 3].map(i => this.cap(i, v)).join(' / ')}` : f.web > 0 ? `WEBBED!  ${B.contains('touch') ? 'PUSH THE STICK FAR' : `HOLD ${v.hud.classList.contains('usepad') ? 'RT' : 'SHIFT'}`} TO TEAR FREE` : f.veil > 0 ? 'INVISIBLE  ' + f.veil.toFixed(1) : '', e = v.hud.querySelector('#hint'); if (e.textContent !== h) e.textContent = h;
+    const h = f.hp <= 0 ? '' : f.act?.n === 'self' ? `SELF DESTRUCT   -${Math.round(f.act.paid / HP * 100)}% HEALTH   ${Math.round(f.act.dmg)} DAMAGE` : ask ? `SWAP ONE OUT:  ${B.contains('touch') ? 'TAP' : 'PRESS'} ${[0, 1, 2, 3].map(i => this.cap(i, v)).join(' / ')}` : f.web > 0 ? `WEBBED!  ${B.contains('touch') ? 'PUSH THE STICK FAR' : `HOLD ${v.hud.classList.contains('usepad') ? 'RT' : 'SHIFT'}`} TO TEAR FREE` : f.veil > 0 ? 'INVISIBLE  ' + f.veil.toFixed(1) : '', e = v.hud.querySelector('#hint'); if (e.textContent !== h) e.textContent = h;
   }
   // ---- the planet map: from the title, from the pause menu, or straight out of a fight (quick), which goes back to it on closing
   openMap(quick) {
