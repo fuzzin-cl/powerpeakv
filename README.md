@@ -29,7 +29,7 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 ![Art style, before and after](screenshots/s10-1-before-after.jpg)
 
 ## Start and forms
-Every match starts on foot in the arena: a flat white tile square, 240 m a side, on the grass next to the first city (`Planet.pickArena`, `ARENA` in `heightfield.js`). It is ordinary ground, so it breaks like everything else.
+Every match starts on foot in the arena: a flat white tile square, 240 m a side, on the grass next to the first city (`Planet.pickArena`, `ARENA` in `heightfield.js`). It is ordinary ground, so it breaks like everything else. A tall stone spire stands outside each corner, on the lower stone step that runs round the floor (`APRON`) (`SPIRE` in `city.js`); it is cut, toppled and shattered like a building, but is not counted as one.
 
 | Form | Gains |
 | --- | --- |
