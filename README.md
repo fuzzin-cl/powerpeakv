@@ -37,5 +37,5 @@ Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 - `game/ai.js` opponent brain, `LEVELS` = difficulty.
 - `game/cine.js` transformation scene, `game/clash.js` clashes, `game/doom.js` planet decay + break-up cutaway (`Planet.crack/split/drift` do the real fracturing).
 - `game/ui.js` menus, `MODES`, settings; `G.start(mode, difficulty)` in `main.js` sets up a match. `game/music.js` score sequencer.
-- `game/foley.js` renders the big sounds (hits, guard, booms, beam) in several takes, in a worker; `game/audio.js` plays them and synthesises the rest live. `/sounds.html` on the dev server compares old and new.
+- `game/foley.js` renders every effect in several takes, in two workers; `game/audio.js` plays them, with simple live versions until they are ready. `/sounds.html` on the dev server compares old and new.
 - `game/post.js` ink outlines, speed lines, drawn impact frames. `public/dbg.js` console test helpers.
