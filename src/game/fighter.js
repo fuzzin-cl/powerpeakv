@@ -6,6 +6,7 @@ import { R0, LAVA_R, CORE_R } from '../world/heightfield.js';
 import { sfx } from './audio.js';
 import { TECH, NAMES, normKit, isBeam } from './tech.js';
 import { castLight, castHeavy, castSpell, stepCast, wardMesh, wardHit, resetMagic, swat, swatLine, unseen } from './magic.js';
+import { plans } from './mirage.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _w = new V(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _m = new THREE.Matrix4(), YN = new V(0, 1, 0);
 // what each form can do: Base is stuck on the ground (fly / dash = run / sprint), Awakened flies, Legendary also cruises and drills through ground and buildings. Then how hard it hits the world
 const JUMP = 47, GRAV = 105; export const UNLOCK = ['', 'FLIGHT UNLOCKED', 'DRILLING AND CRUISE UNLOCKED', 'FASTER, STRONGER', 'DIVINE POWER', 'FULL POWER'];
@@ -19,7 +20,7 @@ export const TIERS = [
 ];
 export const HP = 1000;
 const AURA = [1, 1, 1.25, 1.55, 1.95, 2.4]; // flame size per form, the same at rest and in action. Charging adds 15%, less than one form's step
-const ORDER = ['self', 'nova', 'beam', 'mouth', 'orb', 'finger', 'disc', 'after', 'blast']; // when several keys are down
+const ORDER = ['self', 'nova', 'beam', 'mouth', 'orb', 'guide', 'rain', 'finger', 'volley', 'disc', 'swarm', 'snare', 'mine', 'after', 'blast']; // when several keys are down
 export class Fighter {
   constructor(G, skin, team = 0) {
     this.team = team; this.skin = skin; this.pow = this.tough = 1; this.total = this.best = 0; this.hp = this.hpS = HP; this.stun = 0; this.launch = 0; this.inv = 0; this.byTier = 0; this.target = null; this.locked = false; this.hits = 0; this.rage = 0; this.hitT = 0; this.hid = 0;
@@ -90,6 +91,7 @@ export class Fighter {
     this.stun = Math.max(0, this.stun - dt); this.launch = this.stun > 0 ? Math.max(0, this.launch - dt) : 0; this.inv -= dt; this.vcd = (this.vcd || 0) - dt; this.hid -= dt; this.shown = this.hid <= 0; this.ward = Math.max(0, this.ward - dt); this.web = Math.max(0, this.web - dt); for (const k in this.scd) this.scd[k] = Math.max(0, this.scd[k] - dt); if (this.veil > 0 && this.veil <= dt) this.unveil(); else this.veil = Math.max(0, this.veil - dt); this.hpS += (this.hp - this.hpS) * Math.min(1, dt * 2.5); if (!this.stun) { this.gb = 0; if (this.wasL) { this.inv = Math.max(this.inv, .3); this.wasL = false; } this.jt = (this.jt || 0) + dt; if (this.jt > .8) this.jug = 0; } else { this.jt = 0; if (this.launch > 0) this.wasL = true; }
     if (this.mask && G.time > this.mask) this.reveal(); if (this.free) this.ki = 100; if (G.phase === 'fight') this.gain(dt * .5); if (this.wind > 0 && (this.wind -= dt) <= 0) { this.wind = 0.01; if (this.transform(true)) { this.wind = 0; return; } } if (this.hp > 0) this.ki = Math.min(100, this.ki + dt * (isBeam(this.act) ? 0 : 4)); if (I.vanish) { I.vanish = false; this.vanish(false); }
     if (this.stun > 0) { this.act = null; for (const k of ['move']) I[k].set(0, 0, 0); I.dash = I.charge = I.jump = false; } this.guarding = !!I.guard && !this.act && this.stun <= 0 && this.ki > 0; if (this.guarding) { I.charge = I.dash = false; if (this.foe()) this.f.lerp(_a.copy(this.aim), Math.min(1, dt * 12)); }
+    if (this.bound > 0) { this.bound -= dt; if (this.stun <= 0 || this.launch > 0 || this.hp <= 0) this.bound = 0; else if ((this.bt = (this.bt || 0) - dt) <= 0) { this.bt = .13; for (const y of [-.9, .7]) G.fx.ring(this.p.clone().addScaledVector(up, y), 3, up, y > 0 ? C.whi : C.cya, .2); } }
     this.attacks(dt); const busy = this.act && this.act.root;
     // ---- movement
     const mv = _a.copy(I.move), moving = mv.lengthSq() > .01; if (I.dash && moving && !busy) this.dashT += dt; else this.dashT = 0;
@@ -180,11 +182,23 @@ export class Fighter {
     if (hit >= 0) { const q = o.clone().addScaledVector(d, hit), R = 2.6 + this.tier * 1.1; G.planet.capsule(q.clone().addScaledVector(d, -2), e, R); G.nature(q, R * 2); for (const x of G.planet.solid(e) < 0 ? [q, e] : [q]) { const u = x.clone().normalize(); G.fx.dust(x, R + 1, 4, u); G.fx.rubble(x, u, R, 6, 34); G.fx.spark(x, 10, 55, C.yel, .3); G.fx.heat(x, R * 2.4, .9); } sfx('boom', .1 + k * .2); }
     if (G.cities.slice(o, e, _b.copy(this.up).addScaledVector(d, -this.up.dot(d)).normalize().clone(), a.w + 1)) this.shk(.2); for (let i = 1; i < 4; i++) G.fx.ring(o.clone().addScaledVector(d, i * i * 3), 1.2 + i * (.5 + k), d, i & 1 ? this.pa : this.pb, .25); G.fx.glint(o, 2 + k * 4, this.pa, .2); sfx('ray'); this.shk(.15 + k * .35); this.kick = _c.copy(d).multiplyScalar(-4 - 14 * k).clone();
   }
-  split() { // copies all around, and nobody can tell which spot you took
+  split() { // copies burst out all around and scatter, and nobody can tell which spot you took
     this.unveil(); const G = this.G, me = G.fighters.indexOf(this), n = 5 + (this.tier > 2 ? 1 : 0), R = 8 + this.tier * 2, u = this.up.clone(), t = this.target?.hp > 0 ? this.target : null, x = _a.copy(this.aim).addScaledVector(u, -this.aim.dot(u)); if (x.lengthSq() < .01) x.copy(this.f); const ax = x.normalize().clone(), spots = [this.p.clone()], a0 = Math.random() * 6;
     for (let i = 0; i < n; i++) { const p = this.p.clone().addScaledVector(ax.clone().applyAxisAngle(u, a0 + i * 6.283 / n), R * (.8 + Math.random() * .4)).addScaledVector(u, Math.random() * 3); for (let j = 0; j < 20 && G.planet.solid(p) > -2; j++) p.addScaledVector(u, 2); spots.push(p); }
-    const mine = 1 + (Math.random() * n | 0); this.root.updateMatrixWorld(true); spots.forEach((p, i) => { if (i === mine) return; const y = p.clone().normalize(), z = t ? t.p.clone().sub(p) : this.aim.clone(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < .01) z.copy(ax); z.normalize(); G.ghost(me, i, p, new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(_c.crossVectors(y, z).normalize(), y, z))); });
-    this.puff(this.p); this.p.copy(spots[mine]); this.puff(this.p); this.v.multiplyScalar(.2); this.inv = .35; this.hid = .05; this.cd = .35; this.mask = G.time + 5; sfx('vanish', 0, this.p);
+    const mine = 1 + (Math.random() * n | 0), ids = spots.map((p, i) => i).filter(i => i !== mine), foes = G.fighters.filter(f => f.team !== this.team && f.hp > 0 && !f.mask && !unseen(f, this)).sort((a, b) => a.p.distanceTo(this.p) - b.p.distanceTo(this.p)), foe = G.fighters.indexOf(foes.includes(t) ? t : foes[0]), B = plans(this, ids.map(i => spots[i]), spots[0], foe); this.root.updateMatrixWorld(true);
+    ids.forEach((i, j) => { const p = spots[i], y = p.clone().normalize(), z = t ? t.p.clone().sub(p) : this.aim.clone(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < .01) z.copy(ax); z.normalize(); G.ghost(me, i, p, new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(_c.crossVectors(y, z).normalize(), y, z)), B[j]); });
+    this.puff(this.p); this.p.copy(spots[mine]); this.puff(this.p); this.v.copy(spots[mine]).sub(spots[0]); this.level(this.v).setLength(this.flies ? 60 : 30); /* bolts like the others */ this.inv = .35; this.hid = .05; this.cd = .35; this.mask = G.time + 5; sfx('vanish', 0, this.p);
+  }
+  prey() { // who a seeker goes after: the locked rival, or the nearest one ahead. After images fool it
+    if (this.locked && this.target?.hp > 0 && !unseen(this.target, this)) return this.target; let b = null, bd = 320; for (const f of [...this.G.fighters, ...this.G.ghosts]) { if (f.team === this.team || f.hp <= 0 || f.mask || unseen(f, this)) continue; const d = f.p.distanceTo(this.p); if (d < bd && _c.copy(f.p).sub(this.p).dot(this.aim) > d * .2) { b = f; bd = d; } } return b;
+  }
+  scatter(a) {
+    const G = this.G, o = this.muzzle(new V()), d = this.dir(o), n = 6 + Math.round(8 * a.k); for (let i = 0; i < n; i++) { const e = new V().randomDirection().cross(d).multiplyScalar(.2 * Math.sqrt(i / n)).add(d).normalize(); G.shoot('blast', this, o, e, this.T.blast * .55, 0, 0, { x: 'volley', free: true, dmg: 14, near: 5, life: 2.5 }); }
+    G.fx.glint(o, 4 + a.k * 4, this.pa, .2); G.fx.ring(o, 6 + a.k * 6, d, this.pb, .3); sfx('blast'); sfx('fire'); this.shk(.2 + a.k * .3); this.kick = _c.copy(d).multiplyScalar(-10 - 16 * a.k).clone();
+  }
+  drop() { // one blast of the rain
+    const G = this.G, q = G.aimPoint(this, new V()), far = q.distanceTo(this.p); if (far > 420) q.lerp(this.p, 1 - 420 / far); const u = q.clone().normalize(), off = r => new V().randomDirection().cross(u).multiplyScalar(r), top = u.clone().multiplyScalar(Math.max(q.length(), R0) + 125).add(off(18)); q.add(off(7 + this.T.blast * .2));
+    G.shoot('blast', this, top, q.sub(top).normalize(), this.T.blast * .9, 0, 0, { x: 'rain', free: true, dmg: 20, near: 12, life: 3, sp: 270 + this.tier * 30 }); G.fx.glint(top, 6 + this.tier * 2, this.pa, .2); sfx('blast', 0, top);
   }
   reveal() { if (this.mask) { this.mask = 0; this.G.unghost(this.G.fighters.indexOf(this), -1); } }
   selfDestruct() {
@@ -212,6 +226,13 @@ export class Fighter {
       case 'finger':
         if (!a.go) { a.k = THREE.MathUtils.clamp((a.t - .15) / 1.3, 0, 1); this.gather(this.fingertip(_a), .10 + a.k * .2, a.k, 2.6); if (a.k === 1 && !a.full) { a.full = true; G.fx.glint(_a, 3.2, this.pa, .3); sfx('ready'); } if ((!I.finger && a.t > .25) || a.t > 5) { this.go(a, 'fingerFire', .34); this.pierce(a); } }
         else { this.beam.visible = a.t < .2; if (this.beam.visible) this.beam.set(a.o, a.d, a.len, a.w * (1 - a.t / .25)); } break;
+      case 'volley': if (!a.go) { a.k = THREE.MathUtils.clamp((a.t - .15) / 1.2, 0, 1); this.gather(this.muzzle(_a), .2 + a.k * .45, a.k, 4); this.shk(.04 + a.k * .12, true); if (a.k === 1 && !a.full) { a.full = true; G.fx.glint(_a, 4, this.pa, .3); sfx('ready'); } if ((!I.volley && a.t > .25) || a.t > 5) { this.go(a, 'beamFire', .32); this.scatter(a); } } break;
+      case 'swarm': { const n = 6 + (this.tier >> 1); while (a.c < n && a.t > .06 + a.c * .06) { const s = a.c++ & 1 ? 1 : -1, o = this.hand(s, new V()), d = _b.crossVectors(this.aim, this.up).normalize().multiplyScalar(-s).addScaledVector(this.up, Math.random() * 1.2 - .3).addScaledVector(this.aim, .35).normalize().clone(); G.shoot('blast', this, o, d, T.blast * .6, 0, 0, { x: 'swarm', free: true, tg: a.tg, dmg: 15, near: 5, life: 3.4, sp: 85 }); sfx('blast'); G.fx.glint(o, 2, this.pa); } break; }
+      case 'rain': if (!a.lit) { a.lit = true; G.fx.column(this.p, this.up, 1 + this.tier * .3, 160, this.pa, this.pb, .4); sfx('fire'); } while (a.c < 12 && a.t > .32 + a.c * .08) { a.c++; this.drop(); } this.shk(.1, true); break;
+      case 'mine': if (!a.hit && a.t > .08) { a.hit = true; const L = G.shots.filter(o => o.x === 'mine' && o.own === this); if (L.length > 5) L[0].t = 99; this.hand(this.side, _a); G.shoot('blast', this, _a, this.dir(_a), T.blast * 1.1 + 4, 0, 0, { x: 'mine', s: .9 + this.tier * .15, dmg: 85, sp: 75 }); G.fx.ring(_a, 3, this.aim, this.pb, .2); sfx('guard'); } break;
+      case 'snare': if (!a.hit && a.t > .12) { a.hit = true; this.hand(-1, _a); G.shoot('disc', this, _a, this.dir(_a), 0, 2 + this.tier * .2, 12, { x: 'snare', life: 2.2 }); G.fx.ring(_a, 5, this.aim, C.cya, .25); sfx('slice'); } break;
+      case 'guide': if (!a.s) { if (a.t > .12) { this.hand(-1, _a).addScaledVector(this.aim, 1.5); a.s = G.shoot('orb', this, _a, this.dir(_a), THREE.MathUtils.lerp(T.orb[0], T.orb[1], .3), 1.1 + this.tier * .35, 0, { x: 'guide', free: true, dmg: 125, life: 9, sp: 115 + this.tier * 30 }); sfx('fire'); G.fx.glint(_a, 4, this.pa, .2); } break; }
+        if (!G.shots.includes(a.s)) { this.act = null; break; } this.ki -= 11 * dt; a.s.d.lerp(G.aimPoint(this, _a).sub(a.s.m.position).normalize(), Math.min(1, dt * 4)).normalize(); if ((!I.guide && a.t > .3) || this.ki <= 0 || a.t > 6) { a.s.t = 99; this.act = null; } break;
       case 'self': {
         a.k = Math.min(1, a.t / 2.4); if (!I.self && a.k < 1) { this.act = null; break; } const pu = Math.abs(Math.sin(a.t * (5 + a.k * 12))); this.model.uni.uFlash.value = Math.max(this.model.uni.uFlash.value, pu * a.k * .8); this.shk(.12 + a.k * .5, true); G.fx.flash(this.p, 20 + 60 * a.k, this.col, .1, .5 + pu * .5);
         if (Math.random() < dt * (20 + 50 * a.k)) this.zap(this.p, new V().randomDirection(), 1.2, 4 + a.k * (6 + this.tier * 3), .08 + a.k * .12); if (Math.random() < dt * 60 * a.k) this.lift(); if ((a.pt = (a.pt || 0) - dt) <= 0) { a.pt = .42 - a.k * .28; G.fx.shell(this.p, 5 + a.k * 9, a.k > .6 ? C.whi : this.pb, .3); sfx('boom', .1 + a.k * .3); } if (a.k === 1) this.selfDestruct(); break;
@@ -231,6 +252,9 @@ export class Fighter {
       case 'orb': return this.start(n, 9, { ...o, pose: 'orbCharge', sharp: 10, aura: true, slow: .3 }); case 'disc': return this.start(n, 9, { ...o, pose: 'discCharge', aura: true, sharp: 16, slow: .4 });
       case 'nova': return this.start(n, 9, { ...o, pose: 'novaCharge', sharp: 14, aura: true, slow: .1 }); case 'finger': return this.start(n, 9, { ...o, pose: 'fingerAim', sharp: 22, slow: .4 });
       case 'self': sfx('rise'); return this.start(n, 9, { pose: 'charge', sharp: 14, root: true, aura: true, shout: true, slow: 0 }); case 'after': return this.split();
+      case 'volley': return this.start(n, 9, { ...o, pose: 'beamCharge', sharp: 18, slow: .5 }); case 'guide': return this.start(n, 9, { pose: 'fingerAim', sharp: 22, aim: true, aura: true });
+      case 'swarm': return this.start(n, .6, { pose: 'novaFire', sharp: 26, aim: true, c: 0, tg: this.prey() }); case 'rain': return this.start(n, 1.35, { ...o, pose: 'orbCharge', sharp: 18, aura: true, shout: true, slow: .15, c: 0 });
+      case 'mine': this.side *= -1; return this.start(n, .3, { pose: this.side > 0 ? 'blastL' : 'blastR', sharp: 30, aim: true }); case 'snare': return this.start(n, .34, { pose: 'discThrow', sharp: 30, aim: true });
       case 'blast': this.side *= -1; return this.start(n, .13, { pose: this.side > 0 ? 'blastL' : 'blastR', sharp: 34, aim: true });
     }
   }

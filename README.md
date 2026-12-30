@@ -1,4 +1,4 @@
-# Worldbreakers (working title)
+# SolarFist
 Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender, no external assets.
 
 **Play: https://fuzzin-cl.github.io/worldbreakers/**
@@ -18,16 +18,19 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 7. **Lighting** (done): moving time of day with sun, dusk, moon and lit windows, three-step sun shadows, coloured light from beams, spheres and auras, reflections on water and glass, light shafts, physically based roughness, metal and relief for every surface. Settings > Time of day fixes the hour
 8. **Techniques** (done): pick four of nine before every match and put them on `Q` `E` `F` `R`. New: mouth blast, full nova, precision finger blast, after images, self destruct. The computer brings a random four
 9. **Polish** (done): glazed arena floor with an inlaid star and reflections, molten craters that cool into cracked plates and light up what is around them, petals, fireflies and embers in the air, cheaper reflections, Settings > Graphics (automatic, high, medium, low)
-10. **Magic** (done): choose your arts before a match and mix freely. Left click: fists or zaps. Right click: smash, arc slash or ward. `Q` `E` `F` `R`: any four of the nine ki techniques and six spells (teleport, telekinesis, invisibility, drain, slow web, specters)
+10. **Magic** (done): choose your arts before a match and mix freely. Left click: fists or zaps. Right click: smash, arc slash or ward. `Q` `E` `F` `R`: any four of the fifteen ki techniques and six spells (teleport, telekinesis, invisibility, drain, slow web, specters)
 
-9. **Hearing and sensing** (done): every sound has a side, a distance and whatever stands in between, echoes in tunnels, craters and streets, other fighters' wind, charging and beams, and sense ki on `B`
+11. **Hearing and sensing** (done): every sound has a side, a distance and whatever stands in between, echoes in tunnels, craters and streets, other fighters' wind, charging and beams, and sense ki on `B`
+12. **Art style** (done): ink outlines and crisp drawn shadow edges in natural sunlight, on clean surfaces. Settings > Art style also has Original, Battle anime and Cinematic
+13. **More ki techniques** (done): scatter shot, seeker swarm, guided sphere, sky rain, ki mines, binding ring. Shots that behave differently carry `x` in `G.shots`
 
 ![Before and after](screenshots/s6-1-before-after.jpg)
 ![Lighting, before and after](screenshots/s7-1-before-after.jpg)
 ![Arena and craters, before and after](screenshots/s9-1-before-after.jpg)
+![Art style, before and after](screenshots/s10-1-before-after.jpg)
 
 ## Start and forms
-Every match starts on foot in the arena: a flat white tile square, 240 m a side, on the grass next to the first city (`Planet.pickArena`, `ARENA` in `heightfield.js`). It is ordinary ground, so it breaks like everything else.
+Every match starts on foot in the arena: a flat white tile square, 240 m a side, on the grass next to the first city (`Planet.pickArena`, `ARENA` in `heightfield.js`). It is ordinary ground, so it breaks like everything else. A tall stone spire stands outside each corner, on the lower stone step that runs round the floor (`APRON`) (`SPIRE` in `city.js`); it is cut, toppled and shattered like a building, but is not counted as one.
 
 | Form | Hair and aura | Gains |
 | --- | --- | --- |
@@ -43,7 +46,7 @@ The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot.
 ![A slow web](screenshots/s10-2-slow-web.jpg)
 
 ## Sense ki
-`B` shows roughly where every opponent is for three seconds, then rests for about four. It works through rock and is not fooled by after images or invisibility. Each reading is off by up to 25 degrees and never gives a distance; it only adds ABOVE or BELOW. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).
+`B` makes every opponent's ki glow for seven seconds, then rests for three. In plain sight it rings them; hidden by rock, buildings, after images or invisibility it sways around the true spot; off screen it waits at the edge on the side to turn to. Bigger means stronger, faster beats mean nearer. Without pressing anything you also feel an opponent off screen, within 160 m, who is powering up or firing a big attack at you. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).
 
 ## Online
 On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
@@ -60,6 +63,7 @@ Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 - `toon.js` shared cel lighting; `scenery.js` terrain/ocean/sky/trees/clouds/grass; `city.js` slicing, toppling, debris.
 - `fighter/model.js` rig, poses, face, forms; `game/fighter.js` movement + attacks (`TIERS` = destruction per form).
 - `game/tech.js` what can go on each button (`LIGHT`, `HEAVY`, `TECH`, `PRESETS`), with costs and texts. A fighter's `kit` is `{ l, h, s: [Q, E, F, R] }`. A new ki technique also needs a pose, `use()` and a case in `attacks()` in `fighter.js`.
+- `game/mirage.js` after images: each copy's random plan (flee, weave, lunge for no damage).
 - `game/magic.js` zaps, slash, ward and the six spells. Spell objects live in `G.shots`, so online guests see them.
 - `game/ai.js` opponent brain, `LEVELS` = difficulty.
 - `game/cine.js` transformation scene, `game/clash.js` clashes, `game/doom.js` planet decay + break-up cutaway (`Planet.crack/split/drift` do the real fracturing).

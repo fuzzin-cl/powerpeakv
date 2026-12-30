@@ -44,7 +44,7 @@ export class Net {
   sendKit() { if (this.guest && this.G) this.toHost({ kit: this.G.ui.kit }); } // the host hands everyone's techniques out with the start signal
   // ---- host
   start(mode, diff) { // a wrecked planet cannot be handed to somebody new, so then everyone gets a fresh one
-    const G = this.G, on = this.players.filter(p => p.on && p.ready), dirty = G.planet.removed > 0 || G.cities.lost > 0 || G.doom.state; if (dirty && (G.doom.state || on.some(p => p.i && !this.known.has(p.cid)))) return this.fresh(mode, diff); const cast = [], ids = on.map(p => p.i);
+    const G = this.G, on = this.players.filter(p => p.on && p.ready), dirty = G.planet.removed > 0 || G.cities.lost > 0 || G.cities.spires < 4 || G.doom.state; if (dirty && (G.doom.state || on.some(p => p.i && !this.known.has(p.cid)))) return this.fresh(mode, diff); const cast = [], ids = on.map(p => p.i);
     ids.forEach((i, k) => cast.push({ i, team: mode === 'team' ? k % 2 : mode === 'coop' ? 0 : k, ai: false, kit: normKit(i ? this.kits[i] : G.ui.kit) })); if (mode !== 'versus') for (let i = 0; cast.length < 4; i++) if (!ids.includes(i)) { const a = cast.filter(c => !c.team).length; cast.push({ i, team: mode === 'team' ? (a < 2 ? 0 : 1) : mode === 'coop' ? 1 : cast.length, ai: true, kit: randKit() }); }
     if (new Set(cast.map(c => c.team)).size < 2) return; cast.sort((a, b) => a.team - b.team); on.forEach(p => this.known.add(p.cid)); const m = { mode, diff, cast }; this.toAll({ start: m }); this.ctl({ t: 'began' }); G.ui.netStart(m);
   }

@@ -113,6 +113,8 @@ void main(){
 #include <skinning_vertex>
 vec4 q=modelViewMatrix*vec4(transformed,1.); vec3 n=normalize(normalMatrix*objectNormal),y=normalize(mat3(modelViewMatrix)*vec3(0.,1.,0.)); float k=max(uOW,-q.z*.0045)*uOut*(.85+.30*sin(position.y*13.-uTime*8.+position.x*8.)+.20*sin(position.y*29.-uTime*14.-position.z*17.))*(1.+.7*max(0.,dot(n,y)));
 q.xyz+=n*k+normalize(q.xyz)*.46; gl_Position=projectionMatrix*q; }`, fragmentShader: HALO_F };
+// the same rig without a fighter behind it: poses a cloned body
+export function puppet(root, of) { const b = {}, cur = {}; root.traverse(o => { if (o.isBone) { b[o.name] = o; if (of.cur[o.name]) cur[o.name] = of.cur[o.name].clone(); } }); return Object.assign(Object.create(Model.prototype), { b, cur, pose: of.pose, hipY: of.hipY, uni: { uFlash: { value: 0 } }, finger: {}, open() {} }); }
 
 export class Model {
   constructor(skin = 'hero') {
@@ -130,16 +132,16 @@ export class Model {
       color: `int id=int(vP+.5); col=uPal[id]; edge=.35; if(id<2){ SH=vec3(.86,.64,.74); RO=.56; HT=.4; } else if(id==7||id==4){ RO=.36; } else { RO=.80; HT=.6; float wv=sin(vL.x*70.+vL.y*22.)*sin(vL.y*70.-vL.z*22.); N=bump(vW,N,wv*.006*smoothstep(26.,7.,distance(vW,cameraPosition))+tri(vL*.35,normalize(vLN)).g*.09); } SH*=1.+.55*uNight; if(id==1){ N=normalize(N+normalize(cameraPosition-vW)*.35+normalize(vW)*.25); vec4 t=texture2D(uFace,vU); col=mix(col,t.rgb/max(t.a,.01),t.a); glow=.12+t.a*.45; }
 vec3 V=normalize(cameraPosition-vW);
 float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uRimK>0.){ float q=uRimK*smoothstep(.38,.62,1.-dot(N,V)); col=mix(col,uRim,q); glow=max(glow,q); hdr=q*.4; } float kr=smoothstep(.55,.80,1.-dot(N,V))*smoothstep(-.35,.45,dot(N,uSun))*uKeyK; if(id!=1)RF=vec4(min(col*uKey*1.2+uKey*.22,vec3(1.)),kr*(.35+.35*uNight)); if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); hdr=max(hdr,.02); } if(uVeil>0.){ if(abs(dot(N,V))>.52)discard; col=vec3(.66,.93,1.); glow=1.; edge=0.; hdr=.15; RF=vec4(0.); }` });
-    this.ink = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.uni, vertexShader: `#include <common>
+    this.ink = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { ...this.uni, uStyle: U.uStyle }, vertexShader: `#include <common>
 #include <skinning_pars_vertex>
-attribute float aPal; varying float vP;
+attribute float aPal; varying float vP; uniform float uStyle;
 void main(){ vP=aPal;
 #include <beginnormal_vertex>
 #include <skinbase_vertex>
 #include <skinnormal_vertex>
 #include <begin_vertex>
 #include <skinning_vertex>
-vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*(aPal>.5&&aPal<1.5?.7:1.); q.xyz+=normalize(normalMatrix*objectNormal)*k; gl_Position=projectionMatrix*q; }`, fragmentShader: 'varying float vP; uniform vec3 uPal[12]; uniform float uVeil; void main(){ if(uVeil>0.)discard; gl_FragColor=vec4(uPal[int(vP+.5)]*vec3(.20,.15,.26)+vec3(.06,.03,.09),0.); }' });
+vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*(aPal>.5&&aPal<1.5?.7:1.)*(uStyle>2.5?1.2:uStyle>.5&&uStyle<1.5?1.5:1.); q.xyz+=normalize(normalMatrix*objectNormal)*k; gl_Position=projectionMatrix*q; }`, fragmentShader: 'varying float vP; uniform vec3 uPal[12]; uniform float uVeil,uStyle; void main(){ if(uVeil>0.||uStyle>1.5&&uStyle<2.5)discard; gl_FragColor=vec4((uPal[int(vP+.5)]*vec3(.20,.15,.26)+vec3(.06,.03,.09))*(uStyle>.5?.4:1.),0.); }' });
     this.halo = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.uni, ...HALO });
     const inv = bones.map(b => new THREE.Matrix4().makeTranslation(wp[b.name].clone().negate())); this.sk = new THREE.Skeleton(bones, inv); this.mesh = {};
     for (const n in groups) {
