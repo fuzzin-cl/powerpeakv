@@ -74,6 +74,9 @@ export const POSES = {
   orbThrow: CAST({ sL: [58, 0, 10], sR: [62, 0, 8], eL: 6, eR: 6, hL: [30, 4, 8], hR: [-24, 6, 10], kL: 40, kR: 20, aL: 30, aR: 40, ch: [26, 0, 0], sp: [16, 0, 0], hd: [-24, 0, 0], open: 'LR' }),
   mouthCharge: CAST({ sL: [-24, 0, 40], sR: [-24, 0, 40], eL: 72, eR: 72, hL: [34, 8, 16], hR: [-6, 8, 18], kL: 54, kR: 38, aL: 14, aR: 24, ch: [-16, 0, 0], sp: [-10, 0, 0], hd: [-24, 0, 0] }),
   mouthFire: CAST({ sL: [-52, 0, 34], sR: [-52, 0, 34], eL: 20, eR: 20, hL: [36, 6, 14], hR: [-22, 6, 16], kL: 56, kR: 22, aL: 18, aR: 36, ch: [16, 0, 0], sp: [12, 0, 0], hd: [-22, 0, 0], open: 'LR' }),
+  grab: CAST({ sL: [80, 0, 22], sR: [80, 0, 22], eL: 18, eR: 18, hL: [38, 4, 10], hR: [-22, 6, 12], kL: 50, kR: 26, aL: 20, aR: 36, ch: [14, 0, 0], sp: [8, 0, 0], hd: [-18, 0, 0], open: 'LR' }),
+  grabHold: CAST({ sR: [112, 0, -6], sL: [-22, 0, 34], eR: 6, eL: 82, hL: [22, 6, 14], hR: [-14, 6, 16], kL: 34, kR: 20, aL: 14, aR: 24, ch: [-6, 18, 0], sp: [0, 8, 0], hd: [4, -20, 0] }),
+  grabRam: CAST({ sL: [104, 0, -8], sR: [104, 0, -8], eL: 14, eR: 14, hL: [10, 4, 8], hR: [-16, 4, 8], kL: 16, kR: 46, aL: 40, aR: 44, ch: [8, 0, 0], sp: [4, 0, 0], hd: [-34, 0, 0] }),
   novaCharge: CAST({ sL: [62, 0, -46], sR: [62, 0, -46], eL: 104, eR: 104, hL: [78, 6, 10], hR: [62, 6, 10], kL: 104, kR: 96, aL: 20, aR: 26, ch: [26, 0, 0], sp: [16, 0, 0], hd: [18, 0, 0] }), // curled up around it
   novaFire: CAST({ sL: [14, 0, 92], sR: [14, 0, 92], eL: 6, eR: 6, hL: [6, 10, 26], hR: [-14, 10, 26], kL: 26, kR: 34, aL: 36, aR: 36, ch: [-20, 0, 0], sp: [-10, 0, 0], hd: [-22, 0, 0], open: 'LR' }),
   fingerAim: Object.assign(CAST({ sL: [-18, 0, 34], sR: [90, 0, 4], eL: 84, eR: 2, hL: [14, 4, 8], hR: [-6, 6, 10], kL: 28, kR: 20, aL: 24, aR: 30, ch: [0, 26, 0], sp: [0, 14, 0], hd: [0, -36, 0] }), { point: 1 }),
@@ -101,10 +104,10 @@ function softNormals(g, key) {
   for (let i = 0; i < p.count; i++) { const k = at(i), s = m.get(k) || [0, 0, 0]; s[0] += n.getX(i); s[1] += n.getY(i); s[2] += n.getZ(i); m.set(k, s); }
   for (let i = 0; i < p.count; i++) { const s = m.get(at(i)), l = Math.hypot(...s) || 1; for (let j = 0; j < 3; j++) o[i * 3 + j] = s[j] / l; } return SOFT[key] = new THREE.BufferAttribute(o, 3);
 }
-// the outline aura: a fattened copy of the body in one flat colour, pushed behind it so only the rim shows. uOut: how much, uOW: width
+// the outline aura: a fattened copy of the body in one flat colour, pushed behind it so only the rim shows. uOut: how much, uOW: width, uMx: full ki, where it swells, licks upward and fills with lightning
 const HALO = { vertexShader: `#include <common>
 #include <skinning_pars_vertex>
-uniform float uTime,uOut,uOW;
+uniform float uTime,uOut,uOW,uMx; varying vec3 vO;
 void main(){
 #include <beginnormal_vertex>
 #include <skinbase_vertex>
@@ -112,7 +115,10 @@ void main(){
 #include <begin_vertex>
 #include <skinning_vertex>
 vec4 q=modelViewMatrix*vec4(transformed,1.); vec3 n=normalize(normalMatrix*objectNormal),y=normalize(mat3(modelViewMatrix)*vec3(0.,1.,0.)); float k=max(uOW,-q.z*.0045)*uOut*(.85+.30*sin(position.y*13.-uTime*8.+position.x*8.)+.20*sin(position.y*29.-uTime*14.-position.z*17.))*(1.+.7*max(0.,dot(n,y)));
-q.xyz+=n*k+normalize(q.xyz)*.46; gl_Position=projectionMatrix*q; }`, fragmentShader: HALO_F };
+k*=1.+uMx*(.8+.2*sin(uTime*7.)); float lick=pow(.5+.5*sin(position.x*15.+position.z*11.+position.y*5.-uTime*9.),3.)*(.6+.4*sin(position.x*31.-uTime*13.));
+q.xyz+=n*k+y*(uMx*uOut*.28*lick*max(0.,.35+dot(n,y)));
+vO=q.xyz-modelViewMatrix[3].xyz; { float d=length(q.xyz); q.xyz*=max(d+.46,length(modelViewMatrix[3].xyz)+.6)/d; } // behind the whole body, or a raised fist's outline would cover the chest
+ gl_Position=projectionMatrix*q; }`, fragmentShader: HALO_F };
 // the same rig without a fighter behind it: poses a cloned body
 export function puppet(root, of) { const b = {}, cur = {}; root.traverse(o => { if (o.isBone) { b[o.name] = o; if (of.cur[o.name]) cur[o.name] = of.cur[o.name].clone(); } }); return Object.assign(Object.create(Model.prototype), { b, cur, pose: of.pose, hipY: of.hipY, uni: { uFlash: { value: 0 } }, finger: {}, open() {} }); }
 
@@ -126,7 +132,7 @@ export class Model {
     const bones = oldSk.bones.map(b => { const n = this.b[b.name], p = this.b[b.parent?.name]; n.position.copy(wp[b.name]); if (p) { n.position.sub(wp[b.parent.name]); p.add(n); } else this.inner.add(n); return n; });
     this.inner.position.y = 0; this.hip0 = this.b.hips.position.clone(); this.b.hips.position.set(0, 0, 0); this.off = wp.hips.clone();
     this.pal = PAL.map(k => new THREE.Color(this.skin[k] || '#ffffff')); this.pal[1] = this.pal[0]; this.canvas = faceCanvas(); this.faceTex = new THREE.CanvasTexture(this.canvas); this.faceTex.flipY = false; this.faceTex.anisotropy = 8;
-    this.uni = { uPal: { value: this.pal }, uFace: { value: this.faceTex }, uFlash: { value: 0 }, uGlow: { value: 0 }, uRim: { value: new THREE.Color() }, uRimK: { value: 0 }, uVeil: { value: 0 }, uTime: U.uTime, uOut: { value: 0 }, uOW: { value: .11 }, uOC: { value: new THREE.Color() } }; this.rim = [];
+    this.uni = { uPal: { value: this.pal }, uFace: { value: this.faceTex }, uFlash: { value: 0 }, uGlow: { value: 0 }, uRim: { value: new THREE.Color() }, uRimK: { value: 0 }, uVeil: { value: 0 }, uTime: U.uTime, uOut: { value: 0 }, uOW: { value: .11 }, uMx: { value: 0 }, uOC: { value: new THREE.Color() } }; this.rim = [];
     this.mat = toon({
       uniforms: this.uni, vpars: 'attribute float aPal; varying float vP;', vmain: 'vP=aPal;', fpars: 'varying float vP; uniform vec3 uPal[12],uRim; uniform sampler2D uFace; uniform float uFlash,uGlow,uRimK,uVeil;',
       color: `int id=int(vP+.5); col=uPal[id]; edge=.35; if(id<2){ SH=vec3(.86,.64,.74); RO=.56; HT=.4; } else if(id==7||id==4){ RO=.36; } else { RO=.80; HT=.6; float wv=sin(vL.x*70.+vL.y*22.)*sin(vL.y*70.-vL.z*22.); N=bump(vW,N,wv*.006*smoothstep(26.,7.,distance(vW,cameraPosition))+tri(vL*.35,normalize(vLN)).g*.09); } SH*=1.+.55*uNight; if(id==1){ N=normalize(N+normalize(cameraPosition-vW)*.35+normalize(vW)*.25); vec4 t=texture2D(uFace,vU); col=mix(col,t.rgb/max(t.a,.01),t.a); glow=.12+t.a*.45; }
@@ -157,7 +163,7 @@ vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*
     this.cur = {}; for (const k in this.b) this.cur[k] = new THREE.Quaternion(); this.hipY = 0; this.scarf = null; this.expr = ''; this.blink = 2; this.setForm(0); this.setPose('stand'); this.open(false);
   }
   open(v) { if (this.isOpen === v) return; this.isOpen = v; for (const o of this.mesh.fist) o.visible = !v; for (const o of this.mesh.open) o.visible = v; }
-  outline(k) { this.uni.uOut.value = k; for (const o of this.rim) o.visible = k > .05; }
+  outline(k, max = 0) { this.uni.uOut.value = k; this.uni.uMx.value = max; for (const o of this.rim) o.visible = k > .05; }
   setForm(i) { const f = FORMS[i]; this.form = i; this.hair.style(f.hair); this.pal[10].set(f.col || this.skin.hair); this.pal[11].set(f.streak || this.skin.streak); this.eye = f.eye || this.skin.eye; this.uni.uGlow.value = f.col ? .55 + i * .08 : 0; this.expr = ''; }
   face(e) { const k = e + this.eye; if (k === this.expr) return; this.expr = k; drawFace(this.canvas, e, this.eye); this.faceTex.needsUpdate = true; }
   setPose(n) { this.pose = n; }

@@ -37,7 +37,7 @@ export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSpace: { value: 0 }, uNoise: { value: noiseTex() }, uPaint: { value: paintTex() },
   uLN: { value: 0 }, uLA: { value: v4(LAMPS) }, uLB: { value: v4(LAMPS) }, uLC: { value: [...Array(LAMPS)].map(() => new THREE.Color()) }, uRelief: { value: reliefTex() }, uKey: one(), uAmb: one(), uFlat: one(), uGlowC: one(), uSk: { value: v3(4, 1, 1, 1) }, uNight: { value: 0 }, uKeyK: { value: 1 },
   uPrev: { value: null }, uPrevZ: { value: null }, uPrevVP: { value: new THREE.Matrix4() }, uMirror: { value: 0 }, // last frame, for reflections
-  uHot: { value: v4(12) }, uHeat: { value: new Float32Array(12) }, uRing: { value: v4(4) }, uDamage: { value: 0 }, uHeight: { value: null }, uDry: { value: null }, uSea: { value: 0 },
+  uHot: { value: v4(12) }, uHeat: { value: new Float32Array(12) }, uRing: { value: v4(4) }, uDamage: { value: 0 }, uHeight: { value: null }, uDry: { value: null }, uSea: { value: 0 }, uMoon: { value: new THREE.Vector4(0, 1e6, 0, 270) }, uMoonK: { value: 0 }, uSunA: { value: .075 }, // the moon's middle and reach, how much of the sky is its own, how wide the sun looks
 };
 // grass colour, shared by the ground and the blades that grow out of it. n1, n2: tri() at .0061 and .031
 export const TURF = /*glsl*/`vec3 turf(vec4 n1,vec4 n2,float bio){ float n=n1.r*.6+n2.g*.4;
@@ -51,7 +51,8 @@ for(int i=0;i<15;i++){ vec4 q=A+B*t; if(q.w<.6)break; vec2 u=q.xy/q.w*.5+.5; if(
   vec2 e=smoothstep(vec2(0.),vec2(.10),.5-abs(u-.5)); return vec4(textureLod(uPrev,u,0.).rgb,e.x*e.y); }
  lt=t; t=t*1.42+.5; } return vec4(0.); }`;
 export const GLSL = /*glsl*/`
-uniform float uTime,uSpace,uDamage,uStyle; float UGR=-1.,HT=1.; uniform vec3 uSun; uniform sampler2D uNoise,uPaint;  uniform sampler2D uRelief; uniform int uLN; uniform vec4 uLA[${LAMPS}],uLB[${LAMPS}]; uniform vec3 uLC[${LAMPS}],uKey,uAmb,uFlat,uGlowC,uSk[4]; uniform float uNight,uKeyK;
+uniform float uTime,uSpace,uDamage,uStyle; float UGR=-1.,HT=1.; uniform vec3 uSun; uniform sampler2D uNoise,uPaint;  uniform sampler2D uRelief; uniform int uLN; uniform vec4 uLA[${LAMPS}],uLB[${LAMPS}]; uniform vec3 uLC[${LAMPS}],uKey,uAmb,uFlat,uGlowC,uSk[4]; uniform float uNight,uKeyK,uMoonK,uSunA; uniform vec4 uMoon;
+vec3 upOf(vec3 w){ return normalize(distance(w,uMoon.xyz)<uMoon.w?w-uMoon.xyz:w); }
 // surface: RO roughness, ME metal, RF a reflection laid over the finished colour (rgb, amount)
 float RO=.9,ME=0.; vec4 RF=vec4(0.);
 float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -70,7 +71,7 @@ vec3 bump(vec3 w,vec3 n,float h){ if(uStyle>.5&&uStyle<1.5)h*=.12; vec3 sx=dFdx(
 vec3 lamps(vec3 al,vec3 N,vec3 w,vec3 V,float rough){ vec3 o=vec3(0.); for(int i=0;i<${LAMPS};i++){ if(i>=uLN)break; vec3 a=uLA[i].xyz,b=uLB[i].xyz-a; float R=uLA[i].w; vec3 d=a+b*clamp(dot(w-a,b)/max(dot(b,b),1e-4),0.,1.)-w; float l=length(d); if(l>R)continue; d/=max(l,.01);
   float f=1.-l/R,v=f*f*(1.5-.5*f)*smoothstep(-.30,.75,dot(N,d)); v=v*.72+.24*smoothstep(.20,.25,v); float e=2./(rough*rough*rough*rough+.002),sp=pow(max(dot(N,normalize(d+V)),0.),e)*(1.-rough)*f*1.6; o+=uLC[i]*uLB[i].w*((al*1.15+.10)*v+sp*mix(vec3(1.),al,ME)); } return o; }
 vec3 toon(vec3 al,vec3 N,vec3 w,float sh){
-  vec3 V=normalize(cameraPosition-w),up=normalize(w); float nl=dot(N,uSun),nv=max(dot(N,V),.02); float lit=smoothstep(-.02,.05,nl)*sh, hi=smoothstep(.60,.70,nl)*sh;
+  vec3 V=normalize(cameraPosition-w),up=upOf(w); float nl=dot(N,uSun),nv=max(dot(N,V),.02); float lit=smoothstep(-.02,.05,nl)*sh, hi=smoothstep(.60,.70,nl)*sh;
   float dots=length(fract(gl_FragCoord.xy*mat2(.7071,.7071,-.7071,.7071)/5.)-.5);
   float band=smoothstep(.22,.0,nl)*lit*HT; lit*=1.-.40*band*smoothstep(.36,.30,dots);
   // shade: cool light from the sky above, warm light bounced off the ground below

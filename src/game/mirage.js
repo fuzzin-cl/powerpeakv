@@ -5,6 +5,7 @@ import { unseen } from './magic.js';
 import { sfx } from './audio.js';
 import { puppet, HIP } from '../fighter/model.js';
 import { TIERS } from './fighter.js';
+import { upAt } from '../world/gravity.js';
 const V = THREE.Vector3, R = Math.random, _a = new V(), _b = new V(), _c = new V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), X = new V(1, 0, 0), BLOWS = ['punchR', 'punchL', 'kick'];
 const dice = (s, i) => { const x = Math.sin(s * 127.1 + i * 311.7) * 43758.5453; return x - Math.floor(x); };
 const level = (v, u) => v.addScaledVector(u, -v.dot(u));
@@ -20,7 +21,7 @@ export function plans(f, spots, mid, foe) {
 export function wake(g, b) { Object.assign(g, { b, t: 0, h: b.h.clone(), y: b.y, at: b.at, mode: 'flee', jn: 0, lean: 0, rig: puppet(g.m, g.of.model) }); }
 
 export function stepMirage(G, g, dt) {
-  const b = g.b, P = G.planet, T = TIERS[g.tier], u = g.up.copy(g.p).normalize(), show = !G.net?.guest; g.t += dt; level(g.h, u).normalize(); // guests get sounds and sparks from the host
+  const b = g.b, P = G.planet, T = TIERS[g.tier], u = upAt(g.p, g.up), show = !G.net?.guest; g.t += dt; level(g.h, u).normalize(); // guests get sounds and sparks from the host
   let foe = G.fighters[b.foe]; if (!foe || foe.hp <= 0 || unseen(foe, g.of)) foe = null; let pose = 'fly', sharp = 11; const want = _b;
   if (g.mode === 'flee' && g.at && g.t > g.at) { g.at = 0; if (foe) { g.mode = 'lunge'; g.mt = 0; g.act = { n: 'lunge', hit: false }; if (show) sfx('whoosh', 0, g.p); } }
   if (g.mode !== 'flee' && (!foe || (g.mt += dt) > 3)) away(g, foe);
@@ -36,7 +37,7 @@ export function stepMirage(G, g, dt) {
     }
   }
   const spd = g.v.length(), n = Math.min(12, Math.ceil(spd * dt / 1.6) || 1);
-  for (let i = 0; i < n; i++) { g.p.addScaledVector(g.v, dt / n); const s = P.solid(g.p) + HIP; if (s > 0) { g.p.addScaledVector(_c.copy(g.p).normalize(), Math.min(s, 4)); g.y = Math.max(g.y, .35); } }
+  for (let i = 0; i < n; i++) { g.p.addScaledVector(g.v, dt / n); const s = P.solid(g.p) + HIP; if (s > 0) { g.p.addScaledVector(upAt(g.p, _c), Math.min(s, 4)); g.y = Math.max(g.y, .35); } }
   if (g.mode === 'flee' && G.cities.hit(g.p, 1.5)) { g.y = 1.6; g.v.addScaledVector(u, 160 * dt); }
   // facing: flat out along its path, upright when it trades blows
   if (g.mode === 'strike' && foe) _a.copy(foe.p).sub(g.p); else _a.copy(g.v); const el = Math.asin(THREE.MathUtils.clamp(_a.dot(u) / (_a.length() || 1), -1, 1)); level(_a, u); if (_a.lengthSq() > .02) g.f.lerp(_a.normalize(), 1 - Math.exp(-14 * dt)); level(g.f, u); if (g.f.lengthSq() < .01) g.f.copy(g.h); g.f.normalize();

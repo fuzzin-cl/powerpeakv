@@ -7,9 +7,11 @@ import { shotMesh, dropShot, takePiece, unseen } from './magic.js';
 import { sfx, hook } from './audio.js';
 import { Cine } from './cine.js';
 import { Clash } from './clash.js';
+import { Grab, tell } from './grab.js';
 import { hostRoom, joinHost, newRoom, isHost, forget } from './p2p.js';
 import { normKit, randKit } from './tech.js';
 import { mkCode } from '../../server/rooms.js';
+import { standUp } from '../world/gravity.js';
 const V = THREE.Vector3, Q4 = THREE.Quaternion, DELAY = .055, KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyC', 'ShiftLeft', 'KeyV', 'KeyG', 'KeyQ', 'KeyE', 'KeyF', 'KeyR'], SHOT = ['blast', 'disc', 'orb', 'slash', 'rock', 'web', 'ghost'];
 const r2 = n => Math.round(n * 100) / 100, r4 = n => Math.round(n * 1e4) / 1e4, v2 = v => [r2(v.x), r2(v.y), r2(v.z)], v4 = v => [r4(v.x), r4(v.y), r4(v.z)], q4 = q => [r4(q.x), r4(q.y), r4(q.z), r4(q.w)], _a = new V(), _q = new Q4(), num = (x, d = 0) => Number.isFinite(x) ? x : d;
 const enc = a => a === undefined ? null : typeof a === 'number' ? r4(a) : !a || typeof a !== 'object' ? a : a.isVector3 ? { v: v4(a) } : a.isColor ? { c: a.getHex() } : a.isQuaternion ? { q: q4(a) } : { o: Object.fromEntries(Object.entries(a).filter(([k]) => k !== 't').map(([k, x]) => [k, enc(x)])) };
@@ -44,7 +46,7 @@ export class Net {
   sendKit() { if (this.guest && this.G) this.toHost({ kit: this.G.ui.kit }); } // the host hands everyone's techniques out with the start signal
   // ---- host
   start(mode, diff) { // a wrecked planet cannot be handed to somebody new, so then everyone gets a fresh one
-    const G = this.G, on = this.players.filter(p => p.on && p.ready), dirty = G.planet.removed > 0 || G.cities.lost > 0 || G.cities.spires < 4 || G.doom.state; if (dirty && (G.doom.state || on.some(p => p.i && !this.known.has(p.cid)))) return this.fresh(mode, diff); const cast = [], ids = on.map(p => p.i);
+    const G = this.G, on = this.players.filter(p => p.on && p.ready), dirty = G.planet.removed > 0 || G.planet.moonHealth < 1 || G.moon.items.some(i => !i.alive) || G.cities.lost > 0 || G.cities.spires < 4 || G.doom.state; if (dirty && (G.doom.state || on.some(p => p.i && !this.known.has(p.cid)))) return this.fresh(mode, diff); const cast = [], ids = on.map(p => p.i);
     ids.forEach((i, k) => cast.push({ i, team: mode === 'team' ? k % 2 : mode === 'coop' ? 0 : k, ai: false, kit: normKit(i ? this.kits[i] : G.ui.kit) })); if (mode !== 'versus') for (let i = 0; cast.length < 4; i++) if (!ids.includes(i)) { const a = cast.filter(c => !c.team).length; cast.push({ i, team: mode === 'team' ? (a < 2 ? 0 : 1) : mode === 'coop' ? 1 : cast.length, ai: true, kit: randKit() }); }
     if (new Set(cast.map(c => c.team)).size < 2) return; cast.sort((a, b) => a.team - b.team); on.forEach(p => this.known.add(p.cid)); const m = { mode, diff, cast }; this.toAll({ start: m }); this.ctl({ t: 'began' }); G.ui.netStart(m);
   }
@@ -63,9 +65,9 @@ export class Net {
   tapFighter(f) { if (f.tapped) return; f.tapped = true; const s = f.shk; f.shk = (k, soft) => { this.rec('shk', [this.G.fighters.indexOf(f), k, soft]); this.quiet(() => s.call(f, k, soft)); }; }
   fromGuest(i, m) {
     const G = this.G, f = G.fighters.find(f => f.slot === i && f.eye); if (m.kit) { this.kits[i] = normKit(m.kit); return; } if (m.c) { this.crackOk?.add(i); return; } if (!f || !this.live) return; if (m.z) f.transform(); else if (m.p) { if (G.clash?.has(f)) G.clash.press(f); }
-    else if (Array.isArray(m.k)) { const [bits, look, eye, dist, tg, locked, van] = m.k, K = this.keys[i] ||= { now: 0, hit: 0 }; K.now = bits | 0; K.hit |= K.now; if (van) K.van = true; const l = _a.set(num(look?.[0]), num(look?.[1]), num(look?.[2])); if (l.lengthSq() > .5) f.eye.look.copy(l).normalize(); f.eye.p.set(num(eye?.[0]), num(eye?.[1]), num(eye?.[2])); if (f.eye.p.distanceTo(f.p) > 120) f.eye.p.copy(f.p); f.eye.dist = Math.min(80, Math.max(0, num(dist, 11))); const t = G.fighters[tg | 0]; f.target = tg >= 0 && t && t.team !== f.team && !unseen(t, f) ? t : null; f.locked = !!locked && !!f.target; }
+    else if (Array.isArray(m.k)) { const [bits, look, eye, dist, tg, locked, van] = m.k, K = this.keys[i] ||= { now: 0, hit: 0 }; K.now = bits | 0; K.hit |= K.now; if (van & 1) K.van = true; if (van & 2) K.grab = true; const l = _a.set(num(look?.[0]), num(look?.[1]), num(look?.[2])); if (l.lengthSq() > .5) f.eye.look.copy(l).normalize(); f.eye.p.set(num(eye?.[0]), num(eye?.[1]), num(eye?.[2])); if (f.eye.p.distanceTo(f.p) > 120) f.eye.p.copy(f.p); f.eye.dist = Math.min(80, Math.max(0, num(dist, 11))); const t = G.fighters[tg | 0]; f.target = tg >= 0 && t && t.team !== f.team && !unseen(t, f) ? t : null; f.locked = !!locked && !!f.target; }
   }
-  driveGuests() { const G = this.G; for (const f of G.fighters) if (f.eye) { const K = this.keys[f.slot] || { now: 0, hit: 0 }, b = K.now | K.hit; K.hit = 0; G.drive(f, c => b >> KEYS.indexOf(c) & 1, b >> 13 & 1, b >> 14 & 1, f.eye.look); if (K.van) { K.van = false; f.in.vanish = true; } } }
+  driveGuests() { const G = this.G; for (const f of G.fighters) if (f.eye) { const K = this.keys[f.slot] || { now: 0, hit: 0 }, b = K.now | K.hit; K.hit = 0; G.drive(f, c => b >> KEYS.indexOf(c) & 1, b >> 13 & 1, b >> 14 & 1, f.eye.look); if (K.van) { K.van = false; f.in.vanish = true; } if (K.grab) { K.grab = false; f.in.grab = true; } } }
   hostStep(dt) { // after the tick
     if (!this.live) return; this.clock += dt; if (this.clock - this.sent < .028) return; this.sent = this.clock; const G = this.G, P = G.planet, c = G.clash, n = G.cine;
     const s = G.fighters.map(f => { const a = f.act, B = f.beam, O = f.orb, D = f.hd, I = f.in, fl = (f.shown ? 1 : 0) | (f.grounded ? 2 : 0) | (I.charge ? 4 : 0) | (f.guarding ? 8 : 0) | (B.visible ? 16 : 0) | (O.visible ? 32 : 0) | (D.visible ? 64 : 0) | (a?.go ? 128 : 0) | (a?.aura ? 256 : 0) | (I.dash ? 512 : 0) | (f.locked ? 1024 : 0) | (f.dry !== undefined && G.time - f.dry < .3 ? 2048 : 0), L = f.vis || {};
@@ -74,7 +76,7 @@ export class Net {
   }
   get waiting() { return this.live && this.host && this.G.doom.ready && this.players.some(p => p.i && p.on && this.G.fighters.some(f => f.slot === p.i && f.eye) && !this.crackOk?.has(p.i)); }
   // ---- guest
-  sendKeys() { const G = this.G, f = G.me, k = G.keys, m = G.mouse; let b = 0; KEYS.forEach((c, i) => k[c] && (b |= 1 << i)); if (m[0]) b |= 1 << 13; if (m[2]) b |= 1 << 14; const van = f.in.vanish; f.in.vanish = false; if (G.phase !== 'fight') b = 0; this.toHost({ k: [b, v4(G.cs.look), v2(G.cam.position), r2(G.cs.dist), G.fighters.indexOf(f.target), f.locked ? 1 : 0, van ? 1 : 0] }); }
+  sendKeys() { const G = this.G, f = G.me, k = G.views[0].key; let b = 0; KEYS.forEach((c, i) => k(c) > .4 && (b |= 1 << i)); if (k('m0')) b |= 1 << 13; if (k('m2')) b |= 1 << 14; const van = (f.in.vanish ? 1 : 0) | (f.in.grab ? 2 : 0); f.in.vanish = f.in.grab = false; if (G.phase !== 'fight') b = 0; this.toHost({ k: [b, v4(G.cs.look), v2(G.cam.position), r2(G.cs.dist), G.fighters.indexOf(f.target), f.locked ? 1 : 0, van] }); }
   step(dt) { // move the playback clock and return how much game time went by
     const G = this.G, S = this.snaps; this.age += dt; document.body.classList.toggle('stall', this.age > 2.5); if (!S.length) return 0; const last = S[S.length - 1], want = last.w - DELAY; if (!this.w8 || Math.abs(want - this.w8) > .6) this.w8 = want; else this.w8 += dt + (want - this.w8) * Math.min(1, dt * 3); this.w8 = Math.min(this.w8, last.w); while (S.length > 2 && S[1].w <= this.w8) S.shift();
     const A = S[0], B = S[1] || A, k = B === A ? 1 : THREE.MathUtils.clamp((this.w8 - A.w) / (B.w - A.w), 0, 1), t = A.t + (B.t - A.t) * k, d = Math.min(.1, Math.max(0, t - G.time)); G.setTime(t); const N = k > .5 ? B : A; if (N.ph !== G.phase && G.phase === 'ready' && N.ph === 'fight') { G.phase = 'fight'; G.say('FIGHT!', '', 700); sfx('boom', .3); }
@@ -83,7 +85,7 @@ export class Net {
     if (G.doom.state !== 'cut') this.scenes(N, dt); G.fighters.forEach((f, i) => A.s[i] && this.pose(f, A.s[i], B.s[i], N.s[i], k, d || dt * .001)); this.shoot(A, B, N, k); return d;
   }
   pose(f, a, b, n, k, dt) {
-    const G = this.G, me = f === G.me, jump = _a.fromArray(a[0]).distanceTo(f.p.clone().fromArray(b[0])) > 60 && !(n[17] & 512) && !n[9]; if (jump) k = k > .5 ? 1 : 0; f.p.fromArray(a[0]).lerp(_a.fromArray(b[0]), k); f.up.copy(f.p).normalize(); f.q.fromArray(a[1]).slerp(_q.fromArray(b[1]), k); f.v.fromArray(n[2]); f.f.fromArray(n[3]); if (n[4] < f.hp - 1) f.model.uni.uFlash.value = Math.max(f.model.uni.uFlash.value, .8);
+    const G = this.G, me = f === G.me, jump = _a.fromArray(a[0]).distanceTo(f.p.clone().fromArray(b[0])) > 60 && !(n[17] & 512) && !n[9]; if (jump) k = k > .5 ? 1 : 0; f.p.fromArray(a[0]).lerp(_a.fromArray(b[0]), k); standUp(f.p, f.up, f.f, dt); f.q.fromArray(a[1]).slerp(_q.fromArray(b[1]), k); f.v.fromArray(n[2]); f.f.fromArray(n[3]); if (n[4] < f.hp - 1) f.model.uni.uFlash.value = Math.max(f.model.uni.uFlash.value, .8);
     f.hp = n[4]; f.hpS += (f.hp - f.hpS) * Math.min(1, dt * 2.5); f.ki = n[5]; f.rage = n[6]; if (n[7] !== f.tier) { f.setTier(n[7], true); f.model.uni.uFlash.value = 1; } [f.stun, f.launch, f.hits, f.dealt, f.hitT, f.total, f.best, f.cruise, f.burst] = n.slice(8, 17); const fl = n[17]; f.shown = !!(fl & 1); [f.ward, f.veil, f.web] = n[29] || [0, 0, 0]; [f.kit.h, ...f.kit.s].forEach((t, i) => f.scd[t] = n[30][i]); f.grounded = !!(fl & 2); f.guarding = !!(fl & 8); if (!me) { f.in.charge = !!(fl & 4); f.in.dash = !!(fl & 512); f.locked = !!(fl & 1024); f.target = G.fighters[n[25]] || null; } if (fl & 2048) f.dry = G.time; f.act = n[23] ? { n: n[23], k: n[24], go: !!(fl & 128), aura: !!(fl & 256), pose: n[18], t: 1 } : null;
     f.root.position.copy(f.p); f.root.quaternion.copy(f.q); f.model.setPose(n[18]); f.model.face(n[22] || 'calm'); f.model.update(dt, G.time, { sharp: n[19], run: n[20], runT: n[21] }); f.root.updateMatrixWorld(true); f.model.cloth(dt, f.up, G.time); f.glow(dt, !!(fl & 4)); f.dress();
     const B = n[26], O = n[27], D = n[28]; f.beam.visible = !!B; if (B) f.beam.set(new V().fromArray(B[0]), new V(0, 0, 1).applyQuaternion(_q.fromArray(B[1])), B[2], B[3]); f.orb.visible = !!O; if (O) { f.orb.position.fromArray(O[0]); f.orb.scale.setScalar(O[1]); } f.hd.visible = !!D; if (D) { f.hd.position.fromArray(D[0]); f.hd.quaternion.fromArray(D[1]); f.hd.scale.setScalar(D[2]); }
@@ -94,7 +96,7 @@ export class Net {
   }
   scenes(N, dt) { // transformation close-up and clashes: only their cameras run here
     const G = this.G, F = G.fighters, n = N.n, c = N.c; if (n && !G.cine) { G.cine = Object.assign(Object.create(Cine.prototype), { G, f: F[n[0]], t: 0, side: n[3], fired: false }); document.body.classList.add('cine'); G.say('', ''); } if (n) { G.cine.t = Math.max(G.cine.t + dt, n[1]); G.cine.fired = !!n[2]; } else if (G.cine) { G.cine.end(); G.cine = null; }
-    if (c && !G.clash) { const a = F[c[0]], b = F[c[1]], x = G.clash = Object.assign(Object.create(Clash.prototype), { G, a, b, type: c[2], tier: Math.max(a.tier, b.tier), mid: new V(), dir: new V() }); x.ui = x.has(G.me); x.press = () => this.toHost({ p: 1 }); if (x.ui) document.body.classList.add('clash'); if (c[8]) { x.ball = orbMesh(a.pa, b.pb, true); x.ball.frustumCulled = false; G.scene.add(x.ball); } }
+    if (c && !G.clash) { const a = F[c[0]], b = F[c[1]], x = G.clash = Object.assign(Object.create((c[2] === 'grab' ? Grab : Clash).prototype), { G, a, b, type: c[2], tier: Math.max(a.tier, b.tier), mid: new V(), dir: new V() }); x.ui = x.has(G.me); x.press = () => this.toHost({ p: 1 }); x.note?.(); if (x.ui) document.body.classList.add('clash'); if (c[8]) { x.ball = orbMesh(a.pa, b.pb, true); x.ball.frustumCulled = false; G.scene.add(x.ball); } }
     if (c) { const x = G.clash; x.k = c[3]; x.t = c[4]; x.mid.fromArray(c[5]); x.dir.fromArray(c[6]); x.L = c[7]; if (x.ball) { x.ball.position.copy(x.mid); x.ball.scale.setScalar(c[8]); } } else if (G.clash) { G.clash.end(); G.clash = null; }
   }
   play([k, ...raw]) {
@@ -103,7 +105,7 @@ export class Net {
     switch (k) {
       case 'sparks': return G.fx.sparks.spawn(a[0]); case 'rocks': return G.fx.rocks.spawn(a[0]); case 'shk': return F[a[0]].shk(a[1], a[2]); case 'sfx': return sfx(a[0], a[1], a[2] || null);
       case 'topple': if (I[a[0]]?.alive) G.cities.topple(I[a[0]], a[1]); return; case 'shatter': case 'cut': { const it = I[a[0]], s = it && G.cities.take(it); if (!s) return; s.gen = 1; return k === 'cut' ? G.cities.cutPiece(s, s.parts, a[1], a[2], it) : G.cities.shatter(s, s.parts, a[1], a[2], a[3]); }
-      case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
+      case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'grab': return tell(G, F[a[0]], F[a[1]], a[2], a[3]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
     }
   }
 }

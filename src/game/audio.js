@@ -16,14 +16,15 @@ Object.assign(S, { ui: S.guard, ready: S.guard, ray: S.blast, burst: S.nova });
 // ---- where things are. Sounds in the world get a side, a distance, whatever stands in between, and the echo of the place you are in.
 // main.js calls listen() once a frame with the camera, and fills in `space`: block(p, skip) = metres of rock between, cave / city = how closed in, water, thin = no air left
 export const space = { block: null, cave: 0, city: 0, water: 0, thin: 0 };
-const ear = { on: false, x: 0, y: 0, z: 0, r: null, f: null }, REACH = { quake: 900, nova: 900, ko: 400, form: 240, fire: 200, clash: 240, impact: 200, rise: 110, ray: 110, beam: 80, charge: 45, wind: 40, sense: 400 }, clamp = (x, a, b) => Math.min(b, Math.max(a, x)); // metres a sound carries before it starts to fade
+let ears = []; const ear = { on: false }, REACH = { quake: 900, nova: 900, ko: 400, form: 240, fire: 200, clash: 240, impact: 200, rise: 110, ray: 110, beam: 80, charge: 45, wind: 40, sense: 400 }, clamp = (x, a, b) => Math.min(b, Math.max(a, x)); // metres a sound carries before it starts to fade
 function rooms() { const rate = ac.sampleRate; // an echo has to match the rate of the sound card. Two made-up rooms: a long dark one for tunnels and craters, a short one with hard slaps for streets
   const make = (len, fall, dark, taps) => { const n = len * rate | 0, b = ac.createBuffer(2, n, rate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += ((Math.random() * 2 - 1) - y) * dark; d[i] = y * Math.exp(-i / rate * fall) * Math.min(1, i / rate / .012); } for (const [t, g] of taps) { const o = (t + c * .011) * rate | 0; for (let i = 0; i < 500; i++) d[o + i] += (Math.random() * 2 - 1) * g * dark * Math.exp(-i / 120); } } const v = ac.createConvolver(), a = ac.createGain(); v.buffer = b; a.gain.value = 0; rev.connect(v).connect(a).connect(near); return a; };
   rev = ac.createGain(); cave = make(2.8, 2.1, .16, [[.05, .5], [.09, .4]]); open = make(1.1, 6, .4, [[.07, 1], [.13, .8], [.21, .55], [.34, .3]]);
 }
 function locate(at, n, k = 0) { // null = no place: plays flat, straight to both ears
-  if (!at || !ear.on) return null; const x = at.x - ear.x, y = at.y - ear.y, z = at.z - ear.z, d = Math.hypot(x, y, z), i = 1 / (d || 1), side = (x * ear.r.x + y * ear.r.y + z * ear.r.z) * i, front = (x * ear.f.x + y * ear.f.y + z * ear.f.z) * i;
-  const reach = n === 'boom' ? 50 + k * 500 : REACH[n] || 45, wall = d > 8 && space.block ? space.block(at, n === 'boom' ? 4 + k * 90 : 4) : 0;
+  if (!at || !ear.on) return null; const far = e => Math.hypot(at.x - e.x, at.y - e.y, at.z - e.z), two = ears.length > 1, who = two && far(ears[1]) < far(ears[0]) ? 1 : 0, e = ears[who]; // split screen: whoever is nearer hears it
+  const x = at.x - e.x, y = at.y - e.y, z = at.z - e.z, d = Math.hypot(x, y, z), i = 1 / (d || 1), side = (x * e.r.x + y * e.r.y + z * e.r.z) * i * (two ? .4 : 1), front = (x * e.f.x + y * e.f.y + z * e.f.z) * i;
+  const reach = n === 'boom' ? 50 + k * 500 : REACH[n] || 45, wall = d > 8 && space.block ? space.block(at, n === 'boom' ? 4 + k * 90 : 4, who) : 0;
   let cut = 18000 * Math.exp(-d / 650) * (1 - .55 * Math.max(0, -front) * Math.min(1, d / 40)); if (wall > 0) cut = Math.min(cut, 2600 / (1 + wall / 14));
   return { d, g: (d < reach ? 1 : reach / d) / (1 + wall / 70), cut: clamp(cut, 130, 18000), pan: side * Math.min(1, d / 14) * .85, late: d > 60 ? Math.min(1.1, (d - 60) / 700) : 0, wet: .1 + .5 * Math.min(1, d / 300) };
 }
@@ -32,8 +33,8 @@ function chain(w) { // a way into the mix for one voice
 }
 let src = null, line = [], frame = 0;
 export function from(p) { src = p || null; } // until the next call, sounds without a place of their own come from here
-export function listen(p, r, f) {
-  if (!ac) return; Object.assign(ear, { on: true, x: p.x, y: p.y, z: p.z, r: { x: r.x, y: r.y, z: r.z }, f: { x: f.x, y: f.y, z: f.z } }); const t = ac.currentTime, air = 1 - space.thin, set = (a, v, s = .15) => a.setTargetAtTime(v, t, s);
+export function listen(...L0) { // [place, right, forward] for every camera
+  if (!ac) return; ear.on = true; ears = L0.map(([p, r, f]) => ({ x: p.x, y: p.y, z: p.z, r: { x: r.x, y: r.y, z: r.z }, f: { x: f.x, y: f.y, z: f.z } })); const t = ac.currentTime, air = 1 - space.thin, set = (a, v, s = .15) => a.setTargetAtTime(v, t, s);
   set(cave.gain, space.cave * .9 * air); set(open.gain, (.12 + space.city * .5) * (1 - space.cave) * air); set(amb.frequency, space.water > .5 ? 650 : 18000 - 13000 * space.thin, .08);
   const L = line; line = []; for (const [n, k, at] of L) play(n, k, locate(at, n, k)); frame++; for (const k in loops) { const l = loops[k]; if (l.frame < frame - 1 && l.g) { l.g = 0; l.off = t; l.a.gain.setTargetAtTime(0, t, .06); } if (l.id && !l.g && t - l.off > 1) drop(k); }
 }

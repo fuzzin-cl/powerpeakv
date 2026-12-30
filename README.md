@@ -39,14 +39,33 @@ Every match starts on foot in the arena: a flat white tile square, 240 m a side,
 | 2 Legendary | yellow | cruise speed, drilling through ground and buildings |
 | 3 Red, 4 God, 5 Supergod | red, cyan, white | faster and stronger |
 
-Every form, Base included, gets an outline aura while transforming, charging or using ki. Its thickness follows the ki bar.
+Every form, Base included, has an outline aura that is always lit. Its thickness follows the ki bar, and a full bar makes it flare, with energy streaming up through it and lightning crackling in it. It goes out while someone is invisible or hiding among after images.
+
+Basic attacks are slowest in Base (70%) and speed up with each form to full speed at Supergod (`PACE`). Legendary is the biggest step up, in attack speed and in movement.
 
 The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot. Once the planet has broken apart, or deep down a shaft, everyone floats.
 
 ![A slow web](screenshots/s10-2-slow-web.jpg)
 
+## Grab
+`T` reaches for whoever is close, guard or not (10 energy, 6 seconds before the next). The one holding rams the other into the ground, along under it and out again. The one being held mashes `E`, `SPACE` or click to break free, which leaves the holder open. `src/game/grab.js`; it runs in place of a clash (`G.clash`).
+
 ## Sense ki
 `B` makes every opponent's ki glow for seven seconds, then rests for three. In plain sight it rings them; hidden by rock, buildings, after images or invisibility it sways around the true spot; off screen it waits at the edge on the side to turn to. Bigger means stronger, faster beats mean nearer. Without pressing anything you also feel an opponent off screen, within 160 m, who is powering up or firing a big attack at you. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).
+
+## Moon and sun
+From the second form on you can fly to both. They have fixed places over the starting arena; signposts show the way once you are in space, and dashing roughly towards one takes you there. The moon is a tiny green world, 46 units in radius, with gravity all round, a road, houses, trees and a car. It can be cratered or blown away on its own, and it outlives the planet. The sun burns anyone closer than 55 m and throws back whoever touches it, so knock opponents into it. Opponents follow you out there.
+
+`src/world/gravity.js` says where they are and which way is up: use `upAt(p)` rather than normalising a position, and `height(p)` for the height above the nearest ground. `src/world/orbs.js` builds how they look. The moon's ground is one extra voxel chunk (`Planet.makeMoon`), so all attacks and online play treat it like the planet.
+
+## Split screen and controllers
+Split screen on the title menu: two players side by side, each on keyboard and mouse or a controller (at least one controller). Versus, together, two on two, free-for-all. Swap sides with the button there or in the pause menu, `F2`, or View on a controller; it is remembered. The planet breaking up, transformations in versus, and clashes between the two players take the whole screen for a moment.
+
+Controllers also work alone, online and in the menus: sticks move and look, A up, RB down, X light, Y heavy, LB + X / Y / B / A techniques, RT dash, LT guard, B vanish, R3 lock on, d-pad up transform, down charge, left sense ki, right grab, Menu pause. The line under Settings shows whether the browser sees a controller. If Windows sees it but the browser does not, close the browser completely and reopen it. Keys and clicks that Steam's desktop layout makes from the controller are ignored (`noCopies`).
+
+`src/game/pads.js` turns buttons into the keyboard's key codes. In `main.js` each person at this computer has a `View` (fighter, camera, HUD, `Post`). `me`, `cam`, `cs`, `G.me` and `G.hud` belong to the current view: use `each(fn)` for all, `G.mine(f, fn)` for the owner of a fighter, and `H(sel)` instead of `$` for anything in the HUD.
+
+![Split screen](screenshots/split-1-broken-planet.jpg)
 
 ## Online
 On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
