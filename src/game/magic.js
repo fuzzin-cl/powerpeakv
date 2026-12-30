@@ -125,7 +125,7 @@ export function stepCast(f, a, dt) {
     } break;
     case 'tk': {
       const max = Math.min(6, 3 + f.tier); if (!a.go) {
-        a.rt -= dt; if (a.cnt < max && a.rt <= 0 && f.ki > 2) { a.rt = .3; if (raise(f, a)) f.ki -= 2; else if (!a.cnt && a.t > .5) { f.act = null; if (f === G.me) G.say('', 'NOTHING TO LIFT UP HERE', 900); return; } } if (R() < dt * 16) f.lift(); f.shk(.08, true);
+        a.rt -= dt; if (a.cnt < max && a.rt <= 0 && f.ki > 2) { a.rt = .3; if (raise(f, a)) f.ki -= 2; else if (!a.cnt && a.t > .5) { f.act = null; G.mine(f, () => G.say('', 'NOTHING TO LIFT UP HERE', 900)); return; } } if (R() < dt * 16) f.lift(); f.shk(.08, true);
         if (R() < dt * 14 && a.held.length) { const o = a.held[R() * a.held.length | 0]; if (!o.dead) G.fx.arc(f.hand(R() < .5 ? 1 : -1, _a), o.m.position, f.pb, .06, .14); }
         if (!I.tk && a.t > .3 || a.t > 3.6) { a.go = true; a.t = 0; a.rt = .04; a.pose = 'orbThrow'; a.sharp = 34; a.shout = true; }
       } else { a.rt -= dt; if (a.rt <= 0 && a.held.length) { a.rt = .1; const o = a.held.shift(); if (!o.dead) { o.hold = false; o.t = 0; o.sp = 190 + f.tier * 38; o.d.copy(f.dir(o.m.position)); sfx('whoosh'); G.fx.ring(o.m.position, o.s * 2 + 1, o.d, f.pa, .2); G.fx.trail(o.m, C.ora, f.pb, .5, .16); } if (!a.held.length) a.t = 0; } if (!a.held.length && a.t > .25) f.act = null; } break;

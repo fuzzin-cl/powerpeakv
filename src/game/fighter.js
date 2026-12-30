@@ -55,8 +55,8 @@ export class Fighter {
   gain(n) { if (this.hp > 0 && this.tier < TIERS.length - 1) this.rage = Math.min(100, this.rage + n); }
   transform(wind) { const G = this.G; if (this.tier >= TIERS.length - 1 || G.cine || G.clash || G.phase !== 'fight' || !wind && (this.rage < 100 && !this.free || this.stun > 0 || this.hp <= 0)) return false; G.startCine(this, wind); return true; }
   hide() { this.root.visible = this.aura.visible = this.beam.visible = this.orb.visible = this.hd.visible = this.wm.visible = false; resetMagic(this); }
-  near(k = 90) { return Math.min(1, k / Math.max(1, this.p.distanceTo(this.G.cam.position))); }
-  shk(k, soft) { this.G.shake(k * this.near(), soft); }
+  near(k = 90) { return Math.min(1, k / Math.max(1, this.G.near(this.p))); }
+  shk(k, soft) { if (this.G.split) this.G.shake(k, soft, this.p, 90); else this.G.shake(k * this.near(), soft); }
   stp(t) { if ((this.G.net ? this.G.ear(this) : this.near()) > .7) this.G.stop(t); }
   foe() { // locked target, or whoever is right in front
     if (this.target && this.target.hp > 0 && this.locked && !unseen(this.target, this)) return this.target; let b = null, bd = 26; for (const f of [...this.G.fighters, ...this.G.ghosts]) { if (f.team === this.team || f.hp <= 0 || unseen(f, this)) continue; const d = f.p.distanceTo(this.p); if (d < bd && _c.copy(f.p).sub(this.p).normalize().dot(this.aim) > .5) { b = f; bd = d; } } return b;
@@ -249,7 +249,7 @@ export class Fighter {
     }
     if (this.act && this.act.t > this.act.l && (!TECH[this.act.n]?.hold || this.act.go && !isBeam(this.act))) this.act = null; if (!isBeam(this.act) && this.act?.n !== 'finger') this.beam.visible = false; if (this.act?.n !== 'disc') this.hd.visible = false; if (!this.act) this.orb.visible = false; else this.lastAtk = G.time;
     if (a?.n === 'grab') reach(this, a, dt); this.gcd = Math.max(0, (this.gcd || 0) - dt); const gr = I.grab; I.grab = false;
-    if (this.act || this.cd > 0 || I.charge || this.guarding || this.stun > 0 || this.hp <= 0) return; if (gr && !G.clash && G.phase === 'fight') { if (this.gcd > 0) { if (this === G.me) G.say('', `GRAB READY IN ${Math.ceil(this.gcd)}`, 600); } else if (this.ki < GRAB.cost) this.dry = G.time; else { this.ki -= GRAB.cost; this.gcd = 1.6; return this.start('grab', .62, { pose: 'grab', sharp: 34, aim: true, slow: .5, root: true, rg: 24 + this.tier * 8, lt: 0 }); } }
+    if (this.act || this.cd > 0 || I.charge || this.guarding || this.stun > 0 || this.hp <= 0) return; if (gr && !G.clash && G.phase === 'fight') { if (this.gcd > 0) { G.mine(this, () => G.say('', `GRAB READY IN ${Math.ceil(this.gcd)}`, 600)); } else if (this.ki < GRAB.cost) this.dry = G.time; else { this.ki -= GRAB.cost; this.gcd = 1.6; return this.start('grab', .62, { pose: 'grab', sharp: 34, aim: true, slow: .5, root: true, rg: 24 + this.tier * 8, lt: 0 }); } }
     const can = k => { if (k === 'after' && this.mask || this.scd[k] > 0) return false; if (this.ki < TECH[k].cost) { this.dry = G.time; return false; } this.ki -= TECH[k].cost; return true; }, rg = 34 + this.tier * 14; const tg = this.foe(), td = tg ? tg.p.distanceTo(this.p) : 0; if (I.punch && K.l === 'zap') return castLight(this); if (I.smash && K.h !== 'smash') { castHeavy(this); if (this.act) return; }
     const pu = I.punch, sm = I.smash && K.h === 'smash'; if ((pu || sm) && tg && tg.launch > 0 && td > 9 && td < 190 + this.tier * 60 && (this.flies || tg.alt < 24) && this.ki > 20 && !(this.vcd > 0)) this.vanish(true); // chase a launched foe
     if (pu) { const c = this.combo = (G.time - (this.lp || -9) < .5 ? this.combo + 1 : 0) % 4; this.lp = G.time; this.start('punch', c === 3 ? .30 : .19, { pose: ['punchR', 'punchL', 'punchR', 'kick'][c], sharp: 38, aim: true, slow: .8, root: true, c, rg, lt: 0 }); }

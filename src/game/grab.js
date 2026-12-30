@@ -15,7 +15,7 @@ export class Grab extends Clash {
     super(G, a, b, 'grab'); this.k = 1; this.L = 0; this.ang = 0; this.run = 0; this.under = false; this.cut = 0; this.h = level(a.aim.clone(), a.up); if (this.h.lengthSq() < .01) this.h.copy(a.f); this.h.normalize(); this.dir.copy(this.h); this.at = a.p.clone();
     a.gcd = GRAB.cd; b.stun = b.launch = 0; b.guarding = false; for (const f of [a, b]) f.act.rush = true; this.note();
   }
-  note() { const t = document.querySelector('#push').firstChild, a = this.a === this.G.me, w = this.ui ? a ? 'YOU HAVE THEM !' : 'BREAK FREE!  MASH  E / CLICK !' : ''; if (w) t.data = w; }
+  note() { const G = this.G, all = G.split && G.views.every(v => this.has(v.me)), key = document.body.classList.contains('pad') ? 'X' : 'E / CLICK'; if (this.ui) G.each(() => { if (this.has(G.me)) G.hud.querySelector('#push').firstChild.data = all ? `${this.b.name}: MASH  ${key}  TO BREAK FREE !` : this.a === G.me ? 'YOU HAVE THEM !' : `BREAK FREE!  MASH  ${key} !`; }); }
   press(f = this.G.me) { if (f === this.b) super.press(f); }
   // where the two of them are: the held one goes first on the way down
   place() {
@@ -70,11 +70,11 @@ export class Grab extends Clash {
       const c = this.mid, u = upAt(c), tier = this.a.tier, w = _b.copy(this.dir).multiplyScalar(-(9 + tier * 1.2)).addScaledVector(u, 1.6).clone(); if (!this.chase) { this.chase = true; this.cp = cam.position.clone().sub(c); } this.cp.lerp(w, 1 - Math.exp(-10 * dt)); if (this.cp.length() > 26) this.cp.setLength(26);
       const l = this.cp.length(), o = _b.copy(this.cp).divideScalar(l), h = this.G.planet.raycast(c, o, l, 1); cam.position.copy(c).addScaledVector(o, h >= 0 ? Math.max(3, h - 1) : l); const k = cs.shake * cs.shake * .4 + cs.shake * .1, T = performance.now() * .05; cam.position.addScaledVector(u, Math.sin(T * 1.7) * k); cam.up.copy(u); cam.lookAt(_c.copy(c).addScaledVector(this.dir, 2)); cam.fov += (74 - cam.fov) * Math.min(1, dt * 6);
     }
-    document.querySelector('#push .bar').style.transform = '';
+    this.G.hud.querySelector('#push .bar').style.transform = '';
   }
-  end() { super.end(); document.querySelector('#push').firstChild.data = 'MASH  E / CLICK !'; }
+  end() { super.end(); for (const v of this.G.views) v.hud.querySelector('#push').firstChild.data = `MASH  ${document.body.classList.contains('pad') ? 'X' : 'E / CLICK'} !`; }
 }
-export const tell = (G, a, b, x, y) => { if (a === G.me || b === G.me) G.say(a === G.me ? x : y, '', 900); };
+export const tell = (G, a, b, x, y) => G.each(() => { if (a === G.me || b === G.me) G.say(a === G.me ? x : y, '', 900); });
 // the reach itself, called while a fighter's act is 'grab'
 export function reach(f, a, dt) {
   const G = f.G, t = f.foe(), d = t ? t.p.distanceTo(f.p) : 99; a.rush = false; if (a.hit) return;
