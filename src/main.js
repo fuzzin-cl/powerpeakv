@@ -328,7 +328,7 @@ function setup(mode, diff, cast, mine) {
 G.start = (mode, diff, kit = ui.kit) => {
   setSplit(false); G.hub = ui.hub; G.spin = Math.random() * 1e9 | 0;
   const T = MODES[mode].t, who = mode === 'team' ? [0, 2, 1, 3] : mode === 'royale2' ? [0, 2, 1, 3, 4, 5, 6, 7] : T.map((_, i) => i); setup(mode, diff, T.map((team, k) => ({ i: who[k], team, ai: k > 0, kit: k ? randKit() : kit })), 0); if (mode === 'pair') me.tough = .68;
-  $('#mode').textContent = G.dummy ? 'SANDBOX   -   forms on 0 - 5, endless energy' : ''; place();
+  $('#mode').textContent = G.dummy ? 'SANDBOX   -   forms on 0 - 5' : ''; place();
 };
 // two people at one computer. RENN is player 1, VOLKA player 2
 G.startSplit = (mode, diff, kits, src) => {
