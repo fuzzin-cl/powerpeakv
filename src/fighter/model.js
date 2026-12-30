@@ -1,0 +1,143 @@
+// Fighter rig: loads the Blender mesh, rebuilds an axis-aligned skeleton, applies cel material + ink outline.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { toon, U } from '../world/toon.js';
+const V = THREE.Vector3, D = Math.PI / 180;
+export const SCALE = 1.85, HIP = .95 * SCALE;
+const PAL = ['skin', 'face', 'shirt', 'jacket', 'trim', 'pants', 'sash', 'boot', 'wrap', 'scarf', 'hair', 'streak'];
+export const SKINS = {
+  hero: { skin: '#ffd9b8', shirt: '#3a3560', jacket: '#fff3dc', trim: '#ff7a3c', pants: '#3f55a8', sash: '#e8437f', boot: '#4a3b66', wrap: '#fff0e0', scarf: '#ef3f6e', hair: '#2c4a63', streak: '#ff8a5c', eye: '#1fa39a' },
+  rival: { skin: '#e9b48c', shirt: '#5a2438', jacket: '#4b3f7a', trim: '#7fe0c8', pants: '#e9dccb', sash: '#35b59a', boot: '#33284a', wrap: '#cfe9e2', scarf: '#2fb7b0', hair: '#f1e4d4', streak: '#8b5cf0', eye: '#d8562f' },
+  third: { skin: '#8f5b3e', shirt: '#20424a', jacket: '#ffcf4a', trim: '#2b2440', pants: '#5b3f8c', sash: '#ff7a3c', boot: '#2f2a44', wrap: '#f4e2c4', scarf: '#ff9a2e', hair: '#5a2f86', streak: '#ff9ad0', eye: '#c98a1c' },
+  fourth: { skin: '#f6cfc0', shirt: '#f1ece2', jacket: '#c8443a', trim: '#ffe08a', pants: '#2f4a44', sash: '#3f8f6a', boot: '#3a2a2a', wrap: '#e6d6c4', scarf: '#5fbf7a', hair: '#3f8a5a', streak: '#e8ffb0', eye: '#3a7ad8' },
+};
+// hair shape + colours per form. aura = [inner, outer]
+export const FORMS = [
+  { name: 'EMBER', hair: 'hairA', aura: ['#e8fbff', '#8fe4ff'] },
+  { name: 'KINDLED', hair: 'hairA', col: '#d8542e', streak: '#ffd36b', eye: '#ff8a1f', aura: ['#ffd27a', '#ff7a2e'] },
+  { name: 'STORMCREST', hair: 'hairB', col: '#19b8c9', streak: '#e9ffff', eye: '#12d3e6', aura: ['#7df3ff', '#2a8dff'] },
+  { name: 'HEARTFLARE', hair: 'hairB', col: '#ff4f94', streak: '#ffe08a', eye: '#ff2f86', aura: ['#ffb14d', '#ff2f86'] },
+  { name: 'WORLDBREAKER', hair: 'hairC', col: '#fbf6ff', streak: '#7de9ff', eye: '#b44dff', aura: ['#7df3ff', '#c63dff'] },
+];
+let src = null;
+export async function loadFighter(gltf) { src = gltf; }
+
+function faceCanvas() { const c = document.createElement('canvas'); c.width = c.height = 512; return c; }
+export function drawFace(c, expr, eye) {
+  const g = c.getContext('2d'); g.clearRect(0, 0, 512, 512); g.lineCap = g.lineJoin = 'round'; const ink = '#2b1b33', fierce = expr !== 'calm', shout = expr === 'shout', hurt = expr === 'hurt';
+  for (const s of [-1, 1]) {
+    g.save(); g.translate(256 + s * 94, 262); g.scale(s * 1.14, 1.16); // +x = outer side
+    if (hurt) { g.strokeStyle = ink; g.lineWidth = 13; g.beginPath(); g.moveTo(44, -26); g.lineTo(-30, 4); g.lineTo(42, 30); g.stroke(); }
+    else {
+      const top = fierce ? -34 : -48, inn = fierce ? -8 : -38; // lid heights
+      g.beginPath(); g.moveTo(-46, inn + 10); g.quadraticCurveTo(-20, inn - 16, 8, top - 8); g.quadraticCurveTo(42, top - 6, 54, -8); g.quadraticCurveTo(48, 34, 22, 47); g.quadraticCurveTo(-14, 54, -34, 38); g.quadraticCurveTo(-46, 18, -46, inn + 10); g.closePath();
+      g.fillStyle = '#fffdfa'; g.fill(); g.save(); g.clip();
+      const ic = new THREE.Color(eye), dk = ic.clone().multiplyScalar(.42), lt = ic.clone().lerp(new THREE.Color(1, 1, 1), .45), r = shout ? 25 : 31, ih = shout ? 34 : 46;
+      g.fillStyle = '#' + dk.getHexString(); g.beginPath(); g.ellipse(2, 2, r + 4, ih + 4, 0, 0, 7); g.fill(); const gr = g.createLinearGradient(0, -40, 0, 46); gr.addColorStop(.25, '#' + dk.getHexString()); gr.addColorStop(.5, '#' + ic.getHexString()); gr.addColorStop(1, '#' + lt.getHexString()); g.fillStyle = gr; g.beginPath(); g.ellipse(2, 2, r, ih, 0, 0, 7); g.fill();
+      g.fillStyle = '#1b1026'; g.beginPath(); g.ellipse(2, 0, r * .42, ih * .48, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(70,45,110,.38)'; g.fillRect(-60, top - 14, 130, 24);
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-s * 11 + 2, -14, 11, 14, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(s * 11 + 2, 24, 6, 7, 0, 0, 7); g.fill(); g.restore();
+      g.fillStyle = ink; g.beginPath(); g.moveTo(-50, inn + 14); g.quadraticCurveTo(-22, inn - 22, 8, top - 20); g.quadraticCurveTo(46, top - 20, 68, -20); g.quadraticCurveTo(60, -12, 55, -2); g.quadraticCurveTo(44, top + 6, 8, top - 2); g.quadraticCurveTo(-18, inn - 6, -50, inn + 14); g.fill();
+      g.strokeStyle = ink; g.lineWidth = 5; g.beginPath(); g.moveTo(44, 26); g.quadraticCurveTo(30, 48, 2, 50); g.stroke();
+      g.strokeStyle = 'rgba(190,95,90,.75)'; g.lineWidth = 4; g.beginPath(); g.moveTo(-26, inn - 26); g.quadraticCurveTo(10, top - 34, 46, top - 14); g.stroke();
+    }
+    g.strokeStyle = ink; g.lineWidth = 15; g.beginPath(); // brow
+    if (hurt) { g.moveTo(-34, -78); g.quadraticCurveTo(10, -72, 50, -48); } else if (fierce) { g.moveTo(-50, -46); g.quadraticCurveTo(6, -78, 58, -88); } else { g.moveTo(-40, -76); g.quadraticCurveTo(10, -98, 56, -80); } g.stroke(); g.restore();
+  }
+  g.strokeStyle = 'rgba(178,92,88,.9)'; g.lineWidth = 5; g.beginPath(); g.moveTo(262, 352); g.lineTo(254, 366); g.stroke();
+  g.strokeStyle = ink; g.lineWidth = 7;
+  if (shout || hurt) { g.fillStyle = '#7a2038'; g.beginPath(); g.moveTo(214, 410); g.quadraticCurveTo(256, 400, 298, 410); g.quadraticCurveTo(292, 462, 256, 466); g.quadraticCurveTo(220, 462, 214, 410); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(224, 409, 64, 11); g.fillStyle = '#ff7d8c'; g.beginPath(); g.ellipse(256, 456, 20, 9, 0, 0, 7); g.fill(); }
+  else if (fierce) { g.beginPath(); g.moveTo(224, 424); g.quadraticCurveTo(256, 418, 290, 414); g.stroke(); } else { g.beginPath(); g.moveTo(228, 418); g.quadraticCurveTo(256, 430, 288, 414); g.stroke(); }
+  g.strokeStyle = 'rgba(240,120,110,.55)'; g.lineWidth = 5; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(256 + s * 120 + i * 13 - 13, 326); g.lineTo(256 + s * 120 + i * 13 - 20, 340); g.stroke(); }
+}
+
+// ---- poses. Euler degrees per bone, authored as if arms hang straight down; +Z is forward
+const m = (a) => [a[0], -a[1], -a[2]];
+const P = (o) => { const r = {}; for (const k in o) { if (k === 'armU' || k === 'armL' || k === 'legU' || k === 'legL' || k === 'foot' || k === 'hand') { r[k + '_L'] = o[k]; r[k + '_R'] = m(o[k]); } else r[k] = o[k]; } return r; };
+export const POSES = {
+  stand: P({ armU: [6, 0, 14], armL: [-22, 0, 0], legU: [-4, 0, 7], legL: [8, 0, 0], foot: [-4, 0, 0], chest: [-3, 0, 0] }),
+  idle: P({ hips: [6, -28, 0], chest: [8, 6, 0], head: [-8, 22, 0], armU_L: [-48, 0, 24], armL_L: [-88, 0, -10], armU_R: [-14, 0, -30], armL_R: [-112, 0, 10], legU_L: [-34, 0, 10], legL_L: [46, 0, 0], legU_R: [6, 0, -14], legL_R: [38, 0, 0], foot: [18, 0, 0] }),
+  fly: P({ hips: [0, 0, 0], chest: [-10, 0, 0], neck: [-22, 0, 0], head: [-34, 0, 0], armU: [26, 0, 16], armL: [-14, 0, 0], legU_L: [4, 0, 4], legU_R: [-22, 0, -4], legL_L: [10, 0, 0], legL_R: [52, 0, 0], foot: [48, 0, 0] }),
+  dash: P({ chest: [-6, 12, 0], neck: [-24, 0, 0], head: [-38, -8, 0], armU_R: [-172, 0, -8], armL_R: [-6, 0, 0], armU_L: [28, 0, 12], armL_L: [-40, 0, 0], legU_L: [6, 0, 3], legU_R: [2, 0, -3], legL_L: [6, 0, 0], legL_R: [22, 0, 0], foot: [58, 0, 0] }),
+  charge: P({ hips: [8, 0, 0], chest: [-14, 0, 0], head: [-16, 0, 0], armU: [18, 0, 44], armL: [-92, 0, 0], legU: [-34, 0, 26], legL: [58, 0, 0], foot: [-14, 0, 0], _hips: -.22 }),
+  blastL: P({ hips: [6, 34, 0], chest: [4, 22, 0], head: [-2, -46, 0], armU_L: [-92, 0, 0], armL_L: [-4, 0, 0], hand_L: [-62, 0, 0], armU_R: [34, 0, -26], armL_R: [-108, 0, 0], legU_L: [-32, 0, 8], legL_L: [30, 0, 0], legU_R: [24, 0, -10], legL_R: [28, 0, 0], foot: [20, 0, 0], open: 1 }),
+  blastR: P({ hips: [6, -34, 0], chest: [4, -22, 0], head: [-2, 46, 0], armU_R: [-92, 0, 0], armL_R: [-4, 0, 0], hand_R: [-62, 0, 0], armU_L: [34, 0, 26], armL_L: [-108, 0, 0], legU_R: [-32, 0, -8], legL_R: [30, 0, 0], legU_L: [24, 0, 10], legL_L: [28, 0, 0], foot: [20, 0, 0], open: 1 }),
+  beamCharge: P({ hips: [10, 62, 0], chest: [2, 16, 0], head: [-4, -70, 0], armU_L: [-88, -58, 0], armL_L: [-6, 0, 0], hand_L: [-60, 0, 0], armU_R: [20, 0, -86], armL_R: [-128, 30, 0], legU_L: [-44, 0, 20], legL_L: [58, 0, 0], legU_R: [10, 0, -30], legL_R: [30, 0, 0], foot: [4, 0, 0], _hips: -.16, open: 1 }),
+  beamFire: P({ hips: [14, 0, 0], chest: [6, 0, 0], head: [-14, 0, 0], armU: [-94, 0, -14], armL: [-8, 0, 0], hand: [-66, 0, 0], legU_L: [-52, 0, 14], legL_L: [54, 0, 0], legU_R: [26, 0, -16], legL_R: [18, 0, 0], foot: [0, 0, 0], open: 1 }),
+  discCharge: P({ hips: [4, -50, 0], chest: [0, -28, 0], head: [-4, 70, 0], armU_R: [-20, 0, -118], armL_R: [-28, 0, 0], armU_L: [-60, 0, 30], armL_L: [-50, 0, 0], legU_L: [-34, 0, 12], legL_L: [40, 0, 0], legU_R: [12, 0, -14], legL_R: [30, 0, 0], open: 1 }),
+  discThrow: P({ hips: [16, 44, 0], chest: [10, 34, 0], head: [-14, -68, 0], armU_R: [-96, 40, 0], armL_R: [-10, 0, 0], armU_L: [50, 0, 34], armL_L: [-50, 0, 0], legU_R: [-30, 0, -8], legL_R: [36, 0, 0], legU_L: [30, 0, 8], legL_L: [20, 0, 0], open: 1 }),
+  orbCharge: P({ hips: [-6, 0, 0], chest: [-14, 0, 0], head: [-22, 0, 0], armU: [-164, 0, 26], armL: [-18, 0, 0], hand: [30, 0, 0], legU: [-10, 0, 12], legL: [24, 0, 0], foot: [30, 0, 0], open: 1 }),
+  orbThrow: P({ hips: [30, 0, 0], chest: [24, 0, 0], head: [-34, 0, 0], armU: [-72, 0, 8], armL: [-6, 0, 0], hand: [-50, 0, 0], legU_L: [-46, 0, 10], legL_L: [50, 0, 0], legU_R: [30, 0, -10], legL_R: [22, 0, 0], foot: [20, 0, 0], open: 1 }),
+  punchR: P({ hips: [12, 44, 0], chest: [8, 34, 0], head: [-10, -66, 0], armU_R: [-94, 24, 0], armL_R: [-2, 0, 0], armU_L: [22, 0, 26], armL_L: [-124, 0, 0], legU_L: [-46, 0, 8], legL_L: [44, 0, 0], legU_R: [28, 0, -8], legL_R: [20, 0, 0], foot: [14, 0, 0] }),
+  punchL: P({ hips: [12, -44, 0], chest: [8, -34, 0], head: [-10, 66, 0], armU_L: [-94, -24, 0], armL_L: [-2, 0, 0], armU_R: [22, 0, -26], armL_R: [-124, 0, 0], legU_R: [-46, 0, -8], legL_R: [44, 0, 0], legU_L: [28, 0, 8], legL_L: [20, 0, 0], foot: [14, 0, 0] }),
+  guard: P({ hips: [14, -16, 0], chest: [16, 0, 0], head: [6, 14, 0], armU: [-84, -26, 0], armL: [-108, 0, 0], legU: [-40, 0, 12], legL: [70, 0, 0], foot: [10, 0, 0] }),
+  hurt: P({ hips: [-16, 14, 0], chest: [-20, -12, 0], head: [-26, 10, 0], armU: [28, 0, 58], armL: [-34, 0, 0], legU_L: [-30, 0, 10], legL_L: [40, 0, 0], legU_R: [8, 0, -14], legL_R: [30, 0, 0], foot: [24, 0, 0] }),
+  tumble: P({ hips: [16, 0, 0], chest: [22, 0, 0], head: [24, 0, 0], armU: [-74, 0, 34], armL: [-14, 0, 0], legU_L: [-54, 0, 14], legL_L: [30, 0, 0], legU_R: [-34, 0, -20], legL_R: [18, 0, 0], foot: [30, 0, 0] }),
+  ko: P({ hips: [0, 0, 0], chest: [-4, 0, 0], head: [-8, 34, 0], armU: [-14, 0, 74], armL: [-20, 0, 0], legU_L: [-8, 0, 20], legL_L: [6, 0, 0], legU_R: [-30, 0, -12], legL_R: [60, 0, 0], foot: [40, 0, 0] }),
+  kick: P({ hips: [-18, 70, 0], chest: [-4, 0, -14], head: [0, -54, 0], armU: [-10, 0, 52], armL: [-70, 0, 0], legU_R: [-96, -20, -30], legL_R: [4, 0, 0], legU_L: [8, 0, 6], legL_L: [30, 0, 0], foot: [36, 0, 0] }),
+  smashUp: P({ hips: [-22, 0, 0], chest: [-24, 0, 0], head: [6, 0, 0], armU: [-168, 0, -10], armL: [-46, 0, 0], legU: [14, 0, 12], legL: [62, 0, 0], foot: [30, 0, 0] }),
+  smash: P({ hips: [38, 0, 0], chest: [32, 0, 0], head: [-34, 0, 0], armU: [-58, 0, -12], armL: [-8, 0, 0], legU_L: [-60, 0, 12], legL_L: [60, 0, 0], legU_R: [10, 0, -14], legL_R: [40, 0, 0], foot: [20, 0, 0] }),
+};
+const FIX = { L: new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), -Math.PI / 4), R: new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), Math.PI / 4) }, FIXI = { L: FIX.L.clone().invert(), R: FIX.R.clone().invert() };
+const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _a = new V(), _b = new V(), Z3 = [0, 0, 0];
+
+export class Model {
+  constructor(skin = 'hero') {
+    this.skin = SKINS[skin]; this.root = new THREE.Group(); this.inner = new THREE.Group(); this.inner.scale.setScalar(SCALE); this.root.add(this.inner);
+    const sc = src.scene; sc.updateMatrixWorld(true); const groups = {}, names = ['body', 'fist', 'open', 'hairA', 'hairB', 'hairC']; let oldSk = null;
+    sc.traverse(o => { if (o.isSkinnedMesh) { oldSk ||= o.skeleton; let n = o; while (n && !names.includes(n.name.split('_')[0])) n = n.parent; (groups[n.name.split('_')[0]] ||= []).push(o); } });
+    // axis-aligned copy of the skeleton
+    this.b = {}; const wp = {}; oldSk.bones.forEach(b => { wp[b.name] = b.getWorldPosition(new V()); const n = new THREE.Bone(); n.name = b.name; this.b[b.name] = n; });
+    const bones = oldSk.bones.map(b => { const n = this.b[b.name], p = this.b[b.parent?.name]; n.position.copy(wp[b.name]); if (p) { n.position.sub(wp[b.parent.name]); p.add(n); } else this.inner.add(n); return n; });
+    this.inner.position.y = 0; this.hip0 = this.b.hips.position.clone(); this.b.hips.position.set(0, 0, 0); this.off = wp.hips.clone();
+    this.pal = PAL.map(k => new THREE.Color(this.skin[k] || '#ffffff')); this.pal[1] = this.pal[0]; this.canvas = faceCanvas(); this.faceTex = new THREE.CanvasTexture(this.canvas); this.faceTex.flipY = false; this.faceTex.anisotropy = 8;
+    this.uni = { uPal: { value: this.pal }, uFace: { value: this.faceTex }, uFlash: { value: 0 }, uGlow: { value: 0 } };
+    this.mat = toon({
+      uniforms: this.uni, vpars: 'attribute float aPal; varying float vP;', vmain: 'vP=aPal;', fpars: 'varying float vP; uniform vec3 uPal[12]; uniform sampler2D uFace; uniform float uFlash,uGlow;',
+      color: `int id=int(vP+.5); col=uPal[id]; edge=.35; if(id<2)SH=vec3(.86,.64,.74); if(id==1){ N=normalize(N+normalize(cameraPosition-vW)*.35+normalize(vW)*.25); vec4 t=texture2D(uFace,vU); col=mix(col,t.rgb/max(t.a,.01),t.a); glow=.12+t.a*.45; }
+vec3 V=normalize(cameraPosition-vW); if(id>=10){ float s=dot(N,normalize(uSun+V)); col=mix(col,min(col*1.25+.16,vec3(1.)),step(.86,s)); glow=uGlow*.45; }
+float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
+    this.ink = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.uni, vertexShader: `#include <common>
+#include <skinning_pars_vertex>
+attribute float aPal; varying float vP;
+void main(){ vP=aPal;
+#include <beginnormal_vertex>
+#include <skinbase_vertex>
+#include <skinnormal_vertex>
+#include <begin_vertex>
+#include <skinning_vertex>
+vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*(aPal>.5&&aPal<1.5?.7:1.); q.xyz+=normalize(normalMatrix*objectNormal)*k; gl_Position=projectionMatrix*q; }`, fragmentShader: 'varying float vP; uniform vec3 uPal[12]; void main(){ gl_FragColor=vec4(uPal[int(vP+.5)]*vec3(.20,.15,.26)+vec3(.06,.03,.09),0.); }' });
+    const inv = bones.map(b => new THREE.Matrix4().makeTranslation(wp[b.name].clone().negate())); this.sk = new THREE.Skeleton(bones, inv); this.mesh = {};
+    for (const n in groups) {
+      const gs = groups[n].map(o => { const g = o.geometry.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k); const id = PAL.indexOf(o.material.name.split('.')[0]); g.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1)); return g; });
+      const g = mergeGeometries(gs), mk = mat => { const s = new THREE.SkinnedMesh(g, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; this.inner.add(s); return s; };
+      const a = mk(this.mat), o = mk(this.ink); a.castShadow = a.receiveShadow = true; this.mesh[n] = [a, o];
+    }
+    this.cur = {}; for (const k in this.b) this.cur[k] = new THREE.Quaternion(); this.hipY = 0; this.scarf = null; this.expr = ''; this.blink = 2; this.setForm(0); this.setPose('stand'); this.open(false);
+  }
+  open(v) { if (this.isOpen === v) return; this.isOpen = v; for (const o of this.mesh.fist) o.visible = !v; for (const o of this.mesh.open) o.visible = v; }
+  setForm(i) { const f = FORMS[i]; this.form = i; for (const n of ['hairA', 'hairB', 'hairC']) for (const o of this.mesh[n]) o.visible = n === f.hair; this.pal[10].set(f.col || this.skin.hair); this.pal[11].set(f.streak || this.skin.streak); this.eye = f.eye || this.skin.eye; this.uni.uGlow.value = i ? .55 + i * .1 : 0; this.expr = ''; }
+  face(e) { const k = e + this.eye; if (k === this.expr) return; this.expr = k; drawFace(this.canvas, e, this.eye); this.faceTex.needsUpdate = true; }
+  setPose(n) { this.pose = n; }
+  update(dt, t, { sharp = 12, run = 0, runT = 0, sway = 1 } = {}) {
+    const ps = POSES[this.pose], k = 1 - Math.exp(-sharp * dt); this.open(!!ps.open);
+    for (const n in this.b) {
+      if (n.startsWith('scarf')) continue; let r = ps[n] || Z3, x = r[0], y = r[1], z = r[2];
+      if (run) { const s = Math.sin(runT), c = Math.sin(runT + Math.PI); if (n === 'legU_L') x = -12 + s * -52; else if (n === 'legU_R') x = -12 + c * -52; else if (n === 'legL_L') x = 48 + Math.cos(runT) * -42; else if (n === 'legL_R') x = 48 + Math.cos(runT + Math.PI) * -42; else if (n === 'armU_L') { x = s * 46; z = 14; } else if (n === 'armU_R') { x = c * 46; z = -14; } else if (n.startsWith('armL')) x = -92; else if (n === 'hips') { x = 14; y = s * 9; } else if (n === 'chest') { x = 8; y = -s * 16; } else if (n === 'head') { x = -16; y = s * 7; } }
+      else if (sway) { const w = Math.sin(t * 2.1) * sway; if (n === 'chest') x += w * 1.8; else if (n.startsWith('armU')) z += (n.endsWith('L') ? 1 : -1) * w * 2; else if (n.startsWith('legL')) x += Math.sin(t * 1.7 + (n.endsWith('L') ? 0 : 1)) * 2.5 * sway; }
+      _q.setFromEuler(_e.set(x * D, y * D, z * D, 'YXZ')); const s = n.slice(-1); if (n.startsWith('armU')) _q.multiply(FIX[s]); else if (n.startsWith('armL') || n.startsWith('hand')) _q.premultiply(FIXI[s]).multiply(FIX[s]);
+      this.cur[n].slerp(_q, k); this.b[n].quaternion.copy(this.cur[n]);
+    }
+    this.hipY += (((ps._hips || 0) + (run ? Math.abs(Math.cos(runT)) * .05 : 0)) - this.hipY) * k; this.b.hips.position.y = this.hipY;
+    if (this.uni.uFlash.value > 0) this.uni.uFlash.value = Math.max(0, this.uni.uFlash.value - dt * 5);
+  }
+  // cloth tail: verlet chain in world space
+  cloth(dt, up, t) {
+    const B = [0, 1, 2, 3, 4].map(i => this.b['scarf' + i]), L = .155 * SCALE; B[0].parent.getWorldPosition(_a); this.root.updateMatrixWorld(true); const head = B[0].getWorldPosition(new V());
+    if (!this.scarf || this.scarf[0].p.distanceTo(head) > 60) this.scarf = [0, 1, 2, 3, 4, 5].map(i => { const p = head.clone().addScaledVector(up, -i * L * .5); return { p, o: p.clone() }; });
+    const S = this.scarf; S[0].p.copy(head); const back = _b.set(0, 0, -1).applyQuaternion(this.root.quaternion).clone(); const h = Math.min(dt, .033);
+    for (let i = 1; i < 6; i++) { const s = S[i], v = _a.copy(s.p).sub(s.o).multiplyScalar(.90); s.o.copy(s.p); s.p.add(v).addScaledVector(up, (-9 + Math.sin(t * 5 + i * 1.1) * 7) * h * h * 4).addScaledVector(back, (15 + Math.sin(t * 3.3 + i) * 8) * h * h * 4); }
+    for (let k = 0; k < 4; k++) for (let i = 1; i < 6; i++) { const a = S[i - 1].p, b = S[i].p, d = _a.copy(b).sub(a), l = d.length() || 1; b.copy(a).addScaledVector(d, L / l); }
+    for (let i = 0; i < 5; i++) { B[i].parent.getWorldQuaternion(_p); const rest = _a.set(0, -.22, -.975).normalize().applyQuaternion(_p), dir = _b.copy(S[i + 1].p).sub(S[i].p).normalize(); _q.setFromUnitVectors(rest, dir).multiply(_p); B[i].quaternion.copy(_p.invert().multiply(_q)); B[i].updateMatrixWorld(true); }
+  }
+  bonePos(n, out) { return this.b[n].getWorldPosition(out); }
+}

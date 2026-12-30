@@ -1,0 +1,34 @@
+# Worldbreakers (working title)
+Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender, no external assets.
+
+**Play: https://fuzzin-cl.github.io/worldbreakers/**
+
+![The planet splitting open](screenshots/epic-1-planet-splits.jpg)
+
+`npm run dev` then open http://localhost:5178. Rebuild models: `blender/build.ps1 fighter|props` (Blender Store build).
+
+## Stages
+1. **World, flight, destruction** (done)
+2. **Combat** (done): opponent + AI, lock-on, combo hits and knockback, guard, vanish, health / energy HUD, dummy mode (now the sandbox, or `?dummy`), AI level via `?ai=easy|normal|hard|brutal`
+3. **Escalation** (done): forms earned with the pink meter (`Z`), second wind, beam and fist clashes, spheres that drag people into the ground, fissures and eruptions, planet break-up into drifting fragments you keep fighting on
+4. **Modes and menus** (done): title menu, 1v1, 1v2, 2v2, free-for-all, sandbox, four difficulty levels, pause, settings, results, original synthesised music, a new random planet on request
+
+5. **Online** (done): rooms with a five-letter code, up to 4 players: versus, together against the computer, two on two, free-for-all
+
+## Online
+On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
+
+`npm run online` is the alternative for a home network: it serves the game and its rooms on port 5180. Add `?p2p` to a local address to use direct connections there.
+
+`server/rooms.js` holds the room rules for both. `src/game/net.js`: guests send keys, the host sends snapshots plus a list of every carve, effect and sound (`tap`), which guests replay (`play`) on their own copy of the same seeded planet. Anything new that changes the world must go through a tapped call.
+
+Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
+
+## Map
+- `src/world/heightfield.js` planet shape, constants (shared with workers). `worker.js` surface-nets meshing. `planet.js` voxels, carving, queries.
+- `toon.js` shared cel lighting; `scenery.js` terrain/ocean/sky/trees/clouds/grass; `city.js` slicing, toppling, debris.
+- `fighter/model.js` rig, poses, face, forms; `game/fighter.js` movement + attacks (`TIERS` = destruction per form).
+- `game/ai.js` opponent brain, `LEVELS` = difficulty.
+- `game/cine.js` transformation scene, `game/clash.js` clashes, `game/doom.js` planet decay + break-up cutaway (`Planet.crack/split/drift` do the real fracturing).
+- `game/ui.js` menus, `MODES`, settings; `G.start(mode, difficulty)` in `main.js` sets up a match. `game/music.js` score sequencer.
+- `game/post.js` ink outlines, speed lines, drawn impact frames. `public/dbg.js` console test helpers.

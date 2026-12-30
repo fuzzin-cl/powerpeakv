@@ -1,0 +1,25 @@
+// Room rules: who is in, which planet, who hosts. Used by the server (relay.js) and by a hosting browser (src/game/p2p.js).
+// A connection is anything with send(message), end(), and `on` / `gone` callbacks to fill in.
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', GRACE = 45000; export const rooms = new Map();
+const rint = n => crypto.getRandomValues(new Uint32Array(1))[0] % n, seed = () => 1 + rint(2e9 - 1); export const mkCode = () => { let c; do c = Array.from({ length: 5 }, () => ABC[rint(ABC.length)]).join(''); while (rooms.has(c)); return c; };
+// a hosting browser rebuilds its own room after a reload. keep: what save() gave it before
+export function ownRoom(code, token, keep, save) { const r = { code, seed: keep?.seed || seed(), pend: keep?.pend || null, players: [0, 1, 2, 3].map(i => { const t = i ? keep?.tokens?.[i] : token; return t ? { i, token: t, ws: null, ready: false, cid: 0 } : null; }), save }; rooms.set(code, r); for (const p of r.players) if (p?.i) p.x = setTimeout(() => { if (!p.ws && r.players[p.i] === p) { r.players[p.i] = null; tell(r); } }, GRACE); store(r); return r; }
+const store = r => r.save?.({ seed: r.seed, pend: r.pend, tokens: r.players.map(p => p?.token) });
+const tell = r => { store(r); const m = { t: 'room', code: r.code, seed: r.seed, pend: r.pend, players: r.players.filter(Boolean).map(p => ({ i: p.i, on: !!p.ws, ready: p.ready, cid: p.cid })) }; for (const p of r.players) p?.ws?.send(m); };
+const close = (r, why) => { rooms.delete(r.code); for (const p of r.players) { if (p?.ws) { p.ws.send({ t: 'closed', why }); p.ws.end(); } clearTimeout(p?.x); } };
+let cid = 0;
+export function serve(ws, local, base) {
+  let r = null, me = null; const wait = setTimeout(() => !me && ws.end(), 15000);
+  ws.gone = () => { clearTimeout(wait); if (!me || me.ws !== ws) return; me.ws = null; me.ready = false; tell(r); const p = me; p.x = setTimeout(() => { if (p.ws || rooms.get(r.code) !== r) return; if (p.i === 0) return close(r, 'The host left.'); r.players[p.i] = null; tell(r); }, p.i && !r.pend ? 8000 : GRACE); };
+  ws.on = t => {
+    if (t[0] === 'a') { if (me?.i === 0) for (const p of r.players) if (p && p.i && p.ws) p.ws.send(t); return; }
+    if (t[0] === 'h') { if (me?.i) r.players[0]?.ws?.send('g' + me.i + t.slice(1)); return; }
+    let m; try { m = JSON.parse(t); } catch { return; } const tok = typeof m.token === 'string' ? m.token.slice(0, 64) : '';
+    if (m.t === 'make' && !me && tok) { if (rooms.size > 500) return ws.send({ t: 'closed', why: 'The server is full.' }); const code = mkCode(); r = { code, seed: seed(), players: [{ i: 0, token: tok, ws: null, ready: false, cid: 0 }, null, null, null], pend: null }; rooms.set(code, r); const p = r.players[0], q = r; p.x = setTimeout(() => { if (!p.ws) close(q, ''); }, GRACE); ws.send({ t: 'made', code }); r = null; }
+    else if (m.t === 'join' && !me && tok) {
+      r = rooms.get(String(m.code).toUpperCase()); if (!r) return ws.send({ t: 'closed', why: 'There is no room with that code.' }); let p = r.players.find(p => p?.token === tok); if (!p) { const i = r.players.indexOf(null); if (i < 0) return ws.send({ t: 'closed', why: 'That room is full.' }); p = r.players[i] = { i, token: tok, ws: null, ready: false }; }
+      clearTimeout(p.x); const old = p.ws; me = p; p.ws = ws; p.ready = false; p.cid = ++cid; if (old) { old.send({ t: 'closed', why: 'This room was opened in another tab.' }); old.end(); } ws.send({ t: 'hello', you: p.i, code: r.code, seed: r.seed, base: base || local || null }); tell(r);
+    } else if (!me) return; else if (m.t === 'ready') { me.ready = true; tell(r); } else if (m.t === 'leave') { me.ws = null; if (me.i === 0) close(r, 'The host closed the room.'); else { r.players[me.i] = null; tell(r); } ws.end(); }
+    else if (me.i === 0 && m.t === 'reseed') { r.seed = seed(); r.pend = m.pend ?? null; for (const p of r.players) if (p) p.ready = false; store(r); for (const p of r.players) p?.ws?.send({ t: 'reload' }); } else if (me.i === 0 && m.t === 'began') { r.pend = null; tell(r); }
+  };
+}
