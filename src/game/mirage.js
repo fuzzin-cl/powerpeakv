@@ -1,4 +1,4 @@
-// After images that act on their own. Every copy rolls its own plan: which way it bolts, how it weaves, whether and when it turns round to lunge at an enemy.
+// After images that act on their own. Every copy rolls its own plan: which way it bolts, how it weaves. One of them, at random, turns round to lunge at an enemy.
 // The blows look real and do nothing. A plan is plain data plus a seed, so online guests fly the same copies from the same numbers.
 import * as THREE from 'three';
 import { unseen } from './magic.js';
@@ -10,12 +10,12 @@ const V = THREE.Vector3, R = Math.random, _a = new V(), _b = new V(), _c = new V
 const dice = (s, i) => { const x = Math.sin(s * 127.1 + i * 311.7) * 43758.5453; return x - Math.floor(x); };
 const level = (v, u) => v.addScaledVector(u, -v.dot(u));
 
-// n plans for copies standing at `spots`. One of them, nobody knows which, always lunges; any other may as well
+// n plans for copies standing at `spots`. Exactly one of them, nobody knows which, lunges; the rest only flee
 export function plans(f, spots, mid, foe) {
   const sure = R() * spots.length | 0, to = foe >= 0 ? f.G.fighters[foe].p.clone().sub(mid).normalize() : null;
   return spots.map((p, i) => {
     const h = p.clone().sub(mid); if (h.length() < 1) h.randomDirection(); level(h, f.up).normalize().applyAxisAngle(f.up, (R() - .5) * 1.4); if (to) h.addScaledVector(to, -.45); level(h, f.up); if (h.lengthSq() < .01) h.copy(f.f); h.normalize();
-    return { h, y: .1 + R() * .8, v: .75 + R() * .5, s: R() * 1000 | 0, /* whole: rounding on the way to a guest must not change the dice */ j: 1 + R() * 2.2, w: .2 + R() * .6, at: foe >= 0 && (i === sure || R() < .35) ? .3 + R() * (i === sure ? 1.5 : 3) : 0, foe, n: 1 + (R() * 4 | 0), end: R() < .5 ? 1 : 0 };
+    return { h, y: .1 + R() * .8, v: .75 + R() * .5, s: R() * 1000 | 0, /* whole: rounding on the way to a guest must not change the dice */ j: 1 + R() * 2.2, w: .2 + R() * .6, at: foe >= 0 && i === sure ? .3 + R() * 2 : 0, foe, n: 1 + (R() * 4 | 0), end: R() < .5 ? 1 : 0 };
   });
 }
 export function wake(g, b) { Object.assign(g, { b, t: 0, h: b.h.clone(), y: b.y, at: b.at, mode: 'flee', jn: 0, lean: 0, rig: puppet(g.m, g.of.model) }); }
