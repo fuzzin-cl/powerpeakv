@@ -25,7 +25,7 @@ export const U = {
   uFlP: { value: v4(4) }, uFlC: { value: v4(4) }, uHot: { value: v4(12) }, uHeat: { value: new Float32Array(12) }, uRing: { value: v4(4) }, uDamage: { value: 0 }, uHeight: { value: null }, uDry: { value: null }, uSea: { value: 0 },
 };
 export const GLSL = /*glsl*/`
-uniform float uTime,uSpace,uDamage; float UGR=-1.; uniform vec3 uSun; uniform sampler2D uNoise,uPaint; uniform vec4 uFlP[4]; uniform vec4 uFlC[4];
+uniform float uTime,uSpace,uDamage; float UGR=-1.,HT=1.; uniform vec3 uSun; uniform sampler2D uNoise,uPaint; uniform vec4 uFlP[4]; uniform vec4 uFlC[4];
 float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z);}
 vec4 tri(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(5.));w/=w.x+w.y+w.z;return texture2D(uNoise,p.yz)*w.x+texture2D(uNoise,p.zx)*w.y+texture2D(uNoise,p.xy)*w.z;}
@@ -35,7 +35,7 @@ vec3 haze(vec3 c,vec3 w){float d=distance(w,cameraPosition);float a=smoothstep(6
 vec3 toon(vec3 al,vec3 N,vec3 w,float sh){
   float nl=dot(N,uSun); float lit=smoothstep(-.02,.03,nl)*sh, hi=smoothstep(.62,.66,nl)*sh;
   float dots=length(fract(gl_FragCoord.xy*mat2(.7071,.7071,-.7071,.7071)/5.)-.5);
-  float band=smoothstep(.30,.0,nl)*lit; lit*=1.-.55*band*smoothstep(.36,.30,dots);
+  float band=smoothstep(.30,.0,nl)*lit*HT; lit*=1.-.55*band*smoothstep(.36,.30,dots);
   vec3 sc=al*SH+vec3(.035,.02,.09); vec3 lc=al*vec3(1.03,1.,.94)+vec3(.02,.012,0.);
   vec3 c=mix(sc,lc,lit); c=mix(c,min(al*1.1+.045,vec3(1.)),hi*.65);
   float wr=UGR>0.?UGR:length(w), ug=smoothstep(945.,720.,wr); if(ug>0.)c+=(al+.12)*vec3(1.,.42,.22)*ug*(.32+.55*smoothstep(-.12,-.08,-dot(N,w/wr)-.05));

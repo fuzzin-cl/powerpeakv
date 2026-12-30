@@ -25,6 +25,7 @@ On the published page, press Play online > Host a room and send the link or the 
 Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 
 ## Map
+- `src/fighter/hair.js` strand hair: guide curves per style (`STYLES`), thousands of instanced ribbons, wind and motion lag in the vertex shader, fewer strands with distance.
 - `src/world/heightfield.js` planet shape, constants (shared with workers). `worker.js` surface-nets meshing. `planet.js` voxels, carving, queries.
 - `toon.js` shared cel lighting; `scenery.js` terrain/ocean/sky/trees/clouds/grass; `city.js` slicing, toppling, debris.
 - `fighter/model.js` rig, poses, face, forms; `game/fighter.js` movement + attacks (`TIERS` = destruction per form).
