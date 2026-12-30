@@ -1,10 +1,12 @@
 // Title menu, pause, settings and results. The game itself only sees G.start / G.paused.
+import { Vector3 } from 'three';
 import { FORMS } from '../fighter/model.js';
 import { HAIRS, setHair } from '../fighter/hair.js';
 import { makeRoom, goRoom } from './net.js';
 import { TIMES } from '../world/light.js';
 import { U, STYLES } from '../world/toon.js';
-import { LIGHT, HEAVY, TECH, PRESETS, SLOTS, NONE, normKit, randKit } from './tech.js';
+import { HP } from './fighter.js';
+import { LIGHT, HEAVY, TECH, PRESETS, SLOTS, NONE, normKit, randKit, isBeam } from './tech.js';
 import { CITIES } from './map.js';
 import { moon } from '../world/gravity.js';
 import { RARITY } from './trainers.js';
@@ -12,7 +14,9 @@ import { pads, live, PADCAP, PADHELP } from './pads.js';
 import { touch, TOUCHCAP, TOUCHHELP } from './touch.js';
 import { setVol, musicSet, pauseAudio, initAudio, sfx } from './audio.js';
 const $ = s => document.querySelector(s), B = document.body.classList, GRIP = '#ks [data-slot],#kki [data-tech],#ksp [data-tech],#mine [data-mine]';
-const TAG = '<em>CHARGES</em>';
+const TAG = '<em>CHARGES</em>', CLASH = '<em class="cl">CLASH</em>';
+// a rival's beam is on its way to this fighter: answering it with a beam starts a clash
+const incoming = (f, G) => { const t = f.target, a = t?.act; return !G.clash && f.hp > 0 && !(f.stun > 0) && t?.hp > 0 && isBeam(a) && t.target === f && t.f.dot(_v.copy(f.p).sub(t.p).normalize()) > .6; }, _v = new Vector3();
 const CAP = ['L-CLICK', 'R-CLICK', 'Q', 'E', 'F', 'R'], info = (k, i) => i === 0 ? LIGHT[k.l] : i === 1 ? HEAVY[k.h] : TECH[k.s[i - 2]] || NONE, same = (a, b) => a.l === b.l && a.h === b.h && a.s.join() === b.s.join();
 export const MODES = {
   duel: { n: 'ONE ON ONE', d: '', t: [0, 1] }, pair: { n: 'ONE AGAINST TWO', d: 'You take less damage.', t: [0, 1, 1] },
@@ -64,7 +68,7 @@ export class UI {
   back() { if (B.contains('mapping')) this.mapBack(); else if (B.contains('picking')) this.artsBack(); else if (B.contains('paused')) B.contains('ctl') ? this.showCtl(false) : this.resume(); else if (B.contains('splitting') && B.contains('inmenu')) this.splitBack(); else if (B.contains('joining') && !B.contains('inroom')) this.online(); else if (B.contains('inmenu') && B.contains('sub') && !B.contains('inroom')) this.subBack(); }
   // ---- fighting style: what goes on each button
   buildArts() {
-    const btn = (a, k, o) => `<button data-${a}="${k}" class="${o.k || ''}">${o.n}${o.chg ? TAG : ''}</button>`, row = (id, a, L) => { $(id).innerHTML = Object.entries(L).map(([k, o]) => btn(a, k, o)).join(''); }; row('#kp', 'preset', { ...PRESETS, random: { n: 'RANDOM' } }); row('#kl', 'l', LIGHT); row('#kh', 'h', HEAVY);
+    const btn = (a, k, o) => `<button data-${a}="${k}" class="${o.k || ''}">${o.n}${o.clash ? CLASH : ''}</button>`, row = (id, a, L) => { $(id).innerHTML = Object.entries(L).map(([k, o]) => btn(a, k, o)).join(''); }; row('#kp', 'preset', { ...PRESETS, random: { n: 'RANDOM' } }); row('#kl', 'l', LIGHT); row('#kh', 'h', HEAVY);
     const of = k => Object.fromEntries(Object.entries(TECH).filter(([, o]) => o.k === k)); row('#kki', 'tech', of('ki')); row('#ksp', 'tech', of('spell')); $('#ks').innerHTML = ['Q', 'E', 'F', 'R'].map((q, i) => `<button data-slot="${i}"><kbd>${q}</kbd><span></span></button>`).join(''); $('#kit6').innerHTML = CAP.map((c, i) => `<div data-k="${['m0', 'm2', ...SLOTS][i]}"><i></i><kbd>${c}</kbd><b></b></div>`).join('') + '<span id="sk" data-k="KeyB"><i></i><kbd>B</kbd><b>SENSE KI</b></span>';
     const tell = e => { const D = e.target.closest?.('#kit button')?.dataset; if (!D) return; const o = LIGHT[D.l] || HEAVY[D.h] || TECH[D.tech] || (D.slot && TECH[this.kit.s[D.slot]]); if (o) this.about(o); }; $('#kit').addEventListener('mouseover', tell); $('#kit').addEventListener('focusin', tell); this.grip();
   }
@@ -90,7 +94,7 @@ export class UI {
     else { const at = k.s.indexOf(D.tech); if (at >= 0 && at !== this.slot) k.s[at] = k.s[this.slot]; k.s[this.slot] = D.tech; this.slot = (this.slot + 1) % 4; } // already on another key: the two swap places
     this.kit = store[this.who ? 'kit2' : 'kit'] = k; save(); this.G.net?.sendKit(); this.showArts();
   }
-  showArts() { const k = this.kit, on = (s, f) => document.querySelectorAll(s).forEach(b => { const v = f(b.dataset); b.classList.toggle('on', !!v); b.setAttribute('aria-pressed', !!v); }); on('#kl button', d => d.l === k.l); on('#kh button', d => d.h === k.h); on('#kp button', d => PRESETS[d.preset] && same(PRESETS[d.preset], k)); on('#ks button', d => +d.slot === this.slot); on('#kki button,#ksp button', d => k.s.includes(d.tech)); document.querySelectorAll('#ks span').forEach((e, i) => e.innerHTML = TECH[k.s[i]].n + (TECH[k.s[i]].chg ? TAG : '')); $('#kgo').textContent = B.contains('inroom') ? 'DONE' : this.local && !this.who ? 'NEXT: PLAYER 2' : 'FIGHT'; const pad = this.local ? this.src[this.who].startsWith('pad') : B.contains('pad'), tch = !pad && B.contains('touch'), cap = pad ? PADCAP : tch ? TOUCHCAP : CAP; $('#kcl').textContent = pad ? 'X BUTTON' : tch ? 'ATTACK' : 'LEFT CLICK'; $('#kch').textContent = pad ? 'Y BUTTON' : tch ? 'HEAVY' : 'RIGHT CLICK'; $('#kck').innerHTML = (pad || tch ? 'YOUR BUTTONS' : 'YOUR KEYS') + `<small>${tch ? 'tap one, then a technique' : 'drag to arrange'}</small>`; document.querySelectorAll('#ks kbd').forEach((e, i) => e.textContent = cap[i + 2]); $('#kh2').textContent = this.local ? `PLAYER ${this.who + 1}: CHOOSE YOUR ARTS` : 'CHOOSE YOUR ARTS'; }
+  showArts() { const k = this.kit, on = (s, f) => document.querySelectorAll(s).forEach(b => { const v = f(b.dataset); b.classList.toggle('on', !!v); b.setAttribute('aria-pressed', !!v); }); on('#kl button', d => d.l === k.l); on('#kh button', d => d.h === k.h); on('#kp button', d => PRESETS[d.preset] && same(PRESETS[d.preset], k)); on('#ks button', d => +d.slot === this.slot); on('#kki button,#ksp button', d => k.s.includes(d.tech)); document.querySelectorAll('#ks span').forEach((e, i) => e.innerHTML = TECH[k.s[i]].n + (TECH[k.s[i]].chg ? TAG : '') + (TECH[k.s[i]].clash ? CLASH : '')); $('#kgo').textContent = B.contains('inroom') ? 'DONE' : this.local && !this.who ? 'NEXT: PLAYER 2' : 'FIGHT'; const pad = this.local ? this.src[this.who].startsWith('pad') : B.contains('pad'), tch = !pad && B.contains('touch'), cap = pad ? PADCAP : tch ? TOUCHCAP : CAP; $('#kcl').textContent = pad ? 'X BUTTON' : tch ? 'ATTACK' : 'LEFT CLICK'; $('#kch').textContent = pad ? 'Y BUTTON' : tch ? 'HEAVY' : 'RIGHT CLICK'; $('#kck').innerHTML = (pad || tch ? 'YOUR BUTTONS' : 'YOUR KEYS') + `<small>${tch ? 'tap one, then a technique' : 'drag to arrange'}</small>`; document.querySelectorAll('#ks kbd').forEach((e, i) => e.textContent = cap[i + 2]); $('#kh2').textContent = this.local ? `PLAYER ${this.who + 1}: CHOOSE YOUR ARTS` : 'CHOOSE YOUR ARTS'; }
   arts() { this.who = 0; this.artsFor(); }
   get roy() { return !this.G.net && group(this.local ? this.smode : this.mode) === 'royale'; } // techniques come from trainers there, so only the two basic attacks are chosen
   cap(i, v) { return (v.src.startsWith('pad') || v.src === 'any' && B.contains('pad') ? PADCAP : v.src === 'any' && B.contains('touch') ? TOUCHCAP : CAP)[i + 2]; }
@@ -100,7 +104,7 @@ export class UI {
   // in the fight: key list and the six-slot bar
   keys(kit, v) {
     const q = s => v.hud.querySelector(s), pad = v.src.startsWith('pad') || v.src === 'any' && B.contains('pad'), tch = !pad && v.src === 'any' && B.contains('touch'), cap = pad ? PADCAP : tch ? TOUCHCAP : CAP; q('#hk').innerHTML = q('#hk2').innerHTML = cap.map((c, i) => { const o = info(kit, i); return `<kbd>${c}${o.chg ? ' charge' : o.hold ? ' hold' : ''}</kbd>${o.h}`; }).join(''); v.hud.classList.toggle('usepad', pad); q('#zt').textContent = (pad ? 'D-PAD UP' : 'Z') + '  TRANSFORM'; q('#sk kbd').textContent = pad ? 'D-LEFT' : 'B'; if (!this.G.clash) q('#push').firstChild.data = tch ? 'TAP FAST !' : `MASH  ${pad ? 'X' : 'E / CLICK'} !`;
-    v.cells = [...v.hud.querySelectorAll('#kit6 div')]; v.cells.forEach((e, i) => { const o = info(kit, i), r = i > 1 && v.me?.rar[kit.s[i - 2]] || 0; e.className = o.k + (o.chg ? ' chg' : ''); e.style.borderColor = r ? RARITY[r].c : ''; e.querySelector('kbd').textContent = cap[i]; e.querySelector('b').textContent = o.c || o.n; }); if (B.contains('paused')) this.mine();
+    v.cells = [...v.hud.querySelectorAll('#kit6 div')]; v.cells.forEach((e, i) => { const o = info(kit, i), r = i > 1 && v.me?.rar[kit.s[i - 2]] || 0; e.className = o.k + (o.chg ? ' chg' : '') + (o.clash ? ' clh' : ''); e.style.borderColor = r ? RARITY[r].c : ''; e.querySelector('kbd').textContent = cap[i]; (v.capOf ||= [])[i] = cap[i]; e.querySelector('b').textContent = o.c || o.n; }); if (B.contains('paused')) this.mine();
   }
   showCtl(on = !B.contains('ctl')) { B.toggle('ctl', on); const b = $('#pctl'); b.textContent = on ? 'SETTINGS' : 'CONTROLS'; b.setAttribute('aria-expanded', on); $('#pause').scrollTop = 0; if (on) this.controls(); }
   controls() { // the pause menu's list: the same lines as the in-fight help, for whatever each player holds, left player first
@@ -112,8 +116,8 @@ export class UI {
   }
   slots(f, time, v) {
     const T = this.G.trainers, ask = T.asks(f), out = T.trade(f) ? T.outOf(f) : -9; v.cells?.forEach((e, i) => { e.classList.toggle('out', !ask && i - 2 === out); e.classList.toggle('ask', ask && i > 1); });
-    const k = f.kit; v.cells?.forEach((e, i) => { const id = i === 0 ? k.l : i === 1 ? k.h : k.s[i - 2], o = info(k, i), cd = f.scd[id] || 0; e.firstChild.style.height = (o.cd ? Math.min(1, cd / o.cd) * 100 : 0) + '%'; e.classList.toggle('low', f.ki < (o.cost || 0)); e.classList.toggle('on', !!id && f.act?.n === id); });
-    const h = f.hp <= 0 ? '' : ask ? `SWAP ONE OUT:  ${B.contains('touch') ? 'TAP' : 'PRESS'} ${[0, 1, 2, 3].map(i => this.cap(i, v)).join(' / ')}` : f.web > 0 ? `WEBBED!  ${B.contains('touch') ? 'PUSH THE STICK FAR' : `HOLD ${v.hud.classList.contains('usepad') ? 'RT' : 'SHIFT'}`} TO TEAR FREE` : f.veil > 0 ? 'INVISIBLE  ' + f.veil.toFixed(1) : '', e = v.hud.querySelector('#hint'); if (e.textContent !== h) e.textContent = h;
+    const k = f.kit, inc = incoming(f, this.G); let vs = false; v.cells?.forEach((e, i) => { const id = i === 0 ? k.l : i === 1 ? k.h : k.s[i - 2], o = info(k, i), cd = f.scd[id] || 0; e.firstChild.style.height = (o.cd ? Math.min(1, cd / o.cd) * 100 : 0) + '%'; e.classList.toggle('low', f.ki < (o.cost || 0)); e.classList.toggle('on', !!id && f.act?.n === id); const now = inc && i > 1 && !!o.clash && (f.act ? f.act.n === id : f.ki >= o.cost); e.classList.toggle('now', now); if (now) vs ||= v.capOf[i]; });
+    const h = f.hp <= 0 ? '' : f.act?.n === 'self' ? `SELF DESTRUCT   -${Math.round(f.act.paid / HP * 100)}% HEALTH   ${Math.round(f.act.dmg)} DAMAGE` : ask ? `SWAP ONE OUT:  ${B.contains('touch') ? 'TAP' : 'PRESS'} ${[0, 1, 2, 3].map(i => this.cap(i, v)).join(' / ')}` : f.web > 0 ? `WEBBED!  ${B.contains('touch') ? 'PUSH THE STICK FAR' : `HOLD ${v.hud.classList.contains('usepad') ? 'RT' : 'SHIFT'}`} TO TEAR FREE` : vs ? (isBeam(f.act) ? f.act.go ? 'CLASH !' : `CLASH !  RELEASE ${vs}` : `CLASH !  FIRE BACK WITH ${vs}`) : f.veil > 0 ? 'INVISIBLE  ' + f.veil.toFixed(1) : '', e = v.hud.querySelector('#hint'); if (e.textContent !== h) e.textContent = h;
   }
   // ---- the planet map: from the title, from the pause menu, or straight out of a fight (quick), which goes back to it on closing
   openMap(quick) {
