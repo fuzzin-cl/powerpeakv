@@ -64,7 +64,7 @@ export class Net {
   }
   tapFighter(f) { if (f.tapped) return; f.tapped = true; const s = f.shk; f.shk = (k, soft) => { this.rec('shk', [this.G.fighters.indexOf(f), k, soft]); this.quiet(() => s.call(f, k, soft)); }; }
   fromGuest(i, m) {
-    const G = this.G, f = G.fighters.find(f => f.slot === i && f.eye); if (m.kit) { this.kits[i] = normKit(m.kit); return; } if (m.c) { this.crackOk?.add(i); return; } if (!f || !this.live) return; if (m.z) f.transform(); else if (m.p) { if (G.clash?.has(f)) G.clash.press(f); }
+    const G = this.G, f = G.fighters.find(f => f.slot === i && f.eye); if (m.kit) { this.kits[i] = normKit(m.kit); return; } if (m.c) { this.crackOk?.add(i); return; } if (!f || !this.live) return; if (Array.isArray(m.sw)) return G.arrange(f, m.sw[0], m.sw[1]); if (m.z) f.transform(); else if (m.p) { if (G.clash?.has(f)) G.clash.press(f); }
     else if (Array.isArray(m.k)) { const [bits, look, eye, dist, tg, locked, van] = m.k, K = this.keys[i] ||= { now: 0, hit: 0 }; K.now = bits | 0; K.hit |= K.now; if (van & 1) K.van = true; if (van & 2) K.grab = true; const l = _a.set(num(look?.[0]), num(look?.[1]), num(look?.[2])); if (l.lengthSq() > .5) f.eye.look.copy(l).normalize(); f.eye.p.set(num(eye?.[0]), num(eye?.[1]), num(eye?.[2])); if (f.eye.p.distanceTo(f.p) > 120) f.eye.p.copy(f.p); f.eye.dist = Math.min(80, Math.max(0, num(dist, 11))); const t = G.fighters[tg | 0]; f.target = tg >= 0 && t && t.team !== f.team && !unseen(t, f) ? t : null; f.locked = !!locked && !!f.target; }
   }
   driveGuests() { const G = this.G; for (const f of G.fighters) if (f.eye) { const K = this.keys[f.slot] || { now: 0, hit: 0 }, b = K.now | K.hit; K.hit = 0; G.drive(f, c => b >> KEYS.indexOf(c) & 1, b >> 13 & 1, b >> 14 & 1, f.eye.look); if (K.van) { K.van = false; f.in.vanish = true; } if (K.grab) { K.grab = false; f.in.grab = true; } } }
@@ -105,7 +105,7 @@ export class Net {
     switch (k) {
       case 'sparks': return G.fx.sparks.spawn(a[0]); case 'rocks': return G.fx.rocks.spawn(a[0]); case 'shk': return F[a[0]].shk(a[1], a[2]); case 'sfx': return sfx(a[0], a[1], a[2] || null);
       case 'topple': if (I[a[0]]?.alive) G.cities.topple(I[a[0]], a[1]); return; case 'shatter': case 'cut': { const it = I[a[0]], s = it && G.cities.take(it); if (!s) return; s.gen = 1; return k === 'cut' ? G.cities.cutPiece(s, s.parts, a[1], a[2], it) : G.cities.shatter(s, s.parts, a[1], a[2], a[3]); }
-      case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'learn': return G.trainers.learn(F[a[0]], G.trainers.L[a[1]]); case 'grab': return tell(G, F[a[0]], F[a[1]], a[2], a[3]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
+      case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'learn': return G.trainers.learn(F[a[0]], G.trainers.L[a[1]], a[2]); case 'swap': return G.swapKeys(F[a[0]], a[1], a[2]); case 'grab': return tell(G, F[a[0]], F[a[1]], a[2], a[3]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
     }
   }
 }

@@ -63,10 +63,12 @@ From the second form on you can fly to both. They have fixed places over the sta
 
 `src/world/gravity.js` says where they are and which way is up: use `upAt(p)` rather than normalising a position, and `height(p)` for the height above the nearest ground. `src/world/orbs.js` builds how they look. The moon's ground is one extra voxel chunk (`Planet.makeMoon`), so all attacks and online play treat it like the planet.
 
+Techniques can be moved between keys by dragging or clicking, on the arts screen and in the pause menu (`G.arrange`; online the host applies it for everyone).
+
 ## Battle royale
 Eight fighters start in Base with only their two basic attacks, either at random places on the planet or all together in a ring in the big arena (START in the menu, `G.hub`). Last one standing wins. Solo, with split screen, or online with the computer filling up to eight.
 
-- **Trainers** (`src/game/trainers.js`): 24 of them, each under a beam of light and each knowing one technique. Stand close for a moment to learn it. Common (10), rare (7), epic (5) and legendary (2) versions differ in damage (x1, 1.25, 1.5, 1.9) and in energy and cooldown (100, 85, 70, 50%): the `RARITY` table. The best ones stand on eight small tiled arenas (`Planet.pickPads`). With four techniques, a rarer one replaces your weakest.
+- **Trainers** (`src/game/trainers.js`): 24 of them, each under a beam of light and each knowing one technique. Stand close for a moment to learn it. Common (10), rare (7), epic (5) and legendary (2) versions differ in damage (x1, 1.25, 1.5, 1.9) and in energy and cooldown (100, 85, 70, 50%): the `RARITY` table. The best ones stand on eight small tiled arenas (`Planet.pickPads`). With four techniques, a rarer one replaces your weakest, or the one whose key you press while learning.
 - **Knockouts** are the only way to change form: each takes you one form higher. There is no pink bar.
 - Sense ki (`B`) reaches further with every form, in all modes: 150 m, 300 m, 500 m, 750 m, 1100 m, everywhere (`RANGE` in `main.js`).
 

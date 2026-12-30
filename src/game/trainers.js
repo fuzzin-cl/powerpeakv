@@ -45,20 +45,23 @@ export class Trainers {
     const P = this.G.planet; for (const t of this.L) { if (!all && !t.on) continue; const g = P.broken ? -1 : P.raycast(_a.copy(t.u).multiplyScalar(R0 + 160), _b.copy(t.u).negate(), 420); t.on = g >= 0; t.p.copy(t.u).multiplyScalar(R0 + 160 - Math.max(0, g) + HIP); t.m.position.copy(t.p); t.ray.position.copy(t.p).addScaledVector(t.u, -HIP - 1); }
   }
   useful(f, t) { if (!t.on) return false; const S = f.kit.s, r = f.rar; if (S.includes(t.tech)) return r[t.tech] < t.lv; return S.length < 4 || S.some(k => r[k] < t.lv); }
+  // with four techniques, a new one takes the place of the weakest, unless you press the key of another while you learn
+  trade(f) { const t = f.study?.of; return !!t && f.kit.s.length > 3 && !f.kit.s.includes(t.tech) && this.useful(f, t); }
+  outOf(f) { const S = f.kit.s, r = f.rar; let i = 0; for (let k = 1; k < 4; k++) if (r[S[k]] < r[S[i]]) i = k; return f.study?.out ?? i; }
   near(f, max = 1e9, want = true) { let b = null, bd = max; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (d < bd && t.on && (!want || this.useful(f, t))) { bd = d; b = t; } } return b; }
   step(dt) {
     const G = this.G; if (!this.L.length) return; if ((this.scanT -= dt) <= 0) { this.scanT = .8; this.settle(); }
     for (const t of this.L) { const d = G.near(t.p); t.m.visible = t.on && d < 700; t.ray.visible = t.on && d < 1500; if (t.m.visible && d < 220) t.rig.update(dt, G.time + t.lv, { sharp: 12 }); }
     if (G.phase === 'fight') for (const f of G.fighters) {
-      const t = f.hp > 0 && !(f.stun > 0) && !f.act && this.near(f, REACH); if (!t) { f.study = null; continue; } if (f.study?.of !== t) f.study = { of: t, k: 0 }; f.study.k = Math.min(1, f.study.k + dt / RARITY[t.lv].time);
+      const t = f.hp > 0 && !(f.stun > 0) && !f.act && this.near(f, REACH); if (!t) { f.study = null; continue; } if (f.study?.of !== t) f.study = { of: t, k: 0 }; f.study.k = Math.min(1, f.study.k + dt / (RARITY[t.lv].time + (this.trade(f) ? 1.2 : 0)));
       if (f.study.k >= 1 && !G.net?.guest) this.learn(f, t);
     }
   }
-  learn(f, t) {
+  learn(f, t, out = this.outOf(f)) {
     const G = this.G; if (!t || !this.useful(f, t)) return; f.study = null; const go = () => {
-      const S = f.kit.s, r = f.rar; let i = S.indexOf(t.tech); if (i < 0) { i = S.length; if (i > 3) { i = 0; for (let k = 1; k < 4; k++) if (r[S[k]] < r[S[i]]) i = k; delete r[S[i]]; f.in[S[i]] = false; } S[i] = t.tech; } // full: the weakest one makes room
+      const S = f.kit.s, r = f.rar; let i = S.indexOf(t.tech); if (i < 0) { i = S.length; if (i > 3) { i = out; delete r[S[i]]; f.in[S[i]] = false; } S[i] = t.tech; }
       r[t.tech] = t.lv; f.scd[t.tech] = 0; f.rel[t.tech] = false; const c = new THREE.Color(RARITY[t.lv].c); G.fx.shell(f.p, 10 + t.lv * 5, c, .5); G.fx.ring(f.p, 12 + t.lv * 6, f.up, c, .5); G.fx.spark(f.p, 14 + t.lv * 10, 34 + t.lv * 8, c, .4); sfx('ready', 0, f.p);
       G.mine(f, () => { G.ui.keys(f.kit, G.views.find(v => v.me === f)); G.say(TECH[t.tech].n, `${RARITY[t.lv].n}  -  ON ${G.ui.cap(i, G.views.find(v => v.me === f))}`, 1500, RARITY[t.lv].c); });
-    }; if (G.net?.host) { G.net.rec('learn', [G.fighters.indexOf(f), this.L.indexOf(t)]); G.net.quiet(go); } else go();
+    }; if (G.net?.host) { G.net.rec('learn', [G.fighters.indexOf(f), this.L.indexOf(t), out]); G.net.quiet(go); } else go();
   }
 }
