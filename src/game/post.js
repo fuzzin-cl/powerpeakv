@@ -1,23 +1,58 @@
-// One full-screen pass: ink outlines from depth, speed lines, and the hand-drawn impact frames.
+// Everything that happens to the picture after the scene is drawn. The scene is HDR: anything above 1 glows.
+//   contact shadows (half size) + glow (a chain of shrinking copies) -> ink outlines, speed lines, impact frames, grade -> smooth edges
 import * as THREE from 'three';
+const VS = 'varying vec2 v; void main(){v=uv; gl_Position=vec4(position.xy,0.,1.);}', MIPS = 5;
+const pass = (uniforms, fragmentShader, blend) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, ...(blend ? { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } : {}) });
+// view distance from the depth buffer
+const DEPTH = 'uniform sampler2D tD; uniform float uRev; uniform vec2 uNF; float Z(vec2 p){ float d=texture2D(tD,p).r; d=uRev>.5?d:1.-d; return uNF.x*uNF.y/(uNF.x+d*(uNF.y-uNF.x)); }';
+const AO = /*glsl*/`varying vec2 v; uniform vec2 uPx,uTan; ${DEPTH}
+vec3 P(vec2 p){ vec2 f=uPx*.5; p=(floor(p/f+1e-3)+.5)*f; float z=Z(p); // snap to a depth pixel, or flat walls shade themselves in stripes
+  return vec3((p*2.-1.)*uTan*z,z); }
+void main(){ vec3 c=P(v); if(c.z>1400.){ gl_FragColor=vec4(1.); return; }
+vec3 r=P(v+vec2(uPx.x,0.))-c,l=c-P(v-vec2(uPx.x,0.)),u=P(v+vec2(0.,uPx.y))-c,d=c-P(v-vec2(0.,uPx.y)); vec3 dx=abs(r.z)<abs(l.z)?r:l,dy=abs(u.z)<abs(d.z)?u:d,n=normalize(cross(dy,dx)); if(dot(n,c)>0.)n=-n;
+float R=2.6+c.z*.022,sr=min(.07,R/(c.z*uTan.y)*.5); // the reach grows with distance, so far-off houses still sit on the ground
+vec2 g=mod(gl_FragCoord.xy,4.); float a0=(g.x*4.+g.y)*.3927*2.4,s=0.,as=uTan.y/uTan.x;
+for(int i=0;i<12;i++){ float k=(float(i)+.5+fract(a0*.61))/13.,a=a0+float(i)*2.39996; vec2 o=vec2(cos(a)*as,sin(a))*sr*k; vec3 q=P(v+o)-c; float d2=dot(q,q); s+=max(0.,dot(q,n)/sqrt(d2+1e-4)-.12-c.z*.0004)*smoothstep(R*R,R*R*.16,d2); }
+gl_FragColor=vec4(clamp(1.-s/12.*2.5*smoothstep(3.,11.,c.z),0.,1.)); }`;
+const AOBLUR = /*glsl*/`varying vec2 v; uniform sampler2D tA; uniform vec2 uPx; ${DEPTH}
+void main(){ float z=Z(v),s=0.,w=0.; for(int x=-2;x<2;x++)for(int y=-2;y<2;y++){ vec2 p=v+(vec2(x,y)+.5)*uPx+uPx*.01; float k=max(.001,1.-abs(Z(p)-z)/(.6+z*.03)); s+=texture2D(tA,p).r*k; w+=k; } gl_FragColor=vec4(s/w); }`;
+const BRIGHT = /*glsl*/`varying vec2 v; uniform sampler2D tA; uniform vec2 uPx;
+vec4 g(vec2 o){ vec3 c=min(texture2D(tA,v+o*uPx).rgb,vec3(6.)); float m=max(c.r,max(c.g,c.b)),k=max(0.,m-1.); c/=max(m,1e-3); k*=mix(.38,1.,min(1.,(1.-min(c.r,min(c.g,c.b)))*1.6)); c*=k; // white cores glow less, so the glow takes the colour of the energy
+  return vec4(c,1.)/(1.+k); }
+void main(){ vec4 s=g(vec2(-1.))+g(vec2(1.,-1.))+g(vec2(-1.,1.))+g(vec2(1.)); gl_FragColor=vec4(s.rgb/s.w,1.); }`;
+const DOWN = 'varying vec2 v; uniform sampler2D tA; uniform vec2 uPx; vec3 t(float x,float y){return texture2D(tA,v+vec2(x,y)*uPx).rgb;} void main(){ gl_FragColor=vec4(t(0.,0.)*.5+(t(-1.,-1.)+t(1.,-1.)+t(-1.,1.)+t(1.,1.))*.125,1.); }';
+const UP = 'varying vec2 v; uniform sampler2D tA; uniform vec2 uPx; uniform float uK; vec3 t(float x,float y){return texture2D(tA,v+vec2(x,y)*uPx).rgb;} void main(){ gl_FragColor=vec4((t(-1.,0.)+t(1.,0.)+t(0.,-1.)+t(0.,1.))*.1667+(t(-.7,-.7)+t(.7,-.7)+t(-.7,.7)+t(.7,.7))*.0833,1.)*uK; }';
+// smooths the stair-steps that the ink lines leave, along the direction of each edge
+const SMOOTH = /*glsl*/`varying vec2 v; uniform sampler2D tA; uniform vec2 uPx; const vec3 W=vec3(.299,.587,.114);
+void main(){ vec4 c=texture2D(tA,v); float a=dot(texture2D(tA,v-uPx).rgb,W),b=dot(texture2D(tA,v+vec2(uPx.x,-uPx.y)).rgb,W),d=dot(texture2D(tA,v+vec2(-uPx.x,uPx.y)).rgb,W),e=dot(texture2D(tA,v+uPx).rgb,W),m=dot(c.rgb,W),lo=min(m,min(min(a,b),min(d,e))),hi=max(m,max(max(a,b),max(d,e)));
+if(hi-lo<max(.04,hi*.10)){ gl_FragColor=c; return; }
+vec2 q=vec2(-((a+b)-(d+e)),(a+d)-(b+e)); q=clamp(q/(min(abs(q.x),abs(q.y))+max((a+b+d+e)*.03125,.0078)),-8.,8.)*uPx;
+vec3 A=.5*(texture2D(tA,v-q*.16667).rgb+texture2D(tA,v+q*.16667).rgb),B=A*.5+.25*(texture2D(tA,v-q*.5).rgb+texture2D(tA,v+q*.5).rgb); float l=dot(B,W); gl_FragColor=vec4(l<lo||l>hi?A:B,1.); }`;
 export class Post {
   constructor(r) {
-    this.r = r; const s = r.getDrawingBufferSize(new THREE.Vector2()); const d = new THREE.DepthTexture(s.x, s.y, THREE.FloatType); this.rt = new THREE.WebGLRenderTarget(s.x, s.y, { samples: 4, depthTexture: d, type: THREE.UnsignedByteType });
-    this.u = { tC: { value: this.rt.texture }, tD: { value: d }, uPx: { value: new THREE.Vector2() }, uRev: { value: r.capabilities.reversedDepthBuffer || r.state?.buffers?.depth?.getReversed?.() ? 1 : 0 }, uT: { value: 0 }, uSpeed: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uInk: { value: 0 }, uSeed: { value: 0 }, uFlash: { value: 0 }, uWet: { value: 0 }, uAb: { value: 0 }, uDark: { value: 0 }, uFov: { value: 1 } };
+    this.r = r; const s = r.getDrawingBufferSize(new THREE.Vector2()); const d = new THREE.DepthTexture(s.x, s.y, THREE.FloatType); this.rt = new THREE.WebGLRenderTarget(s.x, s.y, { samples: 4, depthTexture: d, type: THREE.HalfFloatType });
+    const T = type => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type }), px = () => ({ value: new THREE.Vector2() }); this.ldr = T(THREE.UnsignedByteType); this.ao = T(THREE.UnsignedByteType); this.ao2 = T(THREE.UnsignedByteType); this.mip = [...Array(MIPS)].map(() => T(THREE.HalfFloatType));
+    this.u = { tC: { value: this.rt.texture }, tD: { value: d }, uPx: { value: new THREE.Vector2() }, uRev: { value: r.capabilities.reversedDepthBuffer || r.state?.buffers?.depth?.getReversed?.() ? 1 : 0 }, uT: { value: 0 }, uSpeed: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uInk: { value: 0 }, uSeed: { value: 0 }, uFlash: { value: 0 }, uWet: { value: 0 }, uAb: { value: 0 }, uDark: { value: 0 }, uFov: { value: 1 }, tB: { value: this.mip[0].texture }, tO: { value: this.ao2.texture }, uGlow: { value: 1 }, uAO: { value: 1 } }; const D = { tD: this.u.tD, uRev: this.u.uRev, uNF: { value: new THREE.Vector2(.6, 9000) } }, A = () => ({ tA: { value: null }, uPx: px() });
+    this.mA = pass({ ...D, uPx: px(), uTan: px() }, AO); this.mAB = pass({ ...D, ...A() }, AOBLUR); this.mAB.uniforms.tA.value = this.ao.texture; this.mBr = pass(A(), BRIGHT); this.mBr.uniforms.tA.value = this.rt.texture; this.mD = pass(A(), DOWN); this.mU = pass({ ...A(), uK: { value: .82 } }, UP, true); this.mS = pass(A(), SMOOTH); this.mS.uniforms.tA.value = this.ldr.texture;
     this.m = new THREE.ShaderMaterial({
-      uniforms: this.u, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v; void main(){v=uv; gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: /*glsl*/`
-varying vec2 v; uniform sampler2D tC,tD; uniform vec2 uPx,uC; uniform float uRev,uT,uSpeed,uInk,uSeed,uFlash,uWet,uAb,uFov,uDark;
+      uniforms: this.u, depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: /*glsl*/`
+varying vec2 v; uniform sampler2D tC,tD,tB,tO; uniform float uGlow,uAO; uniform vec2 uPx,uC; uniform float uRev,uT,uSpeed,uInk,uSeed,uFlash,uWet,uAb,uFov,uDark;
 float D(vec2 p){ float d=texture2D(tD,p).r; return uRev>.5?d:1.-d; }
+float ST(vec2 p){ return smoothstep(.028,.044,texture2D(tC,p).a); }
 float h(float n){return fract(sin(n*91.17+uSeed*7.31)*43758.5);} float n1(float x){float i=floor(x),f=fract(x);return mix(h(i),h(i+1.),f*f*(3.-2.*f));}
 void main(){ float asp=uPx.y/uPx.x; vec2 d=v-uC; d.x*=asp; float r=length(d), an=atan(d.y,d.x);
 vec4 s=texture2D(tC,v); vec3 c=s.rgb; if(uAb>0.){ vec2 o=(v-uC)*uAb*.02; c.r=texture2D(tC,v-o).r; c.b=texture2D(tC,v+o).b; }
-float px=max(1.,1.25/(uPx.y*1080.)); vec2 o=uPx*px; float z=D(v),a=D(v+vec2(o.x,0.)),b=D(v-vec2(o.x,0.)),e=D(v+vec2(0.,o.y)),f=D(v-vec2(0.,o.y));
+float hot=max(c.r,max(c.g,c.b)); c/=max(1.,hot); float px=max(1.,1.25/(uPx.y*1080.)); vec2 o=uPx*px; float z=D(v),a=D(v+vec2(o.x,0.)),b=D(v-vec2(o.x,0.)),e=D(v+vec2(0.,o.y)),f=D(v-vec2(0.,o.y));
 float k=max(z,1e-7), lap=max(abs(a+b-2.*z),abs(e+f-2.*z))/max(k,min(max(max(a,b),max(e,f)),k*3.)); float pa=uPx.y*px*uFov;
-float sil=smoothstep(.05,.11,lap)*min(1.,s.a*25.), cr=smoothstep(pa*.9,pa*1.7,lap)*s.a; float zf=smoothstep(.00016,.0009,z); float ed=max(sil*mix(.35,1.,zf),cr*zf*.85);
-if(uInk<.5){ c=mix(c,c*vec3(.20,.15,.30),ed*.92);
+// a silhouette belongs to whatever is in front, so grass and energy (outline strength 0) never put a dark rim on what is behind them
+float fa=1.,zz=z*.97; if(a>zz)fa*=ST(v+vec2(o.x,0.)); if(b>zz)fa*=ST(v-vec2(o.x,0.)); if(e>zz)fa*=ST(v+vec2(0.,o.y)); if(f>zz)fa*=ST(v-vec2(0.,o.y));
+float sil=smoothstep(.05,.11,lap)*min(1.,s.a*25.)*fa, cr=smoothstep(pa*.9,pa*1.7,lap)*min(1.,s.a); float zf=smoothstep(.00016,.0009,z); float ed=max(sil*mix(.35,1.,zf),cr*zf*.85);
+if(uInk<.5){ float oc=smoothstep(.96,.50,texture2D(tO,v).r)*uAO*(1.-clamp(hot-1.,0.,1.))*mix(.35,1.,min(1.,s.a*25.))*step(s.a,1.2); /* outline strength 2 = gives off its own light, never shaded */ c*=mix(vec3(1.),vec3(.50,.43,.70),oc); c=mix(c,c*vec3(.20,.15,.30),ed*.92);
  if(uDark>0.)c=mix(c,c*vec3(.34,.24,.58)+vec3(.02,.0,.05),uDark*smoothstep(.032,.018,z));
  c=mix(c,vec3(.10,.38,.55)+c*vec3(.25,.45,.45),uWet*.6);
  if(uSpeed>0.){ float q=n1(an*26.+floor(uT*24.)*13.7)*n1(an*61.+floor(uT*24.)*5.1); float l=smoothstep(.62-.24*uSpeed,.68-.24*uSpeed,q+(r-.62)*.55)*smoothstep(.30,.62,r); c=mix(c,vec3(1.),l*.75*min(1.,uSpeed*1.4)); }
+ vec3 bl=texture2D(tB,v).rgb*uGlow*mix(1.,.10,clamp((hot-1.)*3.,0.,1.)); // light spills around the source, the painting inside it stays
+  c=1.-(1.-c)*exp(-bl*1.35); float gl=dot(c,vec3(.3,.59,.11)); c=clamp(mix(vec3(gl),c,1.07),0.,1.); c=mix(c,c*c*(3.-2.*c),.20); // glow, then a touch more colour and contrast
  float vg=smoothstep(.55,1.25,r); c*=1.-vg*.16; c=mix(c,vec3(1.,.97,.90),uFlash);
 } else { // drawn frame: paper, ink, one accent colour
  float L=dot(texture2D(tC,v+vec2(h(floor(v.y*90.))-.5,0.)*uPx*3.).rgb,vec3(.35,.5,.15)); float sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
@@ -26,8 +61,19 @@ if(uInk<.5){ c=mix(c,c*vec3(.20,.15,.30),ed*.92);
  bool inv=mod(uInk,2.)<.5; vec3 pap=vec3(.99,.96,.90),blk=vec3(.07,.04,.10); vec3 acc=uInk<1.5?vec3(1.,.22,.42):uInk<2.5?vec3(.15,.85,1.):vec3(1.,.62,.12);
  float t=clamp(max(ink*step(r,9.),ray),0.,1.); if(ray>.5)t=1.-step(.5,ink)*.0; if(inv)t=1.-t; c=mix(pap,blk,t); c=mix(c,inv?pap:blk,ring); if(r<.13+.07*n1(an*14.)&&ink<.5)c=inv?acc:pap; if(sat>.62&&L>.42&&ray<.5)c=acc; }
 gl_FragColor=vec4(c,1.); }` });
-    this.sc = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.sc.add(q); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.size();
+    this.sc = new THREE.Scene(); const q = this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.sc.add(q); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.size();
   }
-  size() { const s = this.r.getDrawingBufferSize(new THREE.Vector2()); this.rt.setSize(s.x, s.y); this.u.uPx.value.set(1 / s.x, 1 / s.y); }
-  render(sc, cam) { this.u.uFov.value = 2 * Math.tan(cam.fov * Math.PI / 360); this.r.setRenderTarget(this.rt); this.r.render(sc, cam); this.u.uRev.value = cam.reversedDepth ? 1 : 0; this.r.setRenderTarget(null); this.r.render(this.sc, this.cam); }
+  size() {
+    const s = this.r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(2, s.x >> 1), h = Math.max(2, s.y >> 1); this.rt.setSize(s.x, s.y); this.ldr.setSize(s.x, s.y); this.ao.setSize(w, h); this.ao2.setSize(w, h); this.mip.forEach((m, i) => m.setSize(Math.max(2, w >> i), Math.max(2, h >> i)));
+    this.u.uPx.value.set(1 / s.x, 1 / s.y); this.mS.uniforms.uPx.value.set(1 / s.x, 1 / s.y); this.mBr.uniforms.uPx.value.set(1 / s.x, 1 / s.y); this.mA.uniforms.uPx.value.set(1 / w, 1 / h); this.mAB.uniforms.uPx.value.set(1 / w, 1 / h);
+  }
+  draw(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
+  render(sc, cam) {
+    const r = this.r, t = Math.tan(cam.fov * Math.PI / 360); this.u.uFov.value = 2 * t; r.setRenderTarget(this.rt); r.render(sc, cam); this.u.uRev.value = cam.reversedDepth ? 1 : 0; const ac = r.autoClear;
+    if (this.u.uInk.value < .5) { // the drawn impact frames use neither
+      this.mA.uniforms.uTan.value.set(t * cam.aspect, t); this.mA.uniforms.uNF.value.set(cam.near, cam.far); this.draw(this.mA, this.ao); this.draw(this.mAB, this.ao2);
+      const M = this.mip, step = (m, a, b) => { m.uniforms.tA.value = a.texture; m.uniforms.uPx.value.set(1 / a.width, 1 / a.height); this.draw(m, b); }; this.draw(this.mBr, M[0]); for (let i = 1; i < MIPS; i++) step(this.mD, M[i - 1], M[i]); r.autoClear = false; for (let i = MIPS - 1; i > 0; i--) step(this.mU, M[i], M[i - 1]); r.autoClear = ac;
+    }
+    this.draw(this.m, this.ldr); this.draw(this.mS, null);
+  }
 }

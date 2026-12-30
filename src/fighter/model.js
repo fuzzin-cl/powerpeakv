@@ -71,6 +71,12 @@ export const POSES = {
   discThrow: CAST({ sR: [60, 0, -30], sL: [-40, 0, 34], eR: 4, eL: 60, hL: [34, 4, 8], hR: [-18, 6, 10], kL: 50, kR: 18, aL: 24, aR: 36, ch: [14, 40, 0], sp: [6, 18, 0], hd: [-10, -40, 0], open: 'R' }),
   orbCharge: CAST({ sL: [168, 0, 16], sR: [168, 0, 16], eL: 10, eR: 10, hL: [18, 6, 10], hR: [-6, 6, 12], kL: 40, kR: 26, aL: 30, aR: 36, ch: [-12, 0, 0], sp: [-6, 0, 0], hd: [-20, 0, 0], open: 'LR' }),
   orbThrow: CAST({ sL: [58, 0, 10], sR: [62, 0, 8], eL: 6, eR: 6, hL: [30, 4, 8], hR: [-24, 6, 10], kL: 40, kR: 20, aL: 30, aR: 40, ch: [26, 0, 0], sp: [16, 0, 0], hd: [-24, 0, 0], open: 'LR' }),
+  mouthCharge: CAST({ sL: [-24, 0, 40], sR: [-24, 0, 40], eL: 72, eR: 72, hL: [34, 8, 16], hR: [-6, 8, 18], kL: 54, kR: 38, aL: 14, aR: 24, ch: [-16, 0, 0], sp: [-10, 0, 0], hd: [-24, 0, 0] }),
+  mouthFire: CAST({ sL: [-52, 0, 34], sR: [-52, 0, 34], eL: 20, eR: 20, hL: [36, 6, 14], hR: [-22, 6, 16], kL: 56, kR: 22, aL: 18, aR: 36, ch: [16, 0, 0], sp: [12, 0, 0], hd: [-22, 0, 0], open: 'LR' }),
+  novaCharge: CAST({ sL: [62, 0, -46], sR: [62, 0, -46], eL: 104, eR: 104, hL: [78, 6, 10], hR: [62, 6, 10], kL: 104, kR: 96, aL: 20, aR: 26, ch: [26, 0, 0], sp: [16, 0, 0], hd: [18, 0, 0] }), // curled up around it
+  novaFire: CAST({ sL: [14, 0, 92], sR: [14, 0, 92], eL: 6, eR: 6, hL: [6, 10, 26], hR: [-14, 10, 26], kL: 26, kR: 34, aL: 36, aR: 36, ch: [-20, 0, 0], sp: [-10, 0, 0], hd: [-22, 0, 0], open: 'LR' }),
+  fingerAim: Object.assign(CAST({ sL: [-18, 0, 34], sR: [90, 0, 4], eL: 84, eR: 2, hL: [14, 4, 8], hR: [-6, 6, 10], kL: 28, kR: 20, aL: 24, aR: 30, ch: [0, 26, 0], sp: [0, 14, 0], hd: [0, -36, 0] }), { point: 1 }),
+  fingerFire: Object.assign(CAST({ sL: [-26, 0, 38], sR: [104, 0, 8], eL: 84, eR: 14, hL: [18, 4, 8], hR: [-14, 6, 10], kL: 30, kR: 22, aL: 24, aR: 34, ch: [-8, 22, 0], sp: [-4, 12, 0], hd: [4, -32, 0] }), { point: 1 }),
   punchR: P({ hips: [12, 44, 0], chest: [8, 34, 0], head: [-10, -66, 0], armU_R: [-94, 24, 0], armL_R: [-2, 0, 0], armU_L: [22, 0, 26], armL_L: [-124, 0, 0], legU_L: [-46, 0, 8], legL_L: [44, 0, 0], legU_R: [28, 0, -8], legL_R: [20, 0, 0], foot: [14, 0, 0] }),
   punchL: P({ hips: [12, -44, 0], chest: [8, -34, 0], head: [-10, 66, 0], armU_L: [-94, -24, 0], armL_L: [-2, 0, 0], armU_R: [22, 0, -26], armL_R: [-124, 0, 0], legU_R: [-46, 0, -8], legL_R: [44, 0, 0], legU_L: [28, 0, 8], legL_L: [20, 0, 0], foot: [14, 0, 0] }),
   guard: P({ hips: [14, -16, 0], chest: [16, 0, 0], head: [6, 14, 0], armU: [-84, -26, 0], armL: [-108, 0, 0], legU: [-40, 0, 12], legL: [70, 0, 0], foot: [10, 0, 0] }),
@@ -99,7 +105,7 @@ export class Model {
       uniforms: this.uni, vpars: 'attribute float aPal; varying float vP;', vmain: 'vP=aPal;', fpars: 'varying float vP; uniform vec3 uPal[12],uRim; uniform sampler2D uFace; uniform float uFlash,uGlow,uRimK;',
       color: `int id=int(vP+.5); col=uPal[id]; edge=.35; if(id<2)SH=vec3(.86,.64,.74); if(id==1){ N=normalize(N+normalize(cameraPosition-vW)*.35+normalize(vW)*.25); vec4 t=texture2D(uFace,vU); col=mix(col,t.rgb/max(t.a,.01),t.a); glow=.12+t.a*.45; }
 vec3 V=normalize(cameraPosition-vW);
-float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uRimK>0.){ float q=uRimK*smoothstep(.38,.62,1.-dot(N,V)); col=mix(col,uRim,q); glow=max(glow,q); } if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
+float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uRimK>0.){ float q=uRimK*smoothstep(.38,.62,1.-dot(N,V)); col=mix(col,uRim,q); glow=max(glow,q); hdr=q*.4; } if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
     this.ink = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.uni, vertexShader: `#include <common>
 #include <skinning_pars_vertex>
 attribute float aPal; varying float vP;
@@ -116,6 +122,9 @@ vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*
       const g = mergeGeometries(gs), mk = mat => { const s = new THREE.SkinnedMesh(g, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; this.inner.add(s); return s; };
       const a = mk(this.mat), o = mk(this.ink); a.castShadow = a.receiveShadow = true; this.mesh[n] = [a, o];
     }
+    { // pointing finger, shown with the fist. The arm hangs 45 degrees out in the rest pose
+      const g = new THREE.CapsuleGeometry(.0125, .075, 4, 10).rotateZ(-Math.PI / 4).translate(-.105, -.090, .022); g.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+      this.finger = new THREE.Group(); this.finger.visible = false; for (const mt of [this.mat, this.ink]) { const o = new THREE.Mesh(g, mt); o.frustumCulled = false; this.finger.add(o); } this.b.hand_R.add(this.finger); }
     this.hair = new Hair(this.b.head, wp.head, this.uni);
     this.cur = {}; for (const k in this.b) this.cur[k] = new THREE.Quaternion(); this.hipY = 0; this.scarf = null; this.expr = ''; this.blink = 2; this.setForm(0); this.setPose('stand'); this.open(false);
   }
@@ -124,7 +133,7 @@ vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*
   face(e) { const k = e + this.eye; if (k === this.expr) return; this.expr = k; drawFace(this.canvas, e, this.eye); this.faceTex.needsUpdate = true; }
   setPose(n) { this.pose = n; }
   update(dt, t, { sharp = 12, run = 0, runT = 0, sway = 1 } = {}) {
-    const ps = POSES[this.pose], k = 1 - Math.exp(-sharp * dt); this.open(!!ps.open);
+    const ps = POSES[this.pose], k = 1 - Math.exp(-sharp * dt); this.open(!!ps.open); this.finger.visible = !!ps.point;
     for (const n in this.b) {
       if (n.startsWith('scarf')) continue; let r = ps[n] || Z3, x = r[0], y = r[1], z = r[2];
       if (run) { const s = Math.sin(runT), c = Math.sin(runT + Math.PI); if (n === 'legU_L') x = -12 + s * -52; else if (n === 'legU_R') x = -12 + c * -52; else if (n === 'legL_L') x = 48 + Math.cos(runT) * -42; else if (n === 'legL_R') x = 48 + Math.cos(runT + Math.PI) * -42; else if (n === 'armU_L') { x = s * 46; z = 14; } else if (n === 'armU_R') { x = c * 46; z = -14; } else if (n.startsWith('armL')) x = -92; else if (n === 'hips') { x = 14; y = s * 9; } else if (n === 'chest') { x = 8; y = -s * 16; } else if (n === 'head') { x = -16; y = s * 7; } }
@@ -145,5 +154,6 @@ vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*
     for (let k = 0; k < 4; k++) for (let i = 1; i < 6; i++) { const a = S[i - 1].p, b = S[i].p, d = _a.copy(b).sub(a), l = d.length() || 1; b.copy(a).addScaledVector(d, L / l); }
     for (let i = 0; i < 5; i++) { B[i].parent.getWorldQuaternion(_p); const rest = _a.set(0, -.22, -.975).normalize().applyQuaternion(_p), dir = _b.copy(S[i + 1].p).sub(S[i].p).normalize(); _q.setFromUnitVectors(rest, dir).multiply(_p); B[i].quaternion.copy(_p.invert().multiply(_q)); B[i].updateMatrixWorld(true); }
   }
+  mouth(out) { return this.b.head.localToWorld(out.set(0, .065, .15)); }
   bonePos(n, out) { return this.b[n].getWorldPosition(out); }
 }
