@@ -18,6 +18,7 @@ const HAIR = [0, 0, 0, 4, 5];
 export const dice = s => { s = (s % 2147483646) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
 
 // a random dry, fairly level spot that keeps `gap` away from everything in `taken`
+const TALL = 50; // height of the light over every trainer: 25 m
 export function wild(planet, rnd, taken, gap) {
   const u = new V(), e = new V(), n = new V(); for (let i = 0; i < 6000; i++) {
     u.set(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1); if (u.lengthSq() > 1 || u.lengthSq() < .05) continue; u.normalize(); const h = planet.h0(u.x, u.y, u.z); if (h < 5 || h > 55) continue;
@@ -38,8 +39,8 @@ export class Trainers {
     let M = this.models[lv]; if (!M) { M = this.models[lv] = new Model('trainer' + lv); M.setForm(HAIR[lv]); M.face('calm'); M.setPose('stand'); M.update(1, 0, { sharp: 99 }); M.root.updateMatrixWorld(true); }
     const m = cloneRig(M.root), h = M.hair, c = new THREE.Color(RARITY[lv].c); m.traverse(o => { if (o.isMesh) o.frustumCulled = false; if (o.geometry === h.a.geometry) { o.castShadow = false; o.onBeforeRender = h.a.onBeforeRender; } });
     if (!this.beam) this.beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, .5, 0);
-    const ray = new THREE.Mesh(this.beam, fx({ add: false, side: THREE.DoubleSide, uniforms: { uCol: { value: c }, uTall: { value: 90 + lv * 60 } }, fpars: 'uniform vec3 uCol; uniform float uTall;', frag: 'float k=pow(1.-vU.y,1.4),q=.5+.5*sin(vU.y*70.-uTime*5.); o=vec4(mix(uCol,vec3(1.),.25*q),k*(.34+.16*q)*(1.-fr*.55)*smoothstep(3.,14.,vL.y*uTall)); hdr=.35*k;' }));
-    ray.scale.set(1.1 + lv * .5, 90 + lv * 60, 1.1 + lv * .5); ray.frustumCulled = false; m.quaternion.setFromUnitVectors(Y, u).multiply(_q.setFromAxisAngle(Y, turn)); ray.quaternion.copy(m.quaternion); this.G.scene.add(m, ray); return { u, lv, tech, m, ray, p: new V(), rig: puppet(m, M), M, on: true };
+    const ray = new THREE.Mesh(this.beam, fx({ add: false, side: THREE.DoubleSide, uniforms: { uCol: { value: c }, uTall: { value: TALL } }, fpars: 'uniform vec3 uCol; uniform float uTall;', frag: 'float k=pow(max(0.,1.-vU.y),1.4),q=.5+.5*sin(vU.y*70.-uTime*5.); o=vec4(mix(uCol,vec3(1.),.25*q),k*(.34+.16*q)*(1.-fr*.55)*smoothstep(3.,14.,vL.y*uTall)); hdr=.35*k;' }));
+    ray.scale.set(1.1 + lv * .5, TALL, 1.1 + lv * .5); ray.frustumCulled = false; m.quaternion.setFromUnitVectors(Y, u).multiply(_q.setFromAxisAngle(Y, turn)); ray.quaternion.copy(m.quaternion); this.G.scene.add(m, ray); return { u, lv, tech, m, ray, p: new V(), rig: puppet(m, M), M, on: true };
   }
   settle(all) { // they come down with the ground, and are gone once there is none
     const P = this.G.planet; for (const t of this.L) { if (!all && !t.on) continue; const g = P.broken ? -1 : P.raycast(_a.copy(t.u).multiplyScalar(R0 + 160), _b.copy(t.u).negate(), 420); t.on = g >= 0; t.p.copy(t.u).multiplyScalar(R0 + 160 - Math.max(0, g) + HIP); t.m.position.copy(t.p); t.ray.position.copy(t.p).addScaledVector(t.u, -HIP - 1); }
