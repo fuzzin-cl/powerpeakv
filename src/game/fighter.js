@@ -283,7 +283,7 @@ export class Fighter {
     if (a?.n === 'grab') reach(this, a, dt);
     if (this.act || this.cd > 0 || I.charge || this.guarding || this.stun > 0 || this.hp <= 0) return;
     const can = k => { if (k === 'after' && this.mask || k === 'grab' && G.clash || this.scd[k] > 0) return false; if (this.ki < TECH[k].cost) { this.dry = G.time; return false; } this.ki -= TECH[k].cost; return true; }, rg = 34 + this.tier * 14; const tg = this.foe(), td = tg ? tg.p.distanceTo(this.p) : 0; if (I.punch && K.l === 'zap') return castLight(this); if (I.smash && K.h !== 'smash') { castHeavy(this); if (this.act) return; }
-    const pu = I.punch, sm = I.smash && K.h === 'smash'; if ((pu || sm) && tg && tg.launch > 0 && td > 9 && td < 190 + this.tier * 60 && (this.flies || tg.alt < 24) && this.ki > 20 && !(this.vcd > 0)) this.vanish(true); // chase a launched foe
+    const pu = I.punch, sm = I.smash && K.h === 'smash'; if (pu && tg && tg.launch > 0 && td > 9 && td < 190 + this.tier * 60 && (this.flies || tg.alt < 24) && this.ki > 20 && !(this.vcd > 0)) this.vanish(true); // chase a launched foe
     if (pu) { const c = this.combo = (G.time - (this.lp || -9) < .5 ? this.combo + 1 : 0) % 4; this.lp = G.time; this.start('punch', c === 3 ? .30 : .19, { pose: ['punchR', 'punchL', 'punchR', 'kick'][c], sharp: 38, aim: true, slow: .8, root: true, c, rg, lt: 0 }); }
     else if (sm) this.start('smash', .55, { pose: 'smashUp', sharp: 24, aim: true, root: true, slow: .5, rg, lt: 0 });
     else for (const n of ORDER) if (I[n] && this.rel[n] && can(n)) return this.use(n);
