@@ -24,7 +24,7 @@ export const TECH = {
   mouth: { n: 'MOUTH BLAST', k: 'ki', h: 'mouth blast', d: 'Hold, up to 2 seconds. Short, very wide beam you can fly with. Blows up where it ends. Can clash.', cost: 10, hold: 1 },
   nova: { n: 'FULL NOVA', k: 'ki', h: 'full nova', d: 'Hold to charge, release. Bursts out of you in every direction and wipes out incoming shots.', cost: 24, hold: 1 },
   finger: { n: 'PRECISION FINGER BLAST', c: 'FINGER BLAST', k: 'ki', h: 'finger blast', d: 'Hold to charge, release. Instant thin ray that drills through rock and people. A full charge ignores guard.', cost: 9, hold: 1 },
-  after: { n: 'AFTER IMAGES', k: 'ki', h: 'after images', d: 'Copies of you scatter and flee, and some turn back to throw harmless blows. Breaks every lock on you. Attacking gives you away.', cost: 22 },
+  after: { n: 'AFTER IMAGES', k: 'ki', h: 'after images', d: 'Copies of you scatter and flee, and one turns back to throw harmless blows. Breaks every lock on you. Attacking gives you away.', cost: 22 },
   self: { n: 'SELF DESTRUCT', k: 'ki', h: 'self destruct', d: 'Hold until it goes off. Hits harder the more health you have left. Ignores guard. You go down with it.', cost: 20, hold: 1 },
   blink: { n: 'TELEPORT', k: 'spell', h: 'teleport', cost: 14, cd: 1.4, d: 'Jump far to where you look or move. With a target locked, arrive right behind them.' },
   tk: { n: 'TELEKINESIS', k: 'spell', h: 'lift and throw rubble', hold: 1, cost: 12, cd: 1.2, d: 'Hold to tear boulders from the ground and lift wreckage around you. Release to hurl it all.' },
