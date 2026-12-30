@@ -1,7 +1,7 @@
 // Planet shape, shared by the main thread and the workers.
 export const R0 = 1000, HN = 512, VOX = 4, CS = 32, S = 34, CW = CS * VOX, NC = 20, ORG = -NC * CW / 2, Q = 16;
 export const LAVA_R = 640, CORE_R = 330, CITY_R = 235, BLOCK = 52, STREET = 11, CITY_H = 7;
-export const ARENA = 240, ARENA_D = R0 + 10; // the starting arena: a truly flat square slab. Half its width, and how far its plane lies from the planet's centre
+export const ARENA = 240, ARENA_D = R0 + 10, APRON = 22, APRON_H = 3; // the starting arena: a truly flat square slab. Half its width, and how far its plane lies from the planet's centre. A lower stone step runs all the way round it: its width, and how far it lies below the floor
 
 const P = new Uint8Array(512);
 export function reseed(s) { const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1);[p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) P[i] = p[i & 255]; }
@@ -39,7 +39,7 @@ export function heightAt(x, y, z, cities, A) {
     const a = Math.acos(Math.min(1, d)) * R0;
     if (a < CITY_R * 1.75) h += (CITY_H - h) * ss(CITY_R * 1.75, CITY_R * 1.06, a);
   }
-  if (A) { const m = arenaDist(x, y, z, A), top = ARENA_D / (x * A[0] + y * A[1] + z * A[2]) - R0; if (m <= ARENA) return top; if (m < ARENA + 170) h = top - 5 + (h - top + 5) * ss(ARENA + 15, ARENA + 170, m); } // a low step down to the grass
+  if (A) { const m = arenaDist(x, y, z, A), top = ARENA_D / (x * A[0] + y * A[1] + z * A[2]) - R0; if (m <= ARENA) return top; if (m <= ARENA + APRON) return top - APRON_H * Math.min(1, (m - ARENA) / 5); const low = APRON_H + 3 * Math.min(1, (m - ARENA - APRON) / 5); /* sloped, as the ground is too coarse for a clean upright edge */ if (m < ARENA + 170) h = top - low + (h - top + low) * ss(ARENA + APRON + 12, ARENA + 170, m); } // down over the step to the grass
   return h;
 }
 export function faceDir(f, u, v, o) {

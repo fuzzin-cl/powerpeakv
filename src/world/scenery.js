@@ -1,7 +1,7 @@
 // Terrain, ocean, lava, sky, clouds, trees, grass materials + objects
 import * as THREE from 'three';
 import { toon, fx, U, GLSL, TURF, MIRROR } from './toon.js';
-import { R0, LAVA_R, CORE_R, CITY_R, BLOCK, STREET, ARENA, ARENA_D, arenaDist, faceDir, ss, noise } from './heightfield.js';
+import { R0, LAVA_R, CORE_R, CITY_R, BLOCK, STREET, ARENA, ARENA_D, APRON, arenaDist, faceDir, ss, noise } from './heightfield.js';
 
 export function cityFrames(cities) { // local axes: columns east, north, up
   return cities.map(c => { const u = new THREE.Vector3(...c), e = new THREE.Vector3(0, 1, 0).cross(u).normalize(), n = u.clone().cross(e); return { u, e, n, m: new THREE.Matrix3().set(e.x, e.y, e.z, n.x, n.y, n.z, u.x, u.y, u.z) }; });
@@ -46,7 +46,7 @@ if(dep<2.6+n2.r){
   if(hot>0.){ vec2 c=cells(vW*.028+n1.rgb*.7); float cr=smoothstep(.16*hot+.03,.02,c.y-c.x); vec3 lv=mix(vec3(1.,.36,.10),vec3(1.,.86,.36),smoothstep(.09,.02,c.y-c.x)); col=mix(col,lv,cr); glow=cr*.95; hdr=cr*.6; }
   if(r<${CORE_R + 30}.){ vec2 c=cells(vW*.045+uTime*.05); float e=c.y-c.x; col=e<.07?vec3(1.,1.,.86):e<.2?vec3(1.,.80,.30):mix(vec3(1.,.42,.22),vec3(.93,.20,.46),smoothstep(.35,.36,c.x+.08*sin(uTime*2.))); glow=1.; edge=2.; hdr=e<.2?.6:.12; }
 }
-{ vec3 q=uArena*dir; if(q.z>.8&&dep<9.){ vec2 p=q.xy/q.z*${ARENA_D}.; float m=max(abs(p.x),abs(p.y)); if(m<${ARENA}.+3.5){ // white tiles, 6 m across
+{ vec3 q=uArena*dir; if(q.z>.8&&dep<9.){ vec2 p=q.xy/q.z*${ARENA_D}.; float m=max(abs(p.x),abs(p.y)); if(m<${ARENA + APRON}.+5.){ // white tiles, 6 m across
   float cd=distance(vW,cameraPosition),px=cd*.003,rr=length(p); vec2 fp=abs(fract(p/12.)-.5),g=(.5-fp)*12.,k=floor(p/12.); float gd=min(g.x,g.y),fade=1./(1.+px*1.5),ln=(1.-smoothstep(.09,.14+px,gd))*fade, tn=h13(vec3(k,5.)), wear=smoothstep(.38,.74,n2.g*.6+n3.r*.4);
   col=vec3(.80,.815,.85)*(1.+.07*(tn-.5)-.055*mod(k.x+k.y,2.)); col*=1.-.05*step(.55,n3.b); // glazed white tiles, no two quite alike
   // inlay: rings and an eight pointed star in the middle, two bands along the rim
@@ -55,7 +55,10 @@ if(dep<2.6+n2.r){
   float rim=${ARENA}.-m; if(rim<16.&&rim>10.)col=navy; else if(rim<9.&&rim>7.6)col=gold;
   col=mix(col,vec3(.47,.49,.60),ln*.85); if(min(abs(p.x),abs(p.y))<.5&&rr>62.&&rim>16.)col=mix(col,navy,.8*fade);
   glow=0.; hdr=0.; edge=.05; ME=0.; RF=vec4(0.); RO=.5; N=normalize(vN); vec3 au=normalize(vec3(uArena[0].z,uArena[1].z,uArena[2].z));
-  if(m>${ARENA}.+.2||dep>2.){ col=vec3(.66,.68,.76); N=relief(vW*.12,N,.5,0.); } else if(dot(N,au)>.96){ N=au; RO=mix(.22,.36,wear); /*MIRROR*/ } } } }
+  if(m>${ARENA}.+4.5&&m<${ARENA + APRON}.+.2&&dep<2.&&dot(N,au)>.9){ // the lower step: big slabs of blue stone
+    bool ew=abs(p.x)>abs(p.y); float al=ew?p.y:p.x,j=min((.5-abs(fract(al/18.)-.5))*18.,abs(abs(p.x)-abs(p.y))*.7); float t=h13(vec3(floor(al/18.),ew?1.:2.,step(0.,ew?p.x:p.y)));
+    col=mix(vec3(.40,.50,.76),vec3(.52,.53,.56),uNight)*(1.+.12*(t-.5))*(1.-.05*step(.55,n3.b)); col=mix(col,vec3(.22,.27,.47),(1.-smoothstep(.10,.16+px,j))*fade*.85); N=au; RO=mix(.34,.5,wear); }
+  else if(m>${ARENA}.+.2||dep>2.){ col=mix(vec3(.46,.51,.70),vec3(.44,.44,.47),uNight); N=relief(vW*.12,N,.5,0.); } else if(dot(N,au)>.96){ N=au; RO=mix(.22,.36,wear); /*MIRROR*/ } } } }
 if(uDamage>0.&&r>${LAVA_R}.){ vec2 c=cells(dir*11.+(n1.rgb-.5)*.7); float e=(c.y-c.x)-(n2.g-.5)*.05, w=uDamage*.12*mix(1.,.6,smoothstep(300.,1500.,distance(vW,cameraPosition))); float a=smoothstep(w,w*.7,e)*step(.02,uDamage); vec3 lv=mix(vec3(1.,.30,.16),vec3(1.,.88,.42),smoothstep(w*.6,w*.4,e)); col=mix(col,lv,a); glow=max(glow,a); hdr=max(hdr,a*.6); }
 float mt=0.,soot=0.; for(int i=0;i<12;i++){ if(uHeat[i]<=0.)continue; float d=distance(vW,uHot[i].xyz)/uHot[i].w; if(d<1.5&&dep>1.)mt=max(mt,min(1.3,(1.5-d)*1.5)*uHeat[i]); else if(d<1.7&&dep<3.)soot=max(soot,smoothstep(1.62,.95,d+(n2.g-.5)*.55+(n3.r-.5)*.25)*.72); }
 col=mix(col,vec3(.30,.24,.34),soot); if(soot>0.){ RF.a*=1.-soot; RO=mix(RO,.9,soot); }
@@ -188,7 +191,7 @@ if(vF>.90&&vU.y>.78&&fract(vU.x*4.5)<.4)col=vF>.965?vec3(1.,.62,.76):vF>.93?vec3
     const H = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
     for (let j = -n; j <= n && c < this.cap; j++) for (let i = -n; i <= n && c < this.cap; i++) {
       const r2 = i * i + j * j; if (r2 > n * n) continue; const gi = Math.round(cu * 10 / ST) + i, gj = Math.round(cv * 10 / ST) + j, h = H(gi, gj); if (h < .12 + .45 * r2 / (n * n)) continue;
-      if (this.thin && gi + gj & 1) continue; d[u] = (gi + H(gj, gi) * .9) * ST / R0; d[v] = (gj + H(gi + 9, gj) * .9) * ST / R0; d[w] = sg; d.normalize(); const h0 = this.p.h0(d.x, d.y, d.z); if (h0 < 5 || h0 > 62 || arenaDist(d.x, d.y, d.z, this.p.arenaA) < ARENA + 6 || this.p.biome(d.x, d.y, d.z) < .4) continue;
+      if (this.thin && gi + gj & 1) continue; d[u] = (gi + H(gj, gi) * .9) * ST / R0; d[v] = (gj + H(gi + 9, gj) * .9) * ST / R0; d[w] = sg; d.normalize(); const h0 = this.p.h0(d.x, d.y, d.z); if (h0 < 5 || h0 > 62 || arenaDist(d.x, d.y, d.z, this.p.arenaA) < ARENA + APRON + 5 || this.p.biome(d.x, d.y, d.z) < .4) continue;
       if (Math.abs(this.p.h0(d.x + .004, d.y, d.z + .002) - h0) + Math.abs(this.p.h0(d.x, d.y + .004, d.z - .002) - h0) > 4.2) continue; let city = false; for (const f of this.fr) if (d.dot(f.u) > Math.cos((CITY_R + 14) / R0)) { city = true; break; } if (city) continue;
       const r = R0 + h0, sv = this.p.sample(d.x * r, d.y * r, d.z * r); if (sv < -1.6 || sv > 2.5) continue; const s = .8 + H(gi + 3, gj + 5) * .9; q.setFromUnitVectors(Y, d).multiply(q2.setFromAxisAngle(Y, h * 40)); m.compose(d.multiplyScalar(r + sv * .8), q, sc.set(s, s, s)); m.toArray(this.mesh.instanceMatrix.array, c++ * 16);
     }
