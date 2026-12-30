@@ -24,6 +24,7 @@ export const TECH = {
   mouth: { n: 'MOUTH BLAST', k: 'ki', h: 'mouth blast', d: 'Hold for a short, wide beam, up to 2 seconds. Can clash.', cost: 10, hold: 1 },
   nova: { n: 'FULL NOVA', k: 'ki', h: 'full nova', d: 'Hold to charge, release to blast all around you. Clears shots.', cost: 24, hold: 1, chg: 1.8 },
   finger: { n: 'PRECISION FINGER BLAST', c: 'FINGER BLAST', k: 'ki', h: 'finger blast', d: 'Hold to charge, release for an instant ray. Full charge ignores guard.', cost: 9, hold: 1, chg: 1.3 },
+  grab: { n: 'GRAB & SLAM', c: 'GRAB', k: 'ki', h: 'hold: grab, steer, let go to throw', cost: 12, cd: 6, d: 'Seize someone close, guard or not, and hold the key. You fly them where you look, SHIFT for full speed, into walls and through the ground. Let go to hurl them on. They mash to break free: win that and you keep them longer.' },
   after: { n: 'AFTER IMAGES', k: 'ki', h: 'after images', d: 'Copies of you scatter and break locks. Attacking gives you away.', cost: 22 },
   self: { n: 'SELF DESTRUCT', k: 'ki', h: 'self destruct', d: 'Hold to blow up. Stronger the more health you have, ignores guard, and knocks you out.', cost: 20, hold: 1, chg: 2.4 },
   blink: { n: 'TELEPORT', k: 'spell', h: 'teleport', cost: 14, cd: 1.4, d: 'Teleport where you look or move. Locked on: behind them.' },
@@ -34,7 +35,7 @@ export const TECH = {
   ghost: { n: 'SPECTERS', k: 'spell', h: 'summon specters', cost: 26, cd: 8, d: 'Ghosts that chase through walls. Any attack destroys them.' },
 };
 export const PRESETS = {
-  body: { n: 'BODY & KI', l: 'fist', h: 'smash', s: ['blast', 'beam', 'disc', 'orb'] }, mage: { n: 'MAGE', l: 'zap', h: 'ward', s: ['blink', 'tk', 'web', 'ghost'] },
+  body: { n: 'BODY & KI', l: 'fist', h: 'smash', s: ['blast', 'beam', 'grab', 'orb'] }, mage: { n: 'MAGE', l: 'zap', h: 'ward', s: ['blink', 'tk', 'web', 'ghost'] },
   blade: { n: 'SPELLBLADE', l: 'fist', h: 'slash', s: ['blink', 'veil', 'drain', 'disc'] }, storm: { n: 'STORMCALLER', l: 'zap', h: 'slash', s: ['blast', 'beam', 'web', 'tk'] },
 };
 export const NONE = { n: 'EMPTY', k: 'none', h: 'empty: find a trainer', d: '' }; // a slot nobody has taught you anything for yet

@@ -29,7 +29,7 @@ export const hot = f => f.G.time - (f.hitAt ?? -9) < 2 && f.hitAt <= f.G.time;
 function back(G, m, f) {
   const t = best(m); if (t) { m.kit.s = m.kit.s.filter(k => k !== t); delete m.rar[t]; } resetMagic(m); // what they dropped stays dropped
   _a.set(f.up.y, f.up.z, f.up.x).cross(f.up).normalize(); m.p.copy(f.p).addScaledVector(_a, 4).addScaledVector(f.up, 1); for (let i = 0; i < 20 && G.planet.solid(m.p) > -2; i++) m.p.addScaledVector(f.up, 2);
-  Object.assign(m, { hp: HP * BACK, hpS: HP * BACK, ki: 80, stun: 0, launch: 0, inv: 2, act: null, due: 0, jug: 0, bound: 0, gsafe: 2, lost: false, grounded: false, target: null, locked: false, study: null, back: true, rhp: HP * BACK, hitAt: -9 }); m.v.set(0, 0, 0); m.up.copy(m.p).normalize(); f.rk = 0;
+  Object.assign(m, { hp: HP * BACK, hpS: HP * BACK, ki: 80, stun: 0, launch: 0, inv: 2, act: null, due: 0, jug: 0, bound: 0, gsafe: 2, lost: false, grounded: false, target: null, locked: false, study: null, slam: null, tow: null, held: false, back: true, rhp: HP * BACK, hitAt: -9 }); m.v.set(0, 0, 0); m.up.copy(m.p).normalize(); f.rk = 0;
   G.fx.shell(m.p, 30, m.col, .6); G.fx.ring(m.p, 34, m.up, C.whi, .6); G.fx.spark(m.p, 40, 60, m.col, .5); G.fx.column(m.p.clone(), m.up.clone(), 5, 90, m.pa, m.pb); sfx('form', .3, m.p);
   G.mine(m, () => G.ui.keys(m.kit, G.views.find(v => v.me === m))); say(G, x => x === m ? ['YOU ARE BACK', '', 1600, GOLD] : [m.name + ' IS BACK', '', 1300]);
 }
