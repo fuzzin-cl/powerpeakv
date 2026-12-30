@@ -45,7 +45,7 @@ export class Fighter {
   }
   // returns 0 missed, 1 guarded, 2 hit
   hurt(by, dmg, dir, { launch = 0, stun = .3, light = false, at = null, quiet = false } = {}) {
-    if (this.hp <= 0 || this.inv > 0) return 0; const G = this.G, m = Math.pow(1.5, by.tier - this.tier); dmg *= m * by.pow * this.tough * [1, 1, .9, .75, .58][this.tier]; if (!quiet && !light && !this.immortal && this.jug >= 10) { this.breakout(by); return 0; } at = (at || this.chest(new V())).clone();
+    if (this.hp <= 0 || this.inv > 0) return 0; this.hurtBy = by; const G = this.G, m = Math.pow(1.5, by.tier - this.tier); dmg *= m * by.pow * this.tough * [1, 1, .9, .75, .58][this.tier]; if (!quiet && !light && !this.immortal && this.jug >= 10) { this.breakout(by); return 0; } at = (at || this.chest(new V())).clone();
     if (this.guarding && dir.dot(this.f) < .35) {
       this.hp -= dmg * .12; this.ki -= dmg * .11; if (!quiet) { G.fx.ring(at, 4, _b.copy(dir).negate(), C.cya, .22); G.fx.spark(at, 7, 26, C.cya, .22); sfx('guard'); } this.v.addScaledVector(dir, 6 + launch * .18);
       this.gain(dmg * .05); if (this.ki <= 0) { this.ki = 0; this.guarding = false; this.gb = 1; this.stun = 1.1; this.act = null; G.fx.shell(this.p, 14, C.cya, .4); G.fx.star(at, 7, C.cya, .35); this.shk(.5); sfx('boom', .2); } if (this.hp <= 0) this.ko(by, dir); return 1;
