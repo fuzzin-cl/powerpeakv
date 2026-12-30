@@ -18,6 +18,18 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 
 ![Before and after](screenshots/s6-1-before-after.jpg)
 
+## Start and forms
+Every match starts on foot in the arena: a flat white tile square, 240 m a side, on the grass next to the first city (`Planet.pickArena`, `ARENA` in `heightfield.js`). It is ordinary ground, so it breaks like everything else.
+
+| Form | Gains |
+| --- | --- |
+| 1 Ember | on the ground: run, sprint, jump (also off crater walls) |
+| 2 Kindled | flight, drilling through the ground |
+| 3 Heartflare | cruise speed |
+| 4 Stormcrest, 5 Worldbreaker | faster and stronger |
+
+The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot. Once the planet has broken apart, or deep down a shaft, everyone floats.
+
 ## Online
 On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
 

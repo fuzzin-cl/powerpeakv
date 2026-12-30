@@ -1,6 +1,7 @@
 // Planet shape, shared by the main thread and the workers.
 export const R0 = 1000, HN = 512, VOX = 4, CS = 32, S = 34, CW = CS * VOX, NC = 20, ORG = -NC * CW / 2, Q = 16;
 export const LAVA_R = 640, CORE_R = 330, CITY_R = 235, BLOCK = 52, STREET = 11, CITY_H = 7;
+export const ARENA = 240, ARENA_D = R0 + 10; // the starting arena: a truly flat square slab. Half its width, and how far its plane lies from the planet's centre
 
 const P = new Uint8Array(512);
 export function reseed(s) { const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1);[p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) P[i] = p[i & 255]; }
@@ -29,13 +30,16 @@ export function rawHeight(x, y, z) {
   return h;
 }
 export const biomeAt = (x, y, z) => Math.min(1, Math.max(0, .5 + fbm(x * 2.6 + 50, y * 2.6, z * 2.6, 4) * 1.3));
-export function heightAt(x, y, z, cities) {
+// how far (x, y, z) is from the middle of the arena, square-wise. A: its up, east, north as nine numbers
+export function arenaDist(x, y, z, A) { const q = x * A[0] + y * A[1] + z * A[2]; return q < .8 ? 1e9 : Math.max(Math.abs(x * A[3] + y * A[4] + z * A[5]), Math.abs(x * A[6] + y * A[7] + z * A[8])) * ARENA_D / q; }
+export function heightAt(x, y, z, cities, A) {
   let h = rawHeight(x, y, z);
   for (const c of cities) {
     const d = x * c[0] + y * c[1] + z * c[2]; if (d < .8) continue;
     const a = Math.acos(Math.min(1, d)) * R0;
     if (a < CITY_R * 1.75) h += (CITY_H - h) * ss(CITY_R * 1.75, CITY_R * 1.06, a);
   }
+  if (A) { const m = arenaDist(x, y, z, A), top = ARENA_D / (x * A[0] + y * A[1] + z * A[2]) - R0; if (m <= ARENA) return top; if (m < ARENA + 170) h = top - 5 + (h - top + 5) * ss(ARENA + 15, ARENA + 170, m); } // a low step down to the grass
   return h;
 }
 export function faceDir(f, u, v, o) {

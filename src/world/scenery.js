@@ -1,7 +1,7 @@
 // Terrain, ocean, lava, sky, clouds, trees, grass materials + objects
 import * as THREE from 'three';
 import { toon, fx, U, GLSL, TURF } from './toon.js';
-import { R0, LAVA_R, CORE_R, CITY_R, BLOCK, STREET, faceDir, ss, noise } from './heightfield.js';
+import { R0, LAVA_R, CORE_R, CITY_R, BLOCK, STREET, ARENA, ARENA_D, arenaDist, faceDir, ss, noise } from './heightfield.js';
 
 export function cityFrames(cities) { // local axes: columns east, north, up
   return cities.map(c => { const u = new THREE.Vector3(...c), e = new THREE.Vector3(0, 1, 0).cross(u).normalize(), n = u.clone().cross(e); return { u, e, n, m: new THREE.Matrix3().set(e.x, e.y, e.z, n.x, n.y, n.z, u.x, u.y, u.z) }; });
@@ -10,9 +10,9 @@ export function terrainMaterial(planet, frames, broken) { // broken: chunks ride
   const fix = c => broken ? 'vec3 PW=vL; UGR=length(vL);' + c.replace(/\bvW\b/g, 'PW').replace(/distance\(PW,/g, 'distance(vW,').replace('uDamage*.12', '.045').replace('dot(N,dir)', 'dot(normalize(vLN),dir)').replace('if(h0<0.&&', 'if(dep<4.&&h0<0.&&') : c;
   U.uHeight.value = planet.heightTex; U.uDry.value = planet.dryTex;
   return toon({
-    uniforms: { uCity: { value: frames.map(f => f.m) } },
+    uniforms: { uCity: { value: frames.map(f => f.m) }, uArena: { value: (({ u, e, n }) => new THREE.Matrix3().set(e.x, e.y, e.z, n.x, n.y, n.z, u.x, u.y, u.z))(planet.arena) } },
     fpars: TURF + /*glsl*/`
-uniform samplerCube uHeight,uDry; uniform mat3 uCity[5]; uniform vec4 uHot[12]; uniform float uHeat[12]; uniform vec4 uRing[4];
+uniform samplerCube uHeight,uDry; uniform mat3 uCity[5],uArena; uniform vec4 uHot[12]; uniform float uHeat[12]; uniform vec4 uRing[4];
 vec2 cells(vec3 p){vec3 i=floor(p),f=fract(p);float a=9.,b=9.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z);vec3 q=i+g;vec3 o=vec3(h13(q),h13(q+17.3),h13(q+41.7));vec3 r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return vec2(sqrt(a),sqrt(b));}
 vec3 street(vec2 q,vec3 base,float n,out float paved){
   vec2 g=abs(fract(q/${BLOCK}.+.5)-.5)*${BLOCK}.; float st=min(g.x,g.y), o=max(g.x,g.y); paved=1.;
@@ -44,6 +44,10 @@ if(dep<2.6+n2.r){
   if(hot>0.){ vec2 c=cells(vW*.028+n1.rgb*.7); float cr=smoothstep(.16*hot+.03,.02,c.y-c.x); vec3 lv=mix(vec3(1.,.36,.10),vec3(1.,.86,.36),smoothstep(.09,.02,c.y-c.x)); col=mix(col,lv,cr); glow=cr*.95; hdr=cr*.6; }
   if(r<${CORE_R + 30}.){ vec2 c=cells(vW*.045+uTime*.05); float e=c.y-c.x; col=e<.07?vec3(1.,1.,.86):e<.2?vec3(1.,.80,.30):mix(vec3(1.,.42,.22),vec3(.93,.20,.46),smoothstep(.35,.36,c.x+.08*sin(uTime*2.))); glow=1.; edge=2.; hdr=e<.2?.6:.12; }
 }
+{ vec3 q=uArena*dir; if(q.z>.8&&dep<9.){ vec2 p=q.xy/q.z*${ARENA_D}.; float m=max(abs(p.x),abs(p.y)); if(m<${ARENA}.+3.5){ // white tiles, 6 m across
+  float px=distance(vW,cameraPosition)*.003; vec2 g=(.5-abs(fract(p/12.)-.5))*12., k=floor(p/12.); float ln=1.-smoothstep(.10,.16+px,min(g.x,g.y)); ln*=1./(1.+px*1.5);
+  col=vec3(.955,.960,.975)*(1.-.035*mod(k.x+k.y,2.)); col=mix(col,vec3(.70,.73,.82),ln*.8); col=mix(col,vec3(.62,.66,.78),step(abs(m-${ARENA}.+5.),.9));
+  if(m>${ARENA}.+.2||dep>2.)col=vec3(.80,.82,.89); glow=0.; hdr=0.; edge=.05; vec3 au=normalize(vec3(uArena[0].z,uArena[1].z,uArena[2].z)); if(dot(N,au)>.96)N=au; } } }
 if(uDamage>0.&&r>${LAVA_R}.){ vec2 c=cells(dir*11.+(n1.rgb-.5)*.7); float e=(c.y-c.x)-(n2.g-.5)*.05, w=uDamage*.12*mix(1.,.6,smoothstep(300.,1500.,distance(vW,cameraPosition))); float a=smoothstep(w,w*.7,e)*step(.02,uDamage); vec3 lv=mix(vec3(1.,.30,.16),vec3(1.,.88,.42),smoothstep(w*.6,w*.4,e)); col=mix(col,lv,a); glow=max(glow,a); hdr=max(hdr,a*.6); }
 for(int i=0;i<12;i++){ if(uHeat[i]<=0.)continue; float d=distance(vW,uHot[i].xyz)/uHot[i].w; if(d<1.5&&dep>1.){ float k=(1.45-d)*uHeat[i]+(n2.g-.5)*.9; float a=step(.30,k); col=mix(col,k>.75?vec3(1.,.90,.50):k>.5?vec3(1.,.60,.20):vec3(.96,.28,.28),a); glow=max(glow,a); hdr=max(hdr,a*.55*min(1.,k)); } else if(d<1.7&&dep<3.)col=mix(col,vec3(.30,.24,.34),step(1.38+(n2.g-.5)*1.1,2.6-d)*.75); }
 for(int i=0;i<4;i++){ if(uRing[i].w<=0.)continue; float d=distance(vW,uRing[i].xyz)-uRing[i].w; float ug=step(3.,dep), w=(3.+uRing[i].w*.05)*mix(1.,.22,ug); if(abs(d+(n2.g-.5)*w)<w){ col=mix(col,mix(vec3(1.,.97,.90),col*1.5+vec3(.22,.10,.04),ug),.85); glow=max(glow,.7*(1.-ug*.6));} } // underground a shockwave is a thin warm ripple, not a white band
@@ -166,7 +170,7 @@ if(vF>.90&&vU.y>.78&&fract(vU.x*4.5)<.4)col=vF>.965?vec3(1.,.62,.76):vF>.93?vec3
     const H = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
     for (let j = -n; j <= n && c < this.cap; j++) for (let i = -n; i <= n && c < this.cap; i++) {
       const r2 = i * i + j * j; if (r2 > n * n) continue; const gi = Math.round(cu * 10 / ST) + i, gj = Math.round(cv * 10 / ST) + j, h = H(gi, gj); if (h < .12 + .45 * r2 / (n * n)) continue;
-      d[u] = (gi + H(gj, gi) * .9) * ST / R0; d[v] = (gj + H(gi + 9, gj) * .9) * ST / R0; d[w] = sg; d.normalize(); const h0 = this.p.h0(d.x, d.y, d.z); if (h0 < 5 || h0 > 62 || this.p.biome(d.x, d.y, d.z) < .4) continue;
+      d[u] = (gi + H(gj, gi) * .9) * ST / R0; d[v] = (gj + H(gi + 9, gj) * .9) * ST / R0; d[w] = sg; d.normalize(); const h0 = this.p.h0(d.x, d.y, d.z); if (h0 < 5 || h0 > 62 || arenaDist(d.x, d.y, d.z, this.p.arenaA) < ARENA + 6 || this.p.biome(d.x, d.y, d.z) < .4) continue;
       if (Math.abs(this.p.h0(d.x + .004, d.y, d.z + .002) - h0) + Math.abs(this.p.h0(d.x, d.y + .004, d.z - .002) - h0) > 4.2) continue; let city = false; for (const f of this.fr) if (d.dot(f.u) > Math.cos((CITY_R + 14) / R0)) { city = true; break; } if (city) continue;
       const r = R0 + h0, sv = this.p.sample(d.x * r, d.y * r, d.z * r); if (sv < -1.6 || sv > 2.5) continue; const s = .8 + H(gi + 3, gj + 5) * .9; q.setFromUnitVectors(Y, d).multiply(q2.setFromAxisAngle(Y, h * 40)); m.compose(d.multiplyScalar(r + sv * .8), q, sc.set(s, s, s)); m.toArray(this.mesh.instanceMatrix.array, c++ * 16);
     }

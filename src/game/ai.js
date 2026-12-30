@@ -23,12 +23,12 @@ export class AI {
     for (const s of G.shots) if (s.own.team !== f.team) { _a.copy(f.p).sub(s.m.position); const q = _a.length(); if (q < 55 + s.s * 6 && _a.dot(s.d) / q > .9) return s; } return null;
   }
   update(dt) {
-    const f = this.f, G = f.G, I = f.in; for (const k of ['dash', 'charge', 'guard', 'punch', 'smash', 'blast', 'beam', 'disc', 'orb']) I[k] = false; I.move.set(0, 0, 0); if (f.hp <= 0 || G.phase !== 'fight') return;
+    const f = this.f, G = f.G, I = f.in; for (const k of ['dash', 'charge', 'guard', 'punch', 'smash', 'blast', 'beam', 'disc', 'orb', 'jump']) I[k] = false; I.move.set(0, 0, 0); if (f.hp <= 0 || G.phase !== 'fight') return;
     let t = null, bd = 1e9; for (const o of G.fighters) if (o.team !== f.team && o.hp > 0) { const q = o.p.distanceTo(f.p) * (o === f.target ? .7 : 1); if (q < bd) { bd = q; t = o; } } f.target = t; if (!t) return;
     if (G.clash?.has(f)) return;
     if (this.dummy) { if (t.tier !== f.tier) { this.tierT += dt; if (this.tierT > 2.2 && !f.stun && !f.act) { f.setTier(t.tier); this.tierT = 0; } } else this.tierT = 0; // training: stands there, takes hits, heals, walks back if knocked far away
       f.aim.copy(t.p).sub(f.p).normalize(); if (f.stun > 0) { this.idle = 0; return; } this.idle = (this.idle || 0) + dt; f.ki = 100; if (this.idle > 1.6) f.hp = Math.min(HP, f.hp + dt * 900);
-      const q = f.p.distanceTo(t.p), air = G.planet.solid(_a.copy(f.p).addScaledVector(f.up, -6)) > 0 && f.p.length() < t.p.length() - 8; if (this.idle > 1.2 && (q > 150 || this.back)) { this.back = q > 45; I.move.copy(f.aim).addScaledVector(f.up, .35 + air).normalize(); I.dash = q > 80; } return;
+      const q = f.p.distanceTo(t.p), air = G.planet.solid(_a.copy(f.p).addScaledVector(f.up, -6)) > 0 && f.p.length() < t.p.length() - 8; if (this.idle > 1.2 && (q > 150 || this.back)) { this.back = q > 45; I.move.copy(f.aim).addScaledVector(f.up, .35 + air).normalize(); I.dash = q > 80; this.hop(dt); } return;
     }
     const up = f.up, to = _b.copy(t.p).sub(f.p), d = to.length(); to.divideScalar(d); f.aim.lerp(to, 1 - Math.exp(-this.L.aim * dt * (f.act?.n === 'beam' && f.act.go ? .35 : 2.5))).normalize();
     if (f.stun > 0) { this.esc -= dt; if (this.esc <= 0) { this.esc = .3; if (f.ki > 30 && R() < this.L.escape) I.vanish = true; } return; }
@@ -36,7 +36,7 @@ export class AI {
     const tb = t.act; if (tb?.n === 'beam' && !tb.go && tb !== this.seen && d > 22 && f.ki > 25 && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = 'beam'; this.t = 2.4; } }
     const th = this.threat(d); if (th && th !== this.seen) { this.seen = th; const r = R(); if (r < this.L.dodge) { I.move.crossVectors(to, up).multiplyScalar(this.side); I.vanish = true; return; } if (r < this.L.dodge + this.L.guard) this.g = .35 + R() * .5; }
     if (this.g > 0) { this.g -= dt; if (!f.act) { I.guard = true; return; } }
-    this.t -= dt; if (this.t <= 0 && (!f.act || this.plan === 'beam' || this.plan === 'orb')) this.plan = this.pick(d); const P = this.plan;
+    this.t -= dt; if (this.t <= 0 && (!f.act || this.plan === 'beam' || this.plan === 'orb')) this.plan = this.pick(d); if (!f.flies && this.plan === 'rush' && _a.copy(t.p).sub(f.p).dot(up) > 13) this.plan = f.ki > 20 ? 'blast' : 'strafe'; const P = this.plan; // out of reach from the ground: shoot instead
     // steer: tangent toward the target, altitude handled apart so it never dives through the planet
     const el = f.p.length(), tl = t.p.length(), tan = _a.copy(to).addScaledVector(up, -to.dot(up)); if (tan.lengthSq() > 1e-4) tan.normalize(); const side = _c.crossVectors(up, tan).multiplyScalar(this.side); let climb = THREE.MathUtils.clamp((tl + (P === 'rush' && d < 60 ? 0 : this.alt || 0) - el) / 22, -1, 1);
     const top = 60 + f.tier * 15 + G.planet.h0(up.x, up.y, up.z); if (!G.planet.broken && el - 1000 > top && (P !== 'rush' || el - 1000 > top * 1.8)) climb = -1; // keep the brawl near things worth breaking
@@ -45,6 +45,9 @@ export class AI {
     else if (P === 'back') { I.move.copy(tan).negate().addScaledVector(side, .5).addScaledVector(up, .3); I.dash = true; }
     else if (P === 'charge') { if (d < 24) this.t = 0; else I.charge = true; }
     else { I.move.copy(side).multiplyScalar(.8).addScaledVector(tan, d > 130 ? .7 : d < 28 ? -.5 : .1).addScaledVector(up, climb * .8); if (P === 'blast') I.blast = true; else if (P === 'disc') I.disc = this.t > .2; else if (P === 'beam' || P === 'orb') I[P] = this.t > 0; if (P === 'strafe' && d > 180) I.dash = true; }
-    if (I.move.lengthSq() > 1) I.move.normalize();
+    if (I.move.lengthSq() > 1) I.move.normalize(); this.hop(dt, d < 30 && to.dot(up) * d > 4);
+  }
+  hop(dt, reach) { // on foot: jump when walled in, to reach someone just overhead, and now and then to be hard to hit
+    const f = this.f; if (f.flies) return; this.stk = f.in.move.lengthSq() > .2 && f.v.length() < 7 && !f.act ? (this.stk || 0) + dt : 0; if (this.stk > .25 || R() < dt * (reach ? 3 : .3)) { f.in.jump = true; this.stk = 0; }
   }
 }
