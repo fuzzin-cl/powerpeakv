@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, U } from '../world/toon.js';
 import { Hair } from './hair.js';
 const V = THREE.Vector3, D = Math.PI / 180;
-export const SCALE = 1.85, HIP = .95 * SCALE;
+export const SCALE = 1.85, HIP = 1.02 * SCALE;
 const PAL = ['skin', 'face', 'shirt', 'jacket', 'trim', 'pants', 'sash', 'boot', 'wrap', 'scarf', 'hair', 'streak'];
 export const SKINS = {
   hero: { skin: '#ffd9b8', shirt: '#3a3560', jacket: '#fff3dc', trim: '#ff7a3c', pants: '#3f55a8', sash: '#e8437f', boot: '#4a3b66', wrap: '#fff0e0', scarf: '#ef3f6e', hair: '#2c4a63', streak: '#ff8a5c', eye: '#1fa39a' },
@@ -27,7 +27,7 @@ function faceCanvas() { const c = document.createElement('canvas'); c.width = c.
 export function drawFace(c, expr, eye) {
   const g = c.getContext('2d'); g.clearRect(0, 0, 512, 512); g.lineCap = g.lineJoin = 'round'; const ink = '#2b1b33', fierce = expr !== 'calm', shout = expr === 'shout', hurt = expr === 'hurt';
   for (const s of [-1, 1]) {
-    g.save(); g.translate(256 + s * 94, 262); g.scale(s * 1.14, 1.16); // +x = outer side
+    g.save(); g.translate(256 + s * 94, 262); g.scale(s * 1.10, 1.02); // +x = outer side
     if (hurt) { g.strokeStyle = ink; g.lineWidth = 13; g.beginPath(); g.moveTo(44, -26); g.lineTo(-30, 4); g.lineTo(42, 30); g.stroke(); }
     else {
       const top = fierce ? -34 : -48, inn = fierce ? -8 : -38; // lid heights
@@ -58,7 +58,7 @@ const P = (o) => { const r = {}; for (const k in o) { if (k === 'armU' || k === 
 const CAST = o => { const r = { spine: o.sp || Z0, chest: o.ch || Z0, neck: (o.hd || Z0).map(v => v * .4), head: (o.hd || Z0).map(v => v * .6) }; for (const [S, s] of [['L', 1], ['R', -1]]) { const a = o['s' + S], h = o['h' + S]; r['armU_' + S] = [-a[0], s * a[1], s * a[2]]; r['armL_' + S] = [-o['e' + S], 0, 0]; r['hand_' + S] = [o.open?.includes(S) ? -62 : 0, 0, 0]; r['legU_' + S] = [-h[0], s * h[1], s * h[2]]; r['legL_' + S] = [o['k' + S], 0, 0]; r['foot_' + S] = [o['a' + S] || 0, 0, 0]; } if (o.open) r.open = 1; return r; }, Z0 = [0, 0, 0];
 const BEAM = CAST({ sL: [84, 0, -14], sR: [84, 0, -14], eL: 12, eR: 12, hL: [36, 4, 12], hR: [-16, 6, 14], kL: 62, kR: 24, aL: 20, aR: 36, ch: [8, 0, 0], sp: [6, 0, 0], hd: [-10, 0, 0], open: 'LR' });
 export const POSES = {
-  stand: P({ armU: [6, 0, 14], armL: [-22, 0, 0], legU: [-4, 0, 7], legL: [8, 0, 0], foot: [-4, 0, 0], chest: [-3, 0, 0] }),
+  stand: P({ _hips: -.026, armU: [6, 0, 14], armL: [-22, 0, 0], legU: [-4, 0, 7], legL: [8, 0, 0], foot: [-4, 0, 0], chest: [-3, 0, 0] }),
   idle: P({ hips: [6, -28, 0], chest: [8, 6, 0], head: [-8, 22, 0], armU_L: [-48, 0, 24], armL_L: [-88, 0, -10], armU_R: [-14, 0, -30], armL_R: [-112, 0, 10], legU_L: [-34, 0, 10], legL_L: [46, 0, 0], legU_R: [6, 0, -14], legL_R: [38, 0, 0], foot: [18, 0, 0] }),
   fly: P({ hips: [0, 0, 0], chest: [-10, 0, 0], neck: [-22, 0, 0], head: [-34, 0, 0], armU: [26, 0, 16], armL: [-14, 0, 0], legU_L: [4, 0, 4], legU_R: [-22, 0, -4], legL_L: [10, 0, 0], legL_R: [52, 0, 0], foot: [48, 0, 0] }),
   dash: P({ chest: [-6, 12, 0], neck: [-24, 0, 0], head: [-38, -8, 0], armU_R: [-172, 0, -8], armL_R: [-6, 0, 0], armU_L: [28, 0, 12], armL_L: [-40, 0, 0], legU_L: [6, 0, 3], legU_R: [2, 0, -3], legL_L: [6, 0, 0], legL_R: [22, 0, 0], foot: [58, 0, 0] }),
@@ -82,7 +82,10 @@ export const POSES = {
   smash: P({ hips: [38, 0, 0], chest: [32, 0, 0], head: [-34, 0, 0], armU: [-58, 0, -12], armL: [-8, 0, 0], legU_L: [-60, 0, 12], legL_L: [60, 0, 0], legU_R: [10, 0, -14], legL_R: [40, 0, 0], foot: [20, 0, 0] }),
 };
 const FIX = { L: new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), -Math.PI / 4), R: new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), Math.PI / 4) }, FIXI = { L: FIX.L.clone().invert(), R: FIX.R.clone().invert() };
-const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _a = new V(), _b = new V(), Z3 = [0, 0, 0];
+const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _a = new V(), _b = new V(), _p3 = new V(), Z3 = [0, 0, 0];
+
+// light the face like a smooth egg, so nose and eye sockets do not break the cel shading into blotches
+function roundNormals(g, head) { const p = g.attributes.position, n = g.attributes.normal, c = _a.copy(head); c.y += .135; for (let i = 0; i < p.count; i++) { _b.fromBufferAttribute(p, i).sub(c); _b.y *= .7; _b.normalize().multiplyScalar(4).add(_p3.fromBufferAttribute(n, i)).normalize(); n.setXYZ(i, _b.x, _b.y, _b.z); } }
 
 export class Model {
   constructor(skin = 'hero') {
@@ -112,11 +115,11 @@ void main(){ vP=aPal;
 vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*(aPal>.5&&aPal<1.5?.7:1.); q.xyz+=normalize(normalMatrix*objectNormal)*k; gl_Position=projectionMatrix*q; }`, fragmentShader: 'varying float vP; uniform vec3 uPal[12]; void main(){ gl_FragColor=vec4(uPal[int(vP+.5)]*vec3(.20,.15,.26)+vec3(.06,.03,.09),0.); }' });
     const inv = bones.map(b => new THREE.Matrix4().makeTranslation(wp[b.name].clone().negate())); this.sk = new THREE.Skeleton(bones, inv); this.mesh = {};
     for (const n in groups) {
-      const gs = groups[n].map(o => { const g = o.geometry.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k); const id = PAL.indexOf(o.material.name.split('.')[0]); g.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1)); return g; });
+      const gs = groups[n].map(o => { const g = o.geometry.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k); const id = PAL.indexOf(o.material.name.split('.')[0]); if (id === 1) roundNormals(g, wp.head); g.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1)); return g; });
       const g = mergeGeometries(gs), mk = mat => { const s = new THREE.SkinnedMesh(g, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; this.inner.add(s); return s; };
       const a = mk(this.mat), o = mk(this.ink); a.castShadow = a.receiveShadow = true; this.mesh[n] = [a, o];
     }
-    this.hair = new Hair(this.b.head, wp.head, this.uni);
+    this.hair = new Hair(this.b.head, this.uni);
     this.cur = {}; for (const k in this.b) this.cur[k] = new THREE.Quaternion(); this.hipY = 0; this.scarf = null; this.expr = ''; this.blink = 2; this.setForm(0); this.setPose('stand'); this.open(false);
   }
   open(v) { if (this.isOpen === v) return; this.isOpen = v; for (const o of this.mesh.fist) o.visible = !v; for (const o of this.mesh.open) o.visible = v; }
