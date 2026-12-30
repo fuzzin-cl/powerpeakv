@@ -11,7 +11,7 @@ export const MODES = {
 };
 export const NETMODES = { versus: ['VERSUS', 'Players only, everyone for themselves.'], coop: ['TOGETHER', 'All players on one side against the computer.'], team: ['TWO ON TWO', 'Players split into two teams. The computer fills empty places.'], ffa: ['FREE-FOR-ALL', 'Four fighters, no sides. The computer fills empty places.'] }; const NAME = ['RENN', 'VOLKA', 'MIRU', 'TORREN'];
 export const DIFF = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', brutal: 'MERCILESS' }; const FORM_OF = { easy: 0, normal: 1, hard: 2, brutal: 4 };
-const SET = { music: ['Music', 0, 1, .7], sfx: ['Effects', 0, 1, .8], mouse: ['Mouse speed', .3, 2.5, 1], shake: ['Screen shake', 0, 1.4, 1], time: ['Time of day', 0, 3, 0, TIMES] };
+const SET = { music: ['Music', 0, 1, .7], sfx: ['Effects', 0, 1, .8], mouse: ['Mouse speed', .3, 2.5, 1], shake: ['Screen shake', 0, 1.4, 1], time: ['Time of day', 0, 3, 0, TIMES], gfx: ['Graphics', 0, 3, 0, ['Automatic', 'High', 'Medium', 'Low']] };
 let store = {}; try { store = JSON.parse(localStorage.wb || '{}'); } catch { } const save = () => { try { localStorage.wb = JSON.stringify(store); } catch { } };
 export class UI {
   constructor(G) {
@@ -23,7 +23,7 @@ export class UI {
     addEventListener('keydown', e => { const k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.code]; if (k && document.activeElement?.tagName !== 'INPUT' && (B.contains('inmenu') || B.contains('paused') || B.contains('results'))) { const L = [...document.querySelectorAll('button')].filter(b => b.offsetParent), i = L.indexOf(document.activeElement); L[(i + k + L.length) % L.length].focus(); e.preventDefault(); } }); addEventListener('keydown', e => { if (!B.contains('picking') || e.repeat) return; const i = SLOTS.indexOf(e.code); if (i >= 0) this.pickSlot(i); else if (e.code === 'Escape') this.techsBack(); }); addEventListener('keydown', e => { if (e.code !== 'Escape' && e.code !== 'KeyP' || e.repeat) return; if (B.contains('paused')) this.resume(); else if (!document.pointerLockElement) this.pause(); else if (e.code === 'KeyP') document.exitPointerLock(); });
     document.addEventListener('pointerlockchange', () => { const on = !!document.pointerLockElement; B.toggle('play', on); if (!on && !G.manual) this.pause(); }); this.apply(); this.pick(this.mode, this.diff);
   }
-  apply() { const s = this.G.set; setVol(s.music, s.sfx); document.querySelectorAll('[data-set]').forEach(i => { if (+i.value !== s[i.dataset.set]) i.value = s[i.dataset.set]; }); }
+  apply() { const s = this.G.set; setVol(s.music, s.sfx); this.G.quality?.(s.gfx); document.querySelectorAll('[data-set]').forEach(i => { if (+i.value !== s[i.dataset.set]) i.value = s[i.dataset.set]; }); }
   pick(m, d) { if (this.G.net?.guest) return; store.mode = this.mode = m; store.diff = this.diff = d; save(); $('#mdesc').textContent = MODES[m].d; B.toggle('nodiff', m === 'sandbox' && !this.G.net); for (const b of document.querySelectorAll('#modes button,#diffs button')) { const on = b.dataset.mode === m || b.dataset.diff === d; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } const me = this.G.me; if (this.G.phase === 'menu' && me.tier !== FORM_OF[d]) { me.setTier(FORM_OF[d], true); me.burst = .5; me.model.uni.uFlash.value = 1; } }
   // ---- techniques: four keys, one each
   techs() { this.slot = 0; B.add('picking'); $('#tgo').textContent = this.G.net ? 'DONE' : 'FIGHT'; this.drawKit(); $('#tgo').focus(); }

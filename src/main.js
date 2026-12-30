@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Planet } from './world/planet.js';
 import { U } from './world/toon.js';
 import { Light } from './world/light.js';
+import { Drift } from './world/drift.js';
 import { cityFrames, terrainMaterial, ocean, lava, sky, Field, natureMaterial, makeClouds, Grass } from './world/scenery.js';
 import { Cities } from './world/city.js';
 import { FX, orbMesh, discMesh, C } from './fx/effects.js';
@@ -24,7 +25,7 @@ THREE.ColorManagement.enabled = false; const V = THREE.Vector3, $ = s => documen
 const bar = (p, t) => { $('#load i').style.width = p * 100 + '%'; if (t) $('#load b').textContent = t; };
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .6, 9000), light = new Light(scene);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .6, 9000), light = new Light(scene), drift = new Drift(); scene.add(drift.mesh);
 const planet = new Planet(); let lavaM, post, fx, cities, clouds, grass, trees, skyG, sea, me, frames, slow = 1, slowT = 0, phT = 0; const fighters = [], pool = [], ais = [], dug = []; let ui, muT = 0;
 const cs = { yaw: 0, pitch: -.12, ref: new V(1, 0, 0), dist: 11, look: new V(0, 0, 1), bo: 0, shake: 0, up: new V(0, 1, 0) }, keys = {}, mouse = {};
 const shots = []; let time = 0, freeze = 0, ink = 0, inkS = 1, wet = 0;
@@ -128,7 +129,7 @@ function camera(dt) {
   cam.up.copy(u); cam.lookAt(_a.copy(cam.position).sub(back)); cs.shake = Math.max(0, cs.shake - dt * (1.4 + cs.shake * 2)); const k = cs.shake * cs.shake * .5 + cs.shake * .12, t = time * 38 + performance.now() * .02; cam.position.addScaledVector(r, Math.sin(t * 1.3) * k).addScaledVector(u, Math.sin(t * 1.7 + 2) * k); cam.rotateZ(Math.sin(t) * k * .03);
   const fv = 62 + Math.min(26, spd * .045); cam.fov += (fv - cam.fov) * Math.min(1, dt * 5); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
 }
-function sunlight(dt) { const p = vf().p; light.update(dt, cs.up, p, cs.look, { mode: G.set?.time | 0, deep: THREE.MathUtils.smoothstep(R0 - 20 - p.length(), 0, 60) }); light.gather(G, cam); }
+function sunlight(dt) { const p = vf().p; light.update(dt, cs.up, p, cs.look, { mode: G.set?.time | 0, deep: THREE.MathUtils.smoothstep(R0 - 20 - p.length(), 0, 60) }); light.gather(G, cam); drift.update(cs.up, p.length() < R0 - 60 ? 1 : 0, !planet.broken && post.fine); }
 const banner = (t, s = '', ms, col = '') => { const b = $('#ban'); b.innerHTML = '<div></div><small></small>'; b.firstChild.textContent = t; b.lastChild.textContent = s; b.firstChild.style.fontSize = t.length > 9 ? Math.min(12, 115 / t.length) + 'vw' : ''; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); b.style.opacity = 1; b.firstChild.style.color = col; clearTimeout(banner.x); if (ms) banner.x = setTimeout(() => b.style.opacity = 0, ms); };
 function portrait(f, el) { // comic mugshot from the live face texture
   const key = f.model.expr + f.tier; if (el.k === key) return; el.k = key; const g = el.getContext('2d'), P = f.model.pal, c = i => '#' + P[i].getHexString(), W = 120; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = FORMS[f.tier].aura[1]; g.fillRect(0, 0, W, W); g.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(60, 70); g.arc(60, 70, 120, i * .698, i * .698 + .3); g.fill(); } g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = '#241a38';
@@ -161,9 +162,11 @@ function tick(dt) {
 G.tick = tick; G.drive = drive;
 // drop render resolution on slow GPUs, climb back when there is headroom. If a drop buys no speed the GPU was not the limit, so undo it
 const PRM = Math.min(devicePixelRatio, 1.5), ad = { pr: PRM, n: 0, t: 0, hold: 0, prev: 0, from: 0, back: 0, cpu: 0 };
+function detail(n) { post.fine = n < 3; light.quality(n < 3 ? 2048 : 1024); grass.thin = n > 2; grass.key = ''; }
+G.quality = n => { if (!post || n === ad.q) return; ad.q = n; detail(n); ad.pr = [PRM, PRM, Math.min(PRM, 1), Math.min(PRM, .75)][n]; ad.from = ad.cpu = ad.n = 0; ad.hold = 3; renderer.setPixelRatio(ad.pr); post.size(); }; // 0 automatic, 1 high, 2 medium, 3 low
 function adapt(t) {
-  if (t - ad.prev > 120) { ad.n = 0; ad.t = t; } ad.prev = t; if (t - ad.t < 1000) { ad.n++; return; }
-  const f = G.fps = ad.n / (t - ad.t) * 1000; ad.n = 0; ad.t = t; ad.hold--; let p = ad.pr; if (ad.from && f < ad.from * 1.08) { p = ad.back; ad.cpu = 20; ad.hold = 0; ad.from = 0; } else if (ad.from = 0, ad.cpu > 0) ad.cpu--; else if (f < 48) { p = Math.max(.6, p * .85); ad.hold = 12; if (p < ad.pr) { ad.from = f; ad.back = ad.pr; } } else if (f > 57 && ad.hold < 0) p = Math.min(PRM, p * 1.1); if (Math.abs(p - ad.pr) > .01) { ad.pr = p; renderer.setPixelRatio(p); post.size(); }
+  if (G.set.gfx) return; if (t - ad.prev > 120) { ad.n = 0; ad.t = t; } ad.prev = t; if (t - ad.t < 1000) { ad.n++; return; }
+  const f = G.fps = ad.n / (t - ad.t) * 1000; ad.n = 0; ad.t = t; ad.hold--; let p = ad.pr; if (ad.from && f < ad.from * 1.08) { p = ad.back; ad.cpu = 20; ad.hold = 0; ad.from = 0; } else if (ad.from = 0, ad.cpu > 0) ad.cpu--; else if (f < 48 && p < .85 && post.fine) { detail(3); ad.hold = 12; } else if (f < 48) { p = Math.max(.6, p * .85); ad.hold = 12; if (p < ad.pr) { ad.from = f; ad.back = ad.pr; } } else if (f > 57 && ad.hold < 0) p = Math.min(PRM, p * 1.1); if (Math.abs(p - ad.pr) > .01) { ad.pr = p; renderer.setPixelRatio(p); post.size(); }
 }
 const NAMES = ['RENN', 'VOLKA', 'MIRU', 'TORREN'], POWER = { easy: .7, normal: 1, hard: 1.12, brutal: 1.3 };
 const mid = [0, 0]; function findFloor() { // the spot nearest the middle of the arena where the tiles still hold, so a rematch does not start down a crater
