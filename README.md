@@ -20,11 +20,13 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 9. **Polish** (done): glazed arena floor with an inlaid star and reflections, molten craters that cool into cracked plates and light up what is around them, petals, fireflies and embers in the air, cheaper reflections, Settings > Graphics (automatic, high, medium, low)
 10. **Magic** (done): choose your arts before a match and mix freely. Left click: fists or zaps. Right click: smash, arc slash or ward. `Q` `E` `F` `R`: any four of the nine ki techniques and six spells (teleport, telekinesis, invisibility, drain, slow web, specters)
 
-9. **Hearing and sensing** (done): every sound has a side, a distance and whatever stands in between, echoes in tunnels, craters and streets, other fighters' wind, charging and beams, and sense ki on `B`
+11. **Hearing and sensing** (done): every sound has a side, a distance and whatever stands in between, echoes in tunnels, craters and streets, other fighters' wind, charging and beams, and sense ki on `B`
+12. **Art style** (done): ink outlines and crisp drawn shadow edges in natural sunlight, on clean surfaces. Settings > Art style also has Original, Battle anime and Cinematic
 
 ![Before and after](screenshots/s6-1-before-after.jpg)
 ![Lighting, before and after](screenshots/s7-1-before-after.jpg)
 ![Arena and craters, before and after](screenshots/s9-1-before-after.jpg)
+![Art style, before and after](screenshots/s10-1-before-after.jpg)
 
 ## Start and forms
 Every match starts on foot in the arena: a flat white tile square, 240 m a side, on the grass next to the first city (`Planet.pickArena`, `ARENA` in `heightfield.js`). It is ordinary ground, so it breaks like everything else.
@@ -41,7 +43,7 @@ The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot.
 ![A slow web](screenshots/s10-2-slow-web.jpg)
 
 ## Sense ki
-`B` shows roughly where every opponent is for three seconds, then rests for about four. It works through rock and is not fooled by after images or invisibility. Each reading is off by up to 25 degrees and never gives a distance; it only adds ABOVE or BELOW. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).
+`B` makes every opponent's ki glow for seven seconds, then rests for three. In plain sight it rings them; hidden by rock, buildings, after images or invisibility it sways around the true spot; off screen it waits at the edge on the side to turn to. Bigger means stronger, faster beats mean nearer. Without pressing anything you also feel an opponent off screen, within 160 m, who is powering up or firing a big attack at you. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).
 
 ## Online
 On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
