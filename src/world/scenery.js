@@ -11,7 +11,7 @@ export function terrainMaterial(planet, frames, broken) { // broken: chunks ride
   U.uHeight.value = planet.heightTex; U.uDry.value = planet.dryTex;
   return toon({
     uniforms: { uCity: { value: frames.map(f => f.m) }, uArena: { value: (({ u, e, n }) => new THREE.Matrix3().set(e.x, e.y, e.z, n.x, n.y, n.z, u.x, u.y, u.z))(planet.arena) } },
-    fpars: TURF + /*glsl*/`
+    fpars: TURF + MIRROR + /*glsl*/`
 uniform samplerCube uHeight,uDry; uniform mat3 uCity[5],uArena; uniform vec4 uHot[12]; uniform float uHeat[12]; uniform vec4 uRing[4];
 vec2 cells(vec3 p){vec3 i=floor(p),f=fract(p);float a=9.,b=9.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z);vec3 q=i+g;vec3 o=vec3(h13(q),h13(q+17.3),h13(q+41.7));vec3 r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return vec2(sqrt(a),sqrt(b));}
 vec3 street(vec2 q,vec3 base,float n,out float paved){
@@ -47,13 +47,24 @@ if(dep<2.6+n2.r){
   if(r<${CORE_R + 30}.){ vec2 c=cells(vW*.045+uTime*.05); float e=c.y-c.x; col=e<.07?vec3(1.,1.,.86):e<.2?vec3(1.,.80,.30):mix(vec3(1.,.42,.22),vec3(.93,.20,.46),smoothstep(.35,.36,c.x+.08*sin(uTime*2.))); glow=1.; edge=2.; hdr=e<.2?.6:.12; }
 }
 { vec3 q=uArena*dir; if(q.z>.8&&dep<9.){ vec2 p=q.xy/q.z*${ARENA_D}.; float m=max(abs(p.x),abs(p.y)); if(m<${ARENA}.+3.5){ // white tiles, 6 m across
-  float px=distance(vW,cameraPosition)*.003; vec2 g=(.5-abs(fract(p/12.)-.5))*12., k=floor(p/12.); float ln=1.-smoothstep(.10,.16+px,min(g.x,g.y)); ln*=1./(1.+px*1.5);
-  col=vec3(.955,.960,.975)*(1.-.035*mod(k.x+k.y,2.)); col=mix(col,vec3(.70,.73,.82),ln*.8); col=mix(col,vec3(.62,.66,.78),step(abs(m-${ARENA}.+5.),.9));
-  if(m>${ARENA}.+.2||dep>2.)col=vec3(.80,.82,.89); glow=0.; hdr=0.; edge=.05; ME=0.; RO=.6; RF=vec4(0.); N=normalize(vN); vec3 au=normalize(vec3(uArena[0].z,uArena[1].z,uArena[2].z)); if(dot(N,au)>.96)N=au; } } }
+  float cd=distance(vW,cameraPosition),px=cd*.003,rr=length(p); vec2 fp=abs(fract(p/12.)-.5),g=(.5-fp)*12.,k=floor(p/12.); float gd=min(g.x,g.y),fade=1./(1.+px*1.5),ln=(1.-smoothstep(.09,.14+px,gd))*fade, tn=h13(vec3(k,5.)), wear=smoothstep(.38,.74,n2.g*.6+n3.r*.4);
+  col=vec3(.80,.815,.85)*(1.+.07*(tn-.5)-.055*mod(k.x+k.y,2.)); col*=1.-.05*step(.55,n3.b); // glazed white tiles, no two quite alike
+  // inlay: rings and an eight pointed star in the middle, two bands along the rim
+  float an=atan(p.y,p.x),st=abs(fract(an/6.2832*8.)-.5)*2.,star=mix(17.,43.,st*st); vec3 navy=vec3(.27,.30,.50),gold=vec3(.90,.70,.40);
+  if(rr<62.){ if(rr<54.&&rr>51.)col=navy; else if(abs(rr-57.)<.6)col=gold; if(rr<star)col*=mix(vec3(.80,.85,.96),vec3(.90,.93,1.),step(.5,fract(an/6.2832*16.))); if(abs(rr-star)<.45)col=gold; if(rr<13.)col=navy; if(abs(rr-13.)<.5||abs(rr-9.)<.3||rr<3.)col=gold; }
+  float rim=${ARENA}.-m; if(rim<16.&&rim>10.)col=navy; else if(rim<9.&&rim>7.6)col=gold;
+  col=mix(col,vec3(.47,.49,.60),ln*.85); if(min(abs(p.x),abs(p.y))<.5&&rr>62.&&rim>16.)col=mix(col,navy,.8*fade);
+  glow=0.; hdr=0.; edge=.05; ME=0.; RF=vec4(0.); RO=.5; N=normalize(vN); vec3 au=normalize(vec3(uArena[0].z,uArena[1].z,uArena[2].z));
+  if(m>${ARENA}.+.2||dep>2.){ col=vec3(.66,.68,.76); N=relief(vW*.12,N,.5,0.); } else if(dot(N,au)>.96){ N=au; RO=mix(.22,.36,wear); /*MIRROR*/ } } } }
 if(uDamage>0.&&r>${LAVA_R}.){ vec2 c=cells(dir*11.+(n1.rgb-.5)*.7); float e=(c.y-c.x)-(n2.g-.5)*.05, w=uDamage*.12*mix(1.,.6,smoothstep(300.,1500.,distance(vW,cameraPosition))); float a=smoothstep(w,w*.7,e)*step(.02,uDamage); vec3 lv=mix(vec3(1.,.30,.16),vec3(1.,.88,.42),smoothstep(w*.6,w*.4,e)); col=mix(col,lv,a); glow=max(glow,a); hdr=max(hdr,a*.6); }
-for(int i=0;i<12;i++){ if(uHeat[i]<=0.)continue; float d=distance(vW,uHot[i].xyz)/uHot[i].w; if(d<1.5&&dep>1.){ float k=(1.45-d)*uHeat[i]+(n2.g-.5)*.9; float a=step(.30,k); col=mix(col,k>.75?vec3(1.,.90,.50):k>.5?vec3(1.,.60,.20):vec3(.96,.28,.28),a); glow=max(glow,a); hdr=max(hdr,a*.55*min(1.,k)); } else if(d<1.7&&dep<3.)col=mix(col,vec3(.30,.24,.34),step(1.38+(n2.g-.5)*1.1,2.6-d)*.75); }
+float mt=0.,soot=0.; for(int i=0;i<12;i++){ if(uHeat[i]<=0.)continue; float d=distance(vW,uHot[i].xyz)/uHot[i].w; if(d<1.5&&dep>1.)mt=max(mt,min(1.3,(1.5-d)*1.5)*uHeat[i]); else if(d<1.7&&dep<3.)soot=max(soot,smoothstep(1.62,.95,d+(n2.g-.5)*.55+(n3.r-.5)*.25)*.72); }
+col=mix(col,vec3(.30,.24,.34),soot); if(soot>0.){ RF.a*=1.-soot; RO=mix(RO,.9,soot); }
+if(mt>.02){ // molten rock cools from the outside in: a skin of dark plates, cracks that shine between them, open pools only where it is hottest
+  float T=mt+(n2.g-.5)*.55+(n1.r-.5)*.3; vec2 c=cells(vW*.085+(n2.rgb-.5)*1.1); float e=c.y-c.x, w=clamp(T,0.,1.2)*.30, cr=smoothstep(w,w*.35,e)*smoothstep(.04,.25,T), pool=smoothstep(.86,1.,T+.10*sin(uTime*.8+n1.g*30.)), a=max(cr,pool);
+  vec3 sk=mix(vec3(.30,.20,.27),vec3(.17,.12,.18),smoothstep(.1,.5,T)); sk+=vec3(.34,.07,.03)*smoothstep(w*2.6+.02,w,e)*T; col=mix(col,sk,smoothstep(.02,.22,T)); RO=mix(RO,.55,smoothstep(.1,.4,T)); RF=vec4(0.);
+  float q=clamp(T*.75+(1.-e/max(w,.01))*.35*cr+pool*.15+(n3.r-.5)*.25,0.,1.); vec3 lv=mix(vec3(.80,.13,.10),vec3(1.,.42,.12),smoothstep(.15,.45,q)); lv=mix(lv,vec3(1.,.74,.26),smoothstep(.50,.74,q)); lv=mix(lv,vec3(1.,.95,.66),smoothstep(.84,.98,q)); col=mix(col,lv,a); glow=max(glow,a); hdr=max(hdr,a*(.10+.55*q)); }
 for(int i=0;i<4;i++){ if(uRing[i].w<=0.)continue; float d=distance(vW,uRing[i].xyz)-uRing[i].w; float ug=step(3.,dep), w=(3.+uRing[i].w*.05)*mix(1.,.22,ug); if(abs(d+(n2.g-.5)*w)<w){ col=mix(col,mix(vec3(1.,.97,.90),col*1.5+vec3(.22,.10,.04),ug),.85); glow=max(glow,.7*(1.-ug*.6));} } // underground a shockwave is a thin warm ripple, not a white band
-{ vec3 w=vec3(textureCube(uDry,dir).r); if(h0<0.&&alt<-uSea&&w.r<.4){ float ca=abs(tri(vW*.02+uTime*.01,dir).g-tri(vW*.023-uTime*.012,dir).g); col=mix(col*vec3(.55,.80,.92),vec3(.80,1.,.95),smoothstep(.03,.01,ca)*.5*smoothstep(-45.,0.,h0)); } }`.replace(/uSea/g, '1.')),
+{ vec3 w=vec3(textureCube(uDry,dir).r); if(h0<0.&&alt<-uSea&&w.r<.4){ float ca=abs(tri(vW*.02+uTime*.01,dir).g-tri(vW*.023-uTime*.012,dir).g); col=mix(col*vec3(.55,.80,.92),vec3(.80,1.,.95),smoothstep(.03,.01,ca)*.5*smoothstep(-45.,0.,h0)); } }`.replace(/uSea/g, '1.')).replace('/*MIRROR*/', broken ? '' : /*glsl*/`vec3 V=normalize(cameraPosition-vW),mn=normalize(au+(n3.rgb-.5)*.030*(1.-smoothstep(20.,160.,cd))+(vec3(tn,h13(vec3(k,8.)),h13(vec3(k,9.)))-.5)*.012),R=reflect(-V,mn); float fz=(.07+.60*pow(1.-max(dot(V,mn),0.),3.))*(1.-wear*.35)*(1.-ln)*mix(1.,.40,smoothstep(50.,260.,cd))*(1.-uSpace*.6); vec4 mr=cd<260.?mirror(vW+au*.15,R)*vec4(1.,1.,1.,smoothstep(260.,170.,cd)):vec4(0.); RF=vec4(mix(skyAt(dot(R,dir)),mr.rgb,mr.a),clamp(fz+mr.a*.10*(1.-wear*.4),0.,.75));`),
   });
 }
 function cubeSphere(n) {
@@ -74,7 +85,7 @@ for(int i=0;i<4;i++){ if(uRing[i].w<=0.)continue; float q=distance(vW,uRing[i].x
 c*=mix(vec3(.62,.60,.88)*uAmb,mix(uFlat,min(uKey,vec3(1.)),.18),smoothstep(-.02,.06,dot(d,uSun))*uKeyK);
 // mirror: sky, and whatever last frame shows along the reflected ray, on a gently moving surface
 float df=smoothstep(900.,60.,dist); vec3 wn=normalize(d+((a.rgb-.5)*.22+(b.rgb-.5)*.10+(e.rgb-.5)*.07*df)*(1.-.5*smoothstep(200.,1500.,dist))),wr=reflect(-V,wn); wr=normalize(wr+d*max(0.,.03-dot(wr,d))); float fz=(.05+.85*pow(1.-max(dot(V,wn),0.),3.2)); fz=(fz+.75*max(0.,uGlowC.r-uGlowC.b-.25))*(1.-clamp(f,0.,1.)*.85)*(1.-uSpace*.8);
-vec4 mr=mirror(vW+d*.3,wr); c=mix(c,mix(skyAt(dot(wr,d)),mr.rgb,mr.a),clamp(fz+mr.a*.10,0.,.92)); c+=lamps(c,wn,vW,V,.28)*(1.-c*.6); c=mix(c,max(uKey,vec3(.0))+.02,gs*.85); hdr=gs*.35;
+vec4 mr=f<.9?mirror(vW+d*.3,wr):vec4(0.); c=mix(c,mix(skyAt(dot(wr,d)),mr.rgb,mr.a),clamp(fz+mr.a*.10,0.,.92)); c+=lamps(c,wn,vW,V,.28)*(1.-c*.6); c=mix(c,max(uKey,vec3(.0))+.02,gs*.85); hdr=gs*.35;
 o=vec4(haze(c,vW),mix(.72,.96,smoothstep(1.,16.,h+f*20.)));`
   });
   const s = new THREE.Mesh(cubeSphere(150), m); s.frustumCulled = false; s.renderOrder = 1; return s;
@@ -159,7 +170,7 @@ export class Grass {
       for (const [t, W, o, y] of [[0, w, 0, -.35], [0, -w, 0, -.35], [.55, w * .8, l * .3, h * .55], [.55, -w * .8, l * .3, h * .55], [1, 0, l, h]]) { pos.push(c * (r + o) - s * W, y, s * (r + o) + c * W); nor.push(0, 1, 0); uv.push(id, t); } ix.push(b, b + 1, b + 2, b + 2, b + 1, b + 3, b + 2, b + 3, b + 4);
     }
     const g = new THREE.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    this.cap = 7000; const mat = toon({
+    this.cap = 7000; this.thin = false; const mat = toon({
       side: THREE.DoubleSide, vpars: `uniform sampler2D uNoise; uniform samplerCube uHeight; varying float vF,vG; varying vec3 vT; ${TURF}
 vec4 tri(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(5.));w/=w.x+w.y+w.z;return texture2D(uNoise,p.yz)*w.x+texture2D(uNoise,p.zx)*w.y+texture2D(uNoise,p.xy)*w.z;}`,
       // blades start in the colour of the ground they stand on, lean with gusts that travel across the field, and sink away with distance
@@ -177,7 +188,7 @@ if(vF>.90&&vU.y>.78&&fract(vU.x*4.5)<.4)col=vF>.965?vec3(1.,.62,.76):vF>.93?vec3
     const H = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
     for (let j = -n; j <= n && c < this.cap; j++) for (let i = -n; i <= n && c < this.cap; i++) {
       const r2 = i * i + j * j; if (r2 > n * n) continue; const gi = Math.round(cu * 10 / ST) + i, gj = Math.round(cv * 10 / ST) + j, h = H(gi, gj); if (h < .12 + .45 * r2 / (n * n)) continue;
-      d[u] = (gi + H(gj, gi) * .9) * ST / R0; d[v] = (gj + H(gi + 9, gj) * .9) * ST / R0; d[w] = sg; d.normalize(); const h0 = this.p.h0(d.x, d.y, d.z); if (h0 < 5 || h0 > 62 || arenaDist(d.x, d.y, d.z, this.p.arenaA) < ARENA + 6 || this.p.biome(d.x, d.y, d.z) < .4) continue;
+      if (this.thin && gi + gj & 1) continue; d[u] = (gi + H(gj, gi) * .9) * ST / R0; d[v] = (gj + H(gi + 9, gj) * .9) * ST / R0; d[w] = sg; d.normalize(); const h0 = this.p.h0(d.x, d.y, d.z); if (h0 < 5 || h0 > 62 || arenaDist(d.x, d.y, d.z, this.p.arenaA) < ARENA + 6 || this.p.biome(d.x, d.y, d.z) < .4) continue;
       if (Math.abs(this.p.h0(d.x + .004, d.y, d.z + .002) - h0) + Math.abs(this.p.h0(d.x, d.y + .004, d.z - .002) - h0) > 4.2) continue; let city = false; for (const f of this.fr) if (d.dot(f.u) > Math.cos((CITY_R + 14) / R0)) { city = true; break; } if (city) continue;
       const r = R0 + h0, sv = this.p.sample(d.x * r, d.y * r, d.z * r); if (sv < -1.6 || sv > 2.5) continue; const s = .8 + H(gi + 3, gj + 5) * .9; q.setFromUnitVectors(Y, d).multiply(q2.setFromAxisAngle(Y, h * 40)); m.compose(d.multiplyScalar(r + sv * .8), q, sc.set(s, s, s)); m.toArray(this.mesh.instanceMatrix.array, c++ * 16);
     }

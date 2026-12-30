@@ -18,7 +18,7 @@ else if(id==11){ col=vec3(.42,.58,.58); RO=.34; ME=.6; if(abs(fract(vL.x*.5)-.5)
 else { float f=fract(y/6.); vec2 g=abs(fract(vL.xz/7.)-.5); col=f<.12?vec3(.58,.50,.56):(max(g.x,g.y)>.45?vec3(.93,.74,.58):mix(vec3(.70,.48,.44),vec3(.60,.40,.42),step(.5,wn))); if(abs(ln.y)>.75)col=max(g.x,g.y)>.45?vec3(.86,.70,.58):vec3(.62,.48,.50); hgt=tri(vL*.09,abs(ln)).g*.25*far; }
 vec3 GN=N; if(nr>0.&&glass<.5)N=bump(vW,N,hgt*nr);
 // panes: clear mirrors of the street and sky, each set at a slightly different angle. Lit rooms shine through at night
-if(glass>0.){ RO=.10; vec3 V=normalize(cameraPosition-vW),up=normalize(vW),R=reflect(-V,normalize(GN+(vec3(h13(floor(vL/3.)),h13(floor(vL/3.)+7.),h13(floor(vL/3.)+13.))-.5)*.035*far)); float fz=.26+.62*pow(1.-max(dot(V,GN),0.),3.); vec4 m=mirror(vW+GN*.4,R); RF=vec4(mix(skyAt(dot(R,up)),m.rgb,m.a),glass*fz*(1.-lamp*.75)*(1.-uSpace*.6)); float on=lamp*uNight; glow=on*.92; hdr=lamp*.12+on*.55; }` });
+if(glass>0.){ RO=.10; vec3 V=normalize(cameraPosition-vW),up=normalize(vW),R=reflect(-V,normalize(GN+(vec3(h13(floor(vL/3.)),h13(floor(vL/3.)+7.),h13(floor(vL/3.)+13.))-.5)*.035*far)); float fz=.26+.62*pow(1.-max(dot(V,GN),0.),3.); vec4 m=far>.0?mirror(vW+GN*.4,R)*vec4(1.,1.,1.,far):vec4(0.); RF=vec4(mix(skyAt(dot(R,up)),m.rgb,m.a),glass*fz*(1.-lamp*.75)*(1.-uSpace*.6)); float on=lamp*uNight; glow=on*.92; hdr=lamp*.12+on*.55; }` });
 
 // geometry -> convex parts, each a list of polygons
 export function toParts(geo) {

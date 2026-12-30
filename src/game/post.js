@@ -66,7 +66,7 @@ if(uInk<.5){ float oc=smoothstep(.96,.50,texture2D(tO,v).r)*uAO*(1.-clamp(hot-1.
  bool inv=mod(uInk,2.)<.5; vec3 pap=vec3(.99,.96,.90),blk=vec3(.07,.04,.10); vec3 acc=uInk<1.5?vec3(1.,.22,.42):uInk<2.5?vec3(.15,.85,1.):vec3(1.,.62,.12);
  float t=clamp(max(ink*step(r,9.),ray),0.,1.); if(ray>.5)t=1.-step(.5,ink)*.0; if(inv)t=1.-t; c=mix(pap,blk,t); c=mix(c,inv?pap:blk,ring); if(r<.13+.07*n1(an*14.)&&ink<.5)c=inv?acc:pap; if(sat>.62&&L>.42&&ray<.5)c=acc; }
 gl_FragColor=vec4(c,1.); }` });
-    this.sp = new THREE.Vector3(); this.fw = new THREE.Vector3(); this.sc = new THREE.Scene(); const q = this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.sc.add(q); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.size();
+    this.fine = true; /* contact shadows, shafts and reflections */ this.sp = new THREE.Vector3(); this.fw = new THREE.Vector3(); this.sc = new THREE.Scene(); const q = this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.sc.add(q); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.size();
   }
   size() {
     const s = this.r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(2, s.x >> 1), h = Math.max(2, s.y >> 1); this.rt.setSize(s.x, s.y); this.ldr.setSize(s.x, s.y); this.ao.setSize(w, h); this.ao2.setSize(w, h); this.pz.setSize(w, h); this.sh.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); this.mip.forEach((m, i) => m.setSize(Math.max(2, w >> i), Math.max(2, h >> i)));
@@ -76,13 +76,13 @@ gl_FragColor=vec4(c,1.); }` });
   render(sc, cam) {
     const r = this.r, t = Math.tan(cam.fov * Math.PI / 360); this.u.uFov.value = 2 * t; r.setRenderTarget(this.rt); r.render(sc, cam); this.u.uRev.value = cam.reversedDepth ? 1 : 0; const ac = r.autoClear; for (const m of [this.mA, this.mAB, this.mZ, this.mSh]) m.uniforms.uNF.value.set(cam.near, cam.far);
     if (this.u.uInk.value < .5) { // the drawn impact frames use neither
-      this.mA.uniforms.uTan.value.set(t * cam.aspect, t);  this.draw(this.mA, this.ao); this.draw(this.mAB, this.ao2);
+      if (this.fine) { this.mA.uniforms.uTan.value.set(t * cam.aspect, t); this.draw(this.mA, this.ao); this.draw(this.mAB, this.ao2); }
       const M = this.mip, step = (m, a, b) => { m.uniforms.tA.value = a.texture; m.uniforms.uPx.value.set(1 / a.width, 1 / a.height); this.draw(m, b); }; this.draw(this.mBr, M[0]); for (let i = 1; i < MIPS; i++) step(this.mD, M[i - 1], M[i]); r.autoClear = false; for (let i = MIPS - 1; i > 0; i--) step(this.mU, M[i], M[i - 1]); r.autoClear = ac;
     }
     // the sun in the frame, or just outside it, sends shafts of light
-    const S = U.uSun.value, p = this.sp.copy(cam.position).addScaledVector(S, 1000).project(cam), f = S.dot(cam.getWorldDirection(this.fw)), k = f <= .05 ? 0 : (1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(p.x), Math.abs(p.y)), 1, 1.7)) * U.uKeyK.value * (1 - U.uSpace.value * .8) * (.34 + .8 * Math.max(0, 1 - U.uAmb.value.y) * (1 - U.uNight.value));
-    if (k > .01 && this.u.uInk.value < .5) { this.mSh.uniforms.uSP.value.set(p.x * .5 + .5, p.y * .5 + .5); this.mSh.uniforms.uAsp.value = cam.aspect; this.draw(this.mSh, this.sh); } this.u.uShaft.value.copy(U.uGlowC.value).multiplyScalar(k);
+    const S = U.uSun.value; let p = this.sp.copy(cam.position).addScaledVector(S, 1000).project(cam), f = S.dot(cam.getWorldDirection(this.fw)), k = f <= .05 ? 0 : (1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(p.x), Math.abs(p.y)), 1, 1.7)) * U.uKeyK.value * (1 - U.uSpace.value * .8) * (.34 + .8 * Math.max(0, 1 - U.uAmb.value.y) * (1 - U.uNight.value));
+    this.u.uAO.value = this.fine ? this.aoK ??= this.u.uAO.value : 0; if (!this.fine) k = 0; if (k > .01 && this.u.uInk.value < .5) { this.mSh.uniforms.uSP.value.set(p.x * .5 + .5, p.y * .5 + .5); this.mSh.uniforms.uAsp.value = cam.aspect; this.draw(this.mSh, this.sh); } this.u.uShaft.value.copy(U.uGlowC.value).multiplyScalar(k);
     this.draw(this.m, this.ldr); this.draw(this.mS, null);
-    this.draw(this.mZ, this.pz); U.uPrevVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); U.uMirror.value = this.u.uInk.value < .5 ? 1 : 0;
+    if (this.fine) this.draw(this.mZ, this.pz); U.uPrevVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); U.uMirror.value = this.fine && this.u.uInk.value < .5 ? 1 : 0;
   }
 }

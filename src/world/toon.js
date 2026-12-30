@@ -42,11 +42,12 @@ export const TURF = /*glsl*/`vec3 turf(vec4 n1,vec4 n2,float bio){ float n=n1.r*
 vec3 a=mix(vec3(.47,.77,.38),vec3(.70,.86,.42),smoothstep(.42,.57,n)),b=mix(vec3(.35,.66,.42),vec3(.46,.76,.42),smoothstep(.45,.54,n2.g)); return mix(a,b,smoothstep(.47,.57,bio+(n1.g-.5)*.35)); }`;
 // what a mirror sees: walk along the ray through last frame's picture. a = found something
 export const MIRROR = /*glsl*/`uniform sampler2D uPrev,uPrevZ; uniform mat4 uPrevVP; uniform float uMirror;
-vec4 mirror(vec3 p,vec3 r){ if(uMirror<.5)return vec4(0.); float t=.6+.012*distance(p,cameraPosition),lt=0.; t*=.8+.4*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
-for(int i=0;i<26;i++){ vec4 q=uPrevVP*vec4(p+r*t,1.); if(q.w<.6)break; vec2 u=q.xy/q.w*.5+.5; if(abs(u.x-.5)>.5||abs(u.y-.5)>.5)break; float z=texture2D(uPrevZ,u).r;
- if(q.w>z){ if(q.w-z>(t-lt)*1.6+q.w*.02){ lt=t; t=t*1.24+.4; continue; } float a=lt,b=t; for(int k=0;k<5;k++){ float m=(a+b)*.5; q=uPrevVP*vec4(p+r*m,1.); u=q.xy/q.w*.5+.5; if(q.w>texture2D(uPrevZ,u).r)b=m; else a=m; }
-  vec2 e=smoothstep(vec2(0.),vec2(.10),.5-abs(u-.5)); return vec4(texture2D(uPrev,u).rgb,e.x*e.y); }
- lt=t; t=t*1.24+.4; } return vec4(0.); }`;
+vec4 mirror(vec3 p,vec3 r){ if(uMirror<.5)return vec4(0.); float cd=distance(p,cameraPosition); if(cd>900.)return vec4(0.); float t=.6+.012*cd,lt=0.; t*=.75+.5*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
+vec4 A=uPrevVP*vec4(p,1.),B=uPrevVP*vec4(r,0.); // a straight line stays straight on screen: project it once, then only step along it
+for(int i=0;i<15;i++){ vec4 q=A+B*t; if(q.w<.6)break; vec2 u=q.xy/q.w*.5+.5; if(abs(u.x-.5)>.5||abs(u.y-.5)>.5)break; float z=textureLod(uPrevZ,u,0.).r;
+ if(q.w>z){ if(q.w-z>(t-lt)*1.6+q.w*.02){ lt=t; t=t*1.42+.5; continue; } float a=lt,b=t; for(int k=0;k<5;k++){ float m=(a+b)*.5; q=A+B*m; u=q.xy/q.w*.5+.5; if(q.w>textureLod(uPrevZ,u,0.).r)b=m; else a=m; }
+  vec2 e=smoothstep(vec2(0.),vec2(.10),.5-abs(u-.5)); return vec4(textureLod(uPrev,u,0.).rgb,e.x*e.y); }
+ lt=t; t=t*1.42+.5; } return vec4(0.); }`;
 export const GLSL = /*glsl*/`
 uniform float uTime,uSpace,uDamage; float UGR=-1.,HT=1.; uniform vec3 uSun; uniform sampler2D uNoise,uPaint;  uniform sampler2D uRelief; uniform int uLN; uniform vec4 uLA[${LAMPS}],uLB[${LAMPS}]; uniform vec3 uLC[${LAMPS}],uKey,uAmb,uFlat,uGlowC,uSk[4]; uniform float uNight,uKeyK;
 // surface: RO roughness, ME metal, RF a reflection laid over the finished colour (rgb, amount)
@@ -78,7 +79,7 @@ vec3 toon(vec3 al,vec3 N,vec3 w,float sh){
   vec3 Fs=F0+(1.-F0)*pow(1.-max(dot(H,V),0.),5.); c=mix(c,c*.45,ME); c+=min(Fs*D*G,vec3(1.4))*max(nl,0.)*uKey*sh*.9;
   vec3 Fe=F0+(max(vec3(1.-RO),F0)-F0)*pow(1.-nv,5.); c+=mix(skyAt(max(dot(R,up),-.05)),mix(uSk[1],uSk[2],.5),RO)*Fe*(1.-RO*.6)*mix(.35,1.,sh)*(1.-uSpace*.7);
   float wr=UGR>0.?UGR:length(w), ug=smoothstep(945.,720.,wr); if(ug>0.)c+=(al+.12)*vec3(1.,.42,.22)*ug*(.32+.55*smoothstep(-.12,-.08,-dot(N,w/wr)-.05));
-  vec3 e=lamps(al,N,w,V,RO); c+=e*(1.-clamp(c,0.,1.)*.72); c=min(c,vec3(1.)); // energy adds to dark places more than bright ones
+  vec3 e=lamps(al,N,w,V,RO); c+=e*(1.-clamp(c,0.,1.)*.72); c=min(c,vec3(.84))+.16*(1.-exp(-max(c-.84,vec3(0.))/.16)); /* highlights ease off, so white things keep their shape */ // energy adds to dark places more than bright ones
   return mix(c,RF.rgb,RF.a); }
 `;
 // color: GLSL body that sets `vec3 col` (albedo), may edit N, RO (roughness), ME (metal), RF (reflection), set glow (0..1 = unlit), hdr (how far it shines past white) and edge (outline strength)
