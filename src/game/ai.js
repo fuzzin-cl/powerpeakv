@@ -34,7 +34,7 @@ export class AI {
     if (r < .66) { this.t = 1.5; return 'rush'; } if (r < .80) return 'blast'; if (r < .86 && k > 30) { this.t = .7 + R() * 1.6; return 'disc'; } if (r < .93 && k > 40 && f.tier > 1) { this.t = 1; return 'beam'; } return r < .96 ? 'back' : 'strafe';
   }
   threat(d) { // something worth reacting to, once per attack
-    const f = this.f, G = f.G, t = f.target; if (t.act && (t.act.n === 'punch' || t.act.n === 'smash') && d < 15 && !t.act.hit) return t.act; if (t.act?.n === 'slash' && d < 50 && !t.act.hit) return t.act; if (isBeam(t.act) && t.act.go && _a.copy(f.p).sub(t.p).normalize().dot(t.aim) > .97) return t.act;
+    const f = this.f, G = f.G, t = f.target; if (t.act && (t.act.n === 'punch' || t.act.n === 'smash') && d < 15 && !t.act.hit) return t.act; if (t.act?.n === 'lunge' && d < 18 && !t.act.hit) return t.act; if (t.act?.n === 'slash' && d < 50 && !t.act.hit) return t.act; if (isBeam(t.act) && t.act.go && _a.copy(f.p).sub(t.p).normalize().dot(t.aim) > .97) return t.act;
     for (const s of G.shots) if (s.own.team !== f.team && !s.hold && !s.open && !s.dead) { _a.copy(f.p).sub(s.m.position); const q = _a.length(); if (s.k === 'ghost') { if (q < 9) return s; continue; } if (q < 55 + s.s * 6 && _a.dot(s.d) / q > .9) return s; } return null;
   }
   spots(o) { const f = this.f, eye = f.chest(new V()), to = o.chest(new V()).sub(eye), d = to.length(); return !unseen(o, f) && d < SIGHT && (d < NEAR || to.dot(f.aim) > d * CONE) && f.G.clear(eye, o); }
@@ -62,7 +62,7 @@ export class AI {
   update(dt) {
     const f = this.f, G = f.G, I = f.in; for (const k of ['dash', 'charge', 'guard', 'punch', 'smash', 'jump', ...NAMES]) I[k] = false; I.move.set(0, 0, 0); if (f.hp <= 0 || G.phase !== 'fight') return;
     if (!this.dummy && G.clash?.has(f)) return; let t = null, bd = 1e9; if (!this.dummy) t = this.look(dt); else for (const o of G.fighters) if (o.team !== f.team && o.hp > 0) { const q = o.p.distanceTo(f.p) * (o === f.target ? .7 : 1); if (q < bd) { bd = q; t = o; } } if (this.dummy) { f.target = t; if (!t || G.clash?.has(f)) return; }
-    if (t?.mask && !this.dummy) { if (!(this.fool?.hp > 0) || this.fool.of !== t) { const L = G.ghosts.filter(g => g.of === t); this.fool = L[R() * L.length | 0] || t; } f.target = t = this.fool; } // goes for one of the copies
+    if (t?.mask && !this.dummy) { if (!(this.fool?.hp > 0) || this.fool.of !== t) { const L = G.ghosts.filter(g => g.of === t); this.fool = L[R() * L.length | 0] || t; } const lu = G.ghosts.find(g => g.of === t && g.act && g !== this.lu && g.p.distanceTo(f.p) < 45); if (lu) { this.lu = lu; if (R() < .6) this.fool = lu; } f.target = t = this.fool; } // goes for one of the copies
     if (this.dummy) { if (t.tier !== f.tier) { this.tierT += dt; if (this.tierT > 2.2 && !f.stun && !f.act) { f.setTier(t.tier); this.tierT = 0; } } else this.tierT = 0; // training: stands there, takes hits, heals, walks back if knocked far away
       f.aim.copy(t.p).sub(f.p).normalize(); if (f.stun > 0) { this.idle = 0; return; } this.idle = (this.idle || 0) + dt; f.ki = 100; if (this.idle > 1.6) f.hp = Math.min(HP, f.hp + dt * 900);
       const q = f.p.distanceTo(t.p), air = G.planet.solid(_a.copy(f.p).addScaledVector(f.up, -6)) > 0 && f.p.length() < t.p.length() - 8; if (this.idle > 1.2 && (q > 150 || this.back)) { this.back = q > 45; I.move.copy(f.aim).addScaledVector(f.up, .35 + air).normalize(); I.dash = q > 80; this.hop(dt); } return;
@@ -75,6 +75,7 @@ export class AI {
     const an = ['beam', 'mouth'].find(n => f.kit.s.includes(n)); if (an && isBeam(tb) && !tb.go && tb !== this.seen && d > 22 && f.ki > 25 && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = an; this.t = 2.4; } }
     const th = this.threat(d); if (th && th !== this.seen) { this.seen = th; const r = R(); if (th.k === 'ghost' && r < .4 + this.L.dodge) { I.punch = true; return; } if (f.kit.h === 'ward' && !f.act && ready(f, 'ward') && R() < this.L.guard + this.L.dodge) { I.smash = true; return; } if (r < this.L.dodge) { I.move.crossVectors(to, up).multiplyScalar(this.side); I.vanish = true; return; } if (r < this.L.dodge + this.L.guard) this.g = .35 + R() * .5; }
     if (this.g > 0) { this.g -= dt; if (!f.act) { I.guard = true; return; } }
+    if (f.mask && f.mask !== this.mk) { this.mk = f.mask; if (R() < .75) { this.plan = 'back'; this.t = 1 + R() * 1.6; } } // scatters along with its own copies
     this.t -= dt; if (this.t <= 0 && (!f.act || TECH[this.plan]?.hold)) this.plan = this.pick(d); if (!f.flies && this.plan === 'rush' && f.kit.l === 'fist' && _a.copy(t.p).sub(f.p).dot(up) > 13) this.plan = f.ki > 20 ? this.fit('blast', d) : 'strafe'; const P = this.plan; // out of reach from the ground: shoot instead
     // steer: tangent toward the target, altitude handled apart so it never dives through the planet
     const el = f.p.length(), tl = t.p.length(), tan = _a.copy(to).addScaledVector(up, -to.dot(up)); if (tan.lengthSq() > 1e-4) tan.normalize(); const side = _c.crossVectors(up, tan).multiplyScalar(this.side); let climb = THREE.MathUtils.clamp((tl + (P === 'rush' && d < 60 ? 0 : this.alt || 0) - el) / 22, -1, 1);

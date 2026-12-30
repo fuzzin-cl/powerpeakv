@@ -105,7 +105,7 @@ export function sky() {
     fragmentShader: `varying vec3 vD; uniform vec3 uUp; uniform float uDip; ${GLSL}
 void main(){ vec3 d=normalize(vD); float e=dot(d,uUp)+uDip*.8;
 vec3 c=skyAt(e);
-vec4 q=tri(d*vec3(.42,1.05,.42)+.37,d); /* three flat projections: no pole for the clouds to pinch into */ float ci=q.b*.7+q.r*.3; c=mix(c,mix(uFlat,uGlowC,.35*(1.-uNight)*pow(max(dot(d,uSun),0.),3.)),(1.-.45*uNight)*smoothstep(.60,.63,ci)*smoothstep(.18,.4,e)*smoothstep(.95,.5,e)*.55);
+vec4 q=tri(d*vec3(.42,1.05,.42)+.37,d); /* three flat projections: no pole for the clouds to pinch into */ float ci=q.b*.7+q.r*.3; c=mix(c,mix(uFlat,uGlowC,.35*(1.-uNight)*pow(max(dot(d,uSun),0.),3.)),(1.-.45*uNight)*(uStyle>1.5?smoothstep(.40,.75,ci)*(uStyle>2.5?.22:.7):smoothstep(.60,.63,ci))*smoothstep(.18,.4,e)*smoothstep(.95,.5,e)*.55);
 vec3 s=mix(vec3(.05,.04,.17),vec3(.13,.07,.30),smoothstep(.40,.60,vn(d*3.+4.))); float nb=vn(d*2.6+vn(d*6.)*.8); s=mix(s,vec3(.42,.13,.46),smoothstep(.60,.64,nb)*.6); s=mix(s,vec3(.15,.38,.62),smoothstep(.62,.66,vn(d*2.9+9.+vn(d*7.)*.7))*.55);
 for(int k=0;k<2;k++){ vec3 p=d*(k==0?46.:90.); vec3 i=floor(p); float h=h13(i); if(h>.93){ float r=length(fract(p)-.5); vec3 st=vec3(1.,.95,.88)*step(r,.05+.13*fract(h*77.)); s+=st; c+=st*smoothstep(.45,1.,uNight)*smoothstep(.02,.35,e)*(.55+.45*sin(uTime*2.+h*900.)); } }
 c=mix(c,c*vec3(1.08,.66,.62)+vec3(.10,.01,.05),uDamage*.85); c=mix(c,s,uSpace);
@@ -143,11 +143,11 @@ export const natureMaterial = () => toon({
   fpars: 'varying vec3 vS;', color: `int id=int(vU.x*16.); float n=tri(vL*.055+vS,normalize(vLN)).g; edge=.15; if(distance(vW,cameraPosition)<4.+7.*texture2D(uNoise,gl_FragCoord.xy*.005).g)discard;
 RO=.86; if(id==8){ col=vec3(.52,.36,.34); N=bump(vW,N,tri(vL*vec3(.30,.05,.30),normalize(vLN)).g*.5); } else { vec3 ln=normalize(vLN); vec4 lf=paint(vL*.062+vS,ln); float dab=lf.g*.75+paint(vL*.15-vS,ln).g*.25, cd=distance(vW,cameraPosition);
  // ragged leafy outline close up, and dabs of leaf that break the line between light and shade
- if(id!=5&&1.-abs(dot(normalize(vN),normalize(cameraPosition-vW)))>.60+dab*.55+smoothstep(120.,230.,cd))discard;
- vec3 a=vS.x<.33?vec3(.38,.68,.36):vS.x<.66?vec3(.52,.75,.34):vec3(.30,.60,.42); if(id==13)a=vS.x<.6?vec3(1.,.70,.78):vec3(1.,.80,.60); col=a*(.95+.10*smoothstep(.40,.60,n)); col=mix(col,min(col*vec3(1.20,1.17,1.0)+.02,vec3(1.)),smoothstep(.60,.66,dab)*.75); col=mix(col,col*vec3(.78,.84,.92),smoothstep(.40,.34,dab)*.8); HT=.25; col=mix(col,col*vec3(.70,.74,.86),smoothstep(10.,5.,vL.y)*.6); N=normalize(mix(N,normalize(vW),.12)+uSun*(dab-.5)*1.1); }` });
+ if(id!=5&&1.-abs(dot(normalize(vN),normalize(cameraPosition-vW)))>.60+dab*.55+smoothstep(120.,230.,cd))discard; if(uStyle>.5)dab=mix(.5,dab,.22); // clean leaves: only the outline stays ragged
+ vec3 a=vS.x<.33?vec3(.38,.68,.36):vS.x<.66?vec3(.52,.75,.34):vec3(.30,.60,.42); if(id==13)a=vS.x<.6?vec3(1.,.70,.78):vec3(1.,.80,.60); col=a*(.95+.10*smoothstep(.40,.60,n)); col=mix(col,min(col*vec3(1.20,1.17,1.0)+.02,vec3(1.)),smoothstep(.60,.66,dab)*.75); col=mix(col,col*vec3(.78,.84,.92),smoothstep(.40,.34,dab)*.8); HT=uStyle>2.5?.6:.25; col=mix(col,col*vec3(.70,.74,.86),smoothstep(10.,5.,vL.y)*.6); N=normalize(mix(N,normalize(vW),.12)+uSun*(dab-.5)*1.1); }` });
 export const cloudMaterial = () => toon({
   vpars: 'attribute vec3 aSeed; varying vec3 vS;', vmain: 'vS=aSeed; transformed+=normal*sin(uTime*.4+position.x*.12+aSeed.x*9.)*1.2;', fpars: 'varying vec3 vS;',
-  color: `vec3 up=normalize(vW); float n=tri(vL*.014,normalize(vLN)).r; float k=dot(N,uSun)*.62+dot(N,up)*.45+(n-.5)*.5; col=k>.30?vec3(1.):k>-.02?vec3(.94,.97,1.):k>-.30?vec3(.83,.89,.99):vec3(.74,.80,.96); glow=1.; edge=.05; col=mix(col,col*mix(vec3(.80,.74,.90),uGlowC*1.05,smoothstep(-.3,.6,k)),clamp(1.-uAmb.g,0.,.5)*1.4*(1.-uNight)); col+=lamps(col,N,vW,up,1.)*.6;` });
+  color: `vec3 up=normalize(vW); float n=tri(vL*.014,normalize(vLN)).r; float k=dot(N,uSun)*.62+dot(N,up)*.45+(n-.5)*.5; col=k>.30?vec3(1.):k>-.02?vec3(.94,.97,1.):k>-.30?vec3(.83,.89,.99):vec3(.74,.80,.96); if(uStyle>1.5)col=mix(vec3(.66,.72,.84),vec3(1.,.99,.97),smoothstep(-.6,.7,k)); glow=1.; edge=.05; col=mix(col,col*mix(vec3(.80,.74,.90),uGlowC*1.05,smoothstep(-.3,.6,k)),clamp(1.-uAmb.g,0.,.5)*1.4*(1.-uNight)); col+=lamps(col,N,vW,up,1.)*.6;` });
 export function makeClouds(geos) {
   const g = new THREE.Group(), fields = [], all = []; let s = 5; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
   const lists = geos.map(() => []); const N = 210;

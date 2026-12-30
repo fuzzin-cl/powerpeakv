@@ -6,6 +6,7 @@ import { R0, LAVA_R, CORE_R } from '../world/heightfield.js';
 import { sfx } from './audio.js';
 import { TECH, NAMES, normKit, isBeam } from './tech.js';
 import { castLight, castHeavy, castSpell, stepCast, wardMesh, wardHit, resetMagic, swat, swatLine, unseen } from './magic.js';
+import { plans } from './mirage.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _w = new V(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _m = new THREE.Matrix4(), YN = new V(0, 1, 0);
 // what each form can do: the first is stuck on the ground (fly / dash = run / sprint), the second flies, the third also cruises. Then how hard it hits the world
 const JUMP = 47, GRAV = 105; export const UNLOCK = ['', 'FLIGHT UNLOCKED', 'CRUISE SPEED UNLOCKED', 'FASTER, STRONGER', 'FULL POWER'];
@@ -175,11 +176,12 @@ export class Fighter {
     if (hit >= 0) { const q = o.clone().addScaledVector(d, hit), R = 2.6 + this.tier * 1.1; G.planet.capsule(q.clone().addScaledVector(d, -2), e, R); G.nature(q, R * 2); for (const x of G.planet.solid(e) < 0 ? [q, e] : [q]) { const u = x.clone().normalize(); G.fx.dust(x, R + 1, 4, u); G.fx.rubble(x, u, R, 6, 34); G.fx.spark(x, 10, 55, C.yel, .3); G.fx.heat(x, R * 2.4, .9); } sfx('boom', .1 + k * .2); }
     if (G.cities.slice(o, e, _b.copy(this.up).addScaledVector(d, -this.up.dot(d)).normalize().clone(), a.w + 1)) this.shk(.2); for (let i = 1; i < 4; i++) G.fx.ring(o.clone().addScaledVector(d, i * i * 3), 1.2 + i * (.5 + k), d, i & 1 ? this.pa : this.pb, .25); G.fx.glint(o, 2 + k * 4, this.pa, .2); sfx('ray'); this.shk(.15 + k * .35); this.kick = _c.copy(d).multiplyScalar(-4 - 14 * k).clone();
   }
-  split() { // copies all around, and nobody can tell which spot you took
+  split() { // copies burst out all around and scatter, and nobody can tell which spot you took
     this.unveil(); const G = this.G, me = G.fighters.indexOf(this), n = 5 + (this.tier > 2 ? 1 : 0), R = 8 + this.tier * 2, u = this.up.clone(), t = this.target?.hp > 0 ? this.target : null, x = _a.copy(this.aim).addScaledVector(u, -this.aim.dot(u)); if (x.lengthSq() < .01) x.copy(this.f); const ax = x.normalize().clone(), spots = [this.p.clone()], a0 = Math.random() * 6;
     for (let i = 0; i < n; i++) { const p = this.p.clone().addScaledVector(ax.clone().applyAxisAngle(u, a0 + i * 6.283 / n), R * (.8 + Math.random() * .4)).addScaledVector(u, Math.random() * 3); for (let j = 0; j < 20 && G.planet.solid(p) > -2; j++) p.addScaledVector(u, 2); spots.push(p); }
-    const mine = 1 + (Math.random() * n | 0); this.root.updateMatrixWorld(true); spots.forEach((p, i) => { if (i === mine) return; const y = p.clone().normalize(), z = t ? t.p.clone().sub(p) : this.aim.clone(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < .01) z.copy(ax); z.normalize(); G.ghost(me, i, p, new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(_c.crossVectors(y, z).normalize(), y, z))); });
-    this.puff(this.p); this.p.copy(spots[mine]); this.puff(this.p); this.v.multiplyScalar(.2); this.inv = .35; this.hid = .05; this.cd = .35; this.mask = G.time + 5; sfx('vanish', 0, this.p);
+    const mine = 1 + (Math.random() * n | 0), ids = spots.map((p, i) => i).filter(i => i !== mine), foes = G.fighters.filter(f => f.team !== this.team && f.hp > 0 && !f.mask && !unseen(f, this)).sort((a, b) => a.p.distanceTo(this.p) - b.p.distanceTo(this.p)), foe = G.fighters.indexOf(foes.includes(t) ? t : foes[0]), B = plans(this, ids.map(i => spots[i]), spots[0], foe); this.root.updateMatrixWorld(true);
+    ids.forEach((i, j) => { const p = spots[i], y = p.clone().normalize(), z = t ? t.p.clone().sub(p) : this.aim.clone(); z.addScaledVector(y, -z.dot(y)); if (z.lengthSq() < .01) z.copy(ax); z.normalize(); G.ghost(me, i, p, new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(_c.crossVectors(y, z).normalize(), y, z)), B[j]); });
+    this.puff(this.p); this.p.copy(spots[mine]); this.puff(this.p); this.v.copy(spots[mine]).sub(spots[0]); this.level(this.v).setLength(this.flies ? 60 : 30); /* bolts like the others */ this.inv = .35; this.hid = .05; this.cd = .35; this.mask = G.time + 5; sfx('vanish', 0, this.p);
   }
   reveal() { if (this.mask) { this.mask = 0; this.G.unghost(this.G.fighters.indexOf(this), -1); } }
   selfDestruct() {

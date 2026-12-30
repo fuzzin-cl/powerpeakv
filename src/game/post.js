@@ -38,26 +38,28 @@ export class Post {
     this.r = r; const s = r.getDrawingBufferSize(new THREE.Vector2()); const d = new THREE.DepthTexture(s.x, s.y, THREE.FloatType); this.rt = new THREE.WebGLRenderTarget(s.x, s.y, { samples: 4, depthTexture: d, type: THREE.HalfFloatType });
     const T = type => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type }), px = () => ({ value: new THREE.Vector2() }); this.ldr = T(THREE.UnsignedByteType); this.ao = T(THREE.UnsignedByteType); this.ao2 = T(THREE.UnsignedByteType); this.pz = T(THREE.HalfFloatType); this.sh = T(THREE.UnsignedByteType); this.pz.texture.minFilter = this.pz.texture.magFilter = THREE.NearestFilter; U.uPrev.value = this.ldr.texture; U.uPrevZ.value = this.pz.texture; this.mip = [...Array(MIPS)].map(() => T(THREE.HalfFloatType));
     this.u = { tC: { value: this.rt.texture }, tD: { value: d }, uPx: { value: new THREE.Vector2() }, uRev: { value: r.capabilities.reversedDepthBuffer || r.state?.buffers?.depth?.getReversed?.() ? 1 : 0 }, uT: { value: 0 }, uSpeed: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uInk: { value: 0 }, uSeed: { value: 0 }, uFlash: { value: 0 }, uWet: { value: 0 }, uAb: { value: 0 }, uDark: { value: 0 }, uFov: { value: 1 }, tB: { value: this.mip[0].texture }, tO: { value: this.ao2.texture }, tS: { value: this.sh.texture }, uShaft: { value: new THREE.Vector3() }, uGlow: { value: 1 }, uAO: { value: 1 } }; const D = { tD: this.u.tD, uRev: this.u.uRev, uNF: { value: new THREE.Vector2(.6, 9000) } }, A = () => ({ tA: { value: null }, uPx: px() });
-    this.mA = pass({ ...D, uPx: px(), uTan: px() }, AO); this.mZ = pass({ ...D }, COPYZ); this.mSh = pass({ ...D, uSP: px(), uAsp: { value: 1 } }, SHAFT); this.mAB = pass({ ...D, ...A() }, AOBLUR); this.mAB.uniforms.tA.value = this.ao.texture; this.mBr = pass(A(), BRIGHT); this.mBr.uniforms.tA.value = this.rt.texture; this.mD = pass(A(), DOWN); this.mU = pass({ ...A(), uK: { value: .82 } }, UP, true); this.mS = pass(A(), SMOOTH); this.mS.uniforms.tA.value = this.ldr.texture;
+    this.mA = pass({ ...D, uPx: px(), uTan: px() }, AO); this.mZ = pass({ ...D }, COPYZ); this.mSh = pass({ ...D, uSP: px(), uAsp: { value: 1 } }, SHAFT); this.mAB = pass({ ...D, ...A() }, AOBLUR); this.mAB.uniforms.tA.value = this.ao.texture; this.mBr = pass(A(), BRIGHT); this.mBr.uniforms.tA.value = this.rt.texture; this.mD = pass(A(), DOWN); this.mU = pass({ ...A(), uK: { value: .82 } }, UP, true); this.mS = pass(A(), SMOOTH); this.mS.uniforms.tA.value = this.ldr.texture; this.u.uStyle = U.uStyle; this.u.uGlowC = U.uGlowC;
     this.m = new THREE.ShaderMaterial({
       uniforms: this.u, depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: /*glsl*/`
-varying vec2 v; uniform sampler2D tC,tD,tB,tO,tS; uniform float uGlow,uAO; uniform vec3 uShaft; uniform vec2 uPx,uC; uniform float uRev,uT,uSpeed,uInk,uSeed,uFlash,uWet,uAb,uFov,uDark;
+varying vec2 v; uniform sampler2D tC,tD,tB,tO,tS; uniform float uGlow,uAO,uStyle; uniform vec3 uGlowC; uniform vec3 uShaft; uniform vec2 uPx,uC; uniform float uRev,uT,uSpeed,uInk,uSeed,uFlash,uWet,uAb,uFov,uDark;
 float D(vec2 p){ float d=texture2D(tD,p).r; return uRev>.5?d:1.-d; }
 float ST(vec2 p){ return smoothstep(.028,.044,texture2D(tC,p).a); }
 float h(float n){return fract(sin(n*91.17+uSeed*7.31)*43758.5);} float n1(float x){float i=floor(x),f=fract(x);return mix(h(i),h(i+1.),f*f*(3.-2.*f));}
 void main(){ float asp=uPx.y/uPx.x; vec2 d=v-uC; d.x*=asp; float r=length(d), an=atan(d.y,d.x);
 vec4 s=texture2D(tC,v); vec3 c=s.rgb; if(uAb>0.){ vec2 o=(v-uC)*uAb*.02; c.r=texture2D(tC,v-o).r; c.b=texture2D(tC,v+o).b; }
-float hot=max(c.r,max(c.g,c.b)); c/=max(1.,hot); float px=max(1.,1.25/(uPx.y*1080.)); vec2 o=uPx*px; float z=D(v),a=D(v+vec2(o.x,0.)),b=D(v-vec2(o.x,0.)),e=D(v+vec2(0.,o.y)),f=D(v-vec2(0.,o.y));
+float hot=max(c.r,max(c.g,c.b)); c/=max(1.,hot); float px=max(1.,1.25/(uPx.y*1080.)); if(uStyle>.5&&uStyle<1.5)px*=1.9; if(uStyle>2.5)px*=1.35; vec2 o=uPx*px; float z=D(v),a=D(v+vec2(o.x,0.)),b=D(v-vec2(o.x,0.)),e=D(v+vec2(0.,o.y)),f=D(v-vec2(0.,o.y));
 float k=max(z,1e-7), lap=max(abs(a+b-2.*z),abs(e+f-2.*z))/max(k,min(max(max(a,b),max(e,f)),k*3.)); float pa=uPx.y*px*uFov;
 // a silhouette belongs to whatever is in front, so grass and energy (outline strength 0) never put a dark rim on what is behind them
 float fa=1.,zz=z*.97; if(a>zz)fa*=ST(v+vec2(o.x,0.)); if(b>zz)fa*=ST(v-vec2(o.x,0.)); if(e>zz)fa*=ST(v+vec2(0.,o.y)); if(f>zz)fa*=ST(v-vec2(0.,o.y));
 float sil=smoothstep(.05,.11,lap)*min(1.,s.a*25.)*fa, cr=smoothstep(pa*.9,pa*1.7,lap)*min(1.,s.a); float zf=smoothstep(.00016,.0009,z); float ed=max(sil*mix(.35,1.,zf),cr*zf*.85);
-if(uInk<.5){ float oc=smoothstep(.96,.50,texture2D(tO,v).r)*uAO*(1.-clamp(hot-1.,0.,1.))*mix(.35,1.,min(1.,s.a*25.))*step(s.a,1.2); /* outline strength 2 = gives off its own light, never shaded */ c*=mix(vec3(1.),vec3(.50,.43,.70),oc); c=mix(c,c*vec3(.20,.15,.30),ed*.92);
+if(uInk<.5){ float oc=smoothstep(.96,.50,texture2D(tO,v).r)*uAO*(1.-clamp(hot-1.,0.,1.))*mix(.35,1.,min(1.,s.a*25.))*step(s.a,1.2); /* outline strength 2 = gives off its own light, never shaded */ c*=mix(vec3(1.),uStyle>1.5?vec3(.42,.41,.47):vec3(.50,.43,.70),uStyle>.5&&uStyle<1.5?oc*.6:oc); if(uStyle<.5)c=mix(c,c*vec3(.20,.15,.30),ed*.92); else if(uStyle<1.5)c=mix(c,c*vec3(.05,.03,.09),ed); else if(uStyle>2.5)c=mix(c,c*vec3(.17,.11,.13),ed*mix(.30,1.,smoothstep(.0012,.010,z))); // lighter far away
  if(uDark>0.)c=mix(c,c*vec3(.34,.24,.58)+vec3(.02,.0,.05),uDark*smoothstep(.032,.018,z));
  c=mix(c,vec3(.10,.38,.55)+c*vec3(.25,.45,.45),uWet*.6);
  if(uSpeed>0.){ float q=n1(an*26.+floor(uT*24.)*13.7)*n1(an*61.+floor(uT*24.)*5.1); float l=smoothstep(.62-.24*uSpeed,.68-.24*uSpeed,q+(r-.62)*.55)*smoothstep(.30,.62,r); c=mix(c,vec3(1.),l*.75*min(1.,uSpeed*1.4)); }
  vec3 bl=texture2D(tB,v).rgb*uGlow*mix(1.,.10,clamp((hot-1.)*3.,0.,1.)); // light spills around the source, the painting inside it stays
   bl+=uShaft*texture2D(tS,v).r*(1.-.6*clamp((hot-1.)*3.,0.,1.)); c=1.-(1.-c)*exp(-bl*1.35); float gl=dot(c,vec3(.3,.59,.11)); c=clamp(mix(vec3(gl),c,1.07),0.,1.); c=mix(c,c*c*(3.-2.*c),.20); // glow, then a touch more colour and contrast
+ if(uStyle>.5){ float q=dot(c,vec3(.3,.59,.11)); if(uStyle<1.5){ c=mix(vec3(q),c,1.16); c=mix(c,c*c*(3.-2.*c),.35); }   else if(uStyle>2.5){ c=mix(vec3(q),c,1.04); c=mix(c,c*c*(3.-2.*c),.22); c*=mix(mix(vec3(.95,.98,1.05),vec3(1.04,1.,.94),smoothstep(.15,.8,q)),vec3(1.),clamp((.74-uGlowC.b)/.30,0.,1.)); c*=1.-smoothstep(.55,1.25,r)*.12; }
+  else { c=mix(vec3(q),c,.84); c=mix(c,c*c*(3.-2.*c),.30); c*=mix(vec3(.93,1.,1.06),vec3(1.05,1.,.93),smoothstep(.15,.75,q)); c+=(fract(sin(dot(gl_FragCoord.xy+fract(uT)*61.,vec2(12.9898,78.233)))*43758.5)-.5)*.022; c*=1.-smoothstep(.45,1.2,r)*.22; } c=clamp(c,0.,1.); }
  float vg=smoothstep(.55,1.25,r); c*=1.-vg*.16; c=mix(c,vec3(1.,.97,.90),uFlash);
 } else { // drawn frame: paper, ink, one accent colour
  float L=dot(texture2D(tC,v+vec2(h(floor(v.y*90.))-.5,0.)*uPx*3.).rgb,vec3(.35,.5,.15)); float sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
@@ -74,6 +76,7 @@ gl_FragColor=vec4(c,1.); }` });
   }
   draw(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
   render(sc, cam) {
+    if (U.uStyle.value === 2) { this.u.uInk.value = 0; this.u.uSpeed.value *= .3; } // drawn frames belong to the drawn styles
     const r = this.r, t = Math.tan(cam.fov * Math.PI / 360); this.u.uFov.value = 2 * t; r.setRenderTarget(this.rt); r.render(sc, cam); this.u.uRev.value = cam.reversedDepth ? 1 : 0; const ac = r.autoClear; for (const m of [this.mA, this.mAB, this.mZ, this.mSh]) m.uniforms.uNF.value.set(cam.near, cam.far);
     if (this.u.uInk.value < .5) { // the drawn impact frames use neither
       if (this.fine) { this.mA.uniforms.uTan.value.set(t * cam.aspect, t); this.draw(this.mA, this.ao); this.draw(this.mAB, this.ao2); }
