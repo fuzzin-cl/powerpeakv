@@ -85,7 +85,7 @@ export function sky() {
     fragmentShader: `varying vec3 vD; uniform vec3 uUp; uniform float uDip; ${GLSL}
 void main(){ vec3 d=normalize(vD); float e=dot(d,uUp)+uDip*.8;
 vec3 c=mix(vec3(.99,.93,.82),vec3(.66,.88,.98),smoothstep(-.06,.12,e)); c=mix(c,vec3(.36,.70,.96),smoothstep(.08,.42,e)); c=mix(c,vec3(.16,.45,.88),smoothstep(.35,.95,e));
-vec4 q=texture2D(uNoise,vec2(atan(d.x,d.z)*.6366,e*1.6)); float ci=q.b*.7+q.r*.3; c=mix(c,vec3(1.),smoothstep(.60,.63,ci)*smoothstep(.18,.4,e)*smoothstep(.95,.5,e)*.55);
+vec4 q=tri(d*vec3(.42,1.05,.42)+.37,d); /* three flat projections: no pole for the clouds to pinch into */ float ci=q.b*.7+q.r*.3; c=mix(c,vec3(1.),smoothstep(.60,.63,ci)*smoothstep(.18,.4,e)*smoothstep(.95,.5,e)*.55);
 vec3 s=mix(vec3(.05,.04,.17),vec3(.13,.07,.30),smoothstep(.40,.60,vn(d*3.+4.))); float nb=vn(d*2.6+vn(d*6.)*.8); s=mix(s,vec3(.42,.13,.46),smoothstep(.60,.64,nb)*.6); s=mix(s,vec3(.15,.38,.62),smoothstep(.62,.66,vn(d*2.9+9.+vn(d*7.)*.7))*.55);
 for(int k=0;k<2;k++){ vec3 p=d*(k==0?46.:90.); vec3 i=floor(p); float h=h13(i); if(h>.93){ float r=length(fract(p)-.5); s+=vec3(1.,.95,.88)*step(r,.05+.13*fract(h*77.)); } }
 c=mix(c,c*vec3(1.08,.66,.62)+vec3(.10,.01,.05),uDamage*.85); c=mix(c,s,uSpace);
