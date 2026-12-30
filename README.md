@@ -15,9 +15,23 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 
 5. **Online** (done): rooms with a five-letter code, up to 4 players: versus, together against the computer, two on two, free-for-all
 6. **Looks**: light and nature (done): energy, lava and the sun glow, contact shadows, smooth ink lines, thick wind-blown grass, painted leafy trees
-7. **Techniques** (done): pick four of nine before every match and put them on `Q` `E` `F` `R`. New: mouth blast, full nova, precision finger blast, after images, self destruct. The computer brings a random four
+7. **Lighting** (done): moving time of day with sun, dusk, moon and lit windows, three-step sun shadows, coloured light from beams, spheres and auras, reflections on water and glass, light shafts, physically based roughness, metal and relief for every surface. Settings > Time of day fixes the hour
+8. **Techniques** (done): pick four of nine before every match and put them on `Q` `E` `F` `R`. New: mouth blast, full nova, precision finger blast, after images, self destruct. The computer brings a random four
 
 ![Before and after](screenshots/s6-1-before-after.jpg)
+![Lighting, before and after](screenshots/s7-1-before-after.jpg)
+
+## Start and forms
+Every match starts on foot in the arena: a flat white tile square, 240 m a side, on the grass next to the first city (`Planet.pickArena`, `ARENA` in `heightfield.js`). It is ordinary ground, so it breaks like everything else.
+
+| Form | Gains |
+| --- | --- |
+| 1 Ember | on the ground: run, sprint, jump (also off crater walls) |
+| 2 Kindled | flight, drilling through the ground |
+| 3 Heartflare | cruise speed |
+| 4 Stormcrest, 5 Worldbreaker | faster and stronger |
+
+The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot. Once the planet has broken apart, or deep down a shaft, everyone floats.
 
 ## Online
 On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
@@ -36,6 +50,7 @@ Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 - `game/tech.js` list of techniques, costs, keys. A new one also needs a pose, `use()` and a case in `attacks()` in `fighter.js`.
 - `game/ai.js` opponent brain, `LEVELS` = difficulty.
 - `game/cine.js` transformation scene, `game/clash.js` clashes, `game/doom.js` planet decay + break-up cutaway (`Planet.crack/split/drift` do the real fracturing).
+- `world/light.js` time of day, the three shadow sizes and the eight brightest energy lights; the surface shading itself is `toon()` in `world/toon.js` (`RO` roughness, `ME` metal, `bump()`, `relief()`, `mirror()`).
 - `game/ui.js` menus, `MODES`, settings; `G.start(mode, difficulty)` in `main.js` sets up a match. `game/music.js` score sequencer.
 - `game/foley.js` renders every effect in several takes, in two workers; `game/audio.js` plays them, with simple live versions until they are ready. `/sounds.html` on the dev server compares old and new.
 - `game/post.js` ink outlines, speed lines, drawn impact frames. `public/dbg.js` console test helpers.

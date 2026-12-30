@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { toon } from '../world/toon.js';
 const V = THREE.Vector3, RAD = Math.PI / 180, SEG = 12;
+const ORIGIN = new V(0, 1.56, -.005), FIT = .90; // head bone in these coordinates, and head size: HEAD0 and HEAD in blender/build_fighter.py
 const C = new V(0, 1.735, -.002), R = new V(.117, .127, .124); // skull ellipsoid
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 const hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
@@ -88,8 +89,8 @@ vec4 ribbon(float side,float t,float k){ vec4 q=modelViewMatrix*vec4(hP,1.); flo
   float w=aP0.w*s*uWide*(1.1*pow(max(0.,1.-t),.55)+.03); if(per)w=max(w,-q.z*.0011/projectionMatrix[1][1]*(1.-.5*t)); q.xyz+=S*side*(w+k)+T*k*.7*step(.99,t); return q; }`;
 
 export class Hair {
-  // bone: head bone, at: its rest position, uni: the model's palette / flash / glow uniforms
-  constructor(bone, at, uni) {
+  // bone: head bone, uni: the model's palette / flash / glow uniforms
+  constructor(bone, uni) {
     this.bone = bone; this.u = { uLag: { value: new V() }, uFlut: { value: .006 }, uHT: { value: 0 } }; const inkW = { value: 1 }, push = { value: .1 }, clean = { value: 0 }, wide = { value: 1 }, wideS = { value: 1 }, uniforms = { ...uni, ...this.u, uWide: wide, uInkW: inkW, uPush: push, uClean: clean }, FP = 'varying vec4 vH; varying vec3 vT; uniform vec3 uPal[12]; uniform float uFlash,uGlow,uClean;';
     this.mat = toon({
       side: THREE.DoubleSide, uniforms, vpars: PARS + 'varying vec4 vH; varying vec3 vT;', fpars: FP,
@@ -102,7 +103,7 @@ glow=uGlow*.45; hdr=uGlow*.28*hi; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); g
     // shadows: fewer, wider strands, pushed away from the light so hair does not speckle itself
     this.depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...this.u, uWide: wideS }, vertexShader: PARS + 'void main(){ strand(uv.y); vec4 q=ribbon(uv.x,uv.y,0.); q.z-=1.5; gl_Position=projectionMatrix*q; }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
     this.capMat = toon({ side: THREE.DoubleSide, uniforms: uni, fpars: 'uniform vec3 uPal[12]; uniform float uFlash,uGlow;', color: 'col=uPal[10]*vec3(.46,.42,.58); edge=0.; glow=uGlow*.45; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }' });
-    this.group = new THREE.Group(); this.group.position.copy(at).negate(); bone.add(this.group);
+    this.group = new THREE.Group(); this.group.scale.setScalar(FIT); this.group.position.copy(ORIGIN).multiplyScalar(-FIT); bone.add(this.group);
     for (const k in STYLES) build(k); // all up front, so transforming mid-fight never stalls
     const g = build('hairA'), wp = new V(), lod = (_, __, cam) => { const G = this.a.geometry, d = this.bone.getWorldPosition(wp).distanceTo(cam.position) * Math.tan(cam.fov * RAD / 2), k = Math.min(1, Math.max(.12, 5 / d)); G.instanceCount = Math.ceil(G.userData.n * k); wide.value = 1 / Math.sqrt(k); inkW.value = G.userData.ink; push.value = G.userData.push; clean.value = G.userData.clean; };
     this.a = new THREE.Mesh(g, this.mat); this.o = new THREE.Mesh(g, this.ink); this.cap = new THREE.Mesh(cap(), this.capMat); for (const m of [this.a, this.o, this.cap]) { m.frustumCulled = false; this.group.add(m); }

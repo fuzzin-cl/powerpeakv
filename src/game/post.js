@@ -1,6 +1,7 @@
 // Everything that happens to the picture after the scene is drawn. The scene is HDR: anything above 1 glows.
-//   contact shadows (half size) + glow (a chain of shrinking copies) -> ink outlines, speed lines, impact frames, grade -> smooth edges
+//   contact shadows (half size) + glow (a chain of shrinking copies) + sun shafts (quarter size) -> ink outlines, speed lines, impact frames, grade -> smooth edges
 import * as THREE from 'three';
+import { U } from '../world/toon.js';
 const VS = 'varying vec2 v; void main(){v=uv; gl_Position=vec4(position.xy,0.,1.);}', MIPS = 5;
 const pass = (uniforms, fragmentShader, blend) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, ...(blend ? { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } : {}) });
 // view distance from the depth buffer
@@ -22,6 +23,10 @@ vec4 g(vec2 o){ vec3 c=min(texture2D(tA,v+o*uPx).rgb,vec3(6.)); float m=max(c.r,
 void main(){ vec4 s=g(vec2(-1.))+g(vec2(1.,-1.))+g(vec2(-1.,1.))+g(vec2(1.)); gl_FragColor=vec4(s.rgb/s.w,1.); }`;
 const DOWN = 'varying vec2 v; uniform sampler2D tA; uniform vec2 uPx; vec3 t(float x,float y){return texture2D(tA,v+vec2(x,y)*uPx).rgb;} void main(){ gl_FragColor=vec4(t(0.,0.)*.5+(t(-1.,-1.)+t(1.,-1.)+t(-1.,1.)+t(1.,1.))*.125,1.); }';
 const UP = 'varying vec2 v; uniform sampler2D tA; uniform vec2 uPx; uniform float uK; vec3 t(float x,float y){return texture2D(tA,v+vec2(x,y)*uPx).rgb;} void main(){ gl_FragColor=vec4((t(-1.,0.)+t(1.,0.)+t(0.,-1.)+t(0.,1.))*.1667+(t(-.7,-.7)+t(.7,-.7)+t(-.7,.7)+t(.7,.7))*.0833,1.)*uK; }';
+const COPYZ = `varying vec2 v; ${DEPTH} void main(){ gl_FragColor=vec4(Z(v)); }`; // distance to everything, kept for next frame's reflections
+// open sky near the sun, smeared away from it: whatever stands in between cuts the light into shafts
+const SHAFT = /*glsl*/`varying vec2 v; uniform vec2 uSP; uniform float uAsp; ${DEPTH}
+void main(){ float s=0.,j=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))); for(int i=0;i<28;i++){ float k=(float(i)+j)/28.; vec2 p=mix(v,uSP,k*.92),q=(p-uSP)*vec2(uAsp,1.); if(abs(p.x-.5)<.5&&abs(p.y-.5)<.5)s+=step(6000.,Z(p))*exp(-dot(q,q)*7.)*(1.-k*.45); } gl_FragColor=vec4(s/20.); }`;
 // smooths the stair-steps that the ink lines leave, along the direction of each edge
 const SMOOTH = /*glsl*/`varying vec2 v; uniform sampler2D tA; uniform vec2 uPx; const vec3 W=vec3(.299,.587,.114);
 void main(){ vec4 c=texture2D(tA,v); float a=dot(texture2D(tA,v-uPx).rgb,W),b=dot(texture2D(tA,v+vec2(uPx.x,-uPx.y)).rgb,W),d=dot(texture2D(tA,v+vec2(-uPx.x,uPx.y)).rgb,W),e=dot(texture2D(tA,v+uPx).rgb,W),m=dot(c.rgb,W),lo=min(m,min(min(a,b),min(d,e))),hi=max(m,max(max(a,b),max(d,e)));
@@ -31,12 +36,12 @@ vec3 A=.5*(texture2D(tA,v-q*.16667).rgb+texture2D(tA,v+q*.16667).rgb),B=A*.5+.25
 export class Post {
   constructor(r) {
     this.r = r; const s = r.getDrawingBufferSize(new THREE.Vector2()); const d = new THREE.DepthTexture(s.x, s.y, THREE.FloatType); this.rt = new THREE.WebGLRenderTarget(s.x, s.y, { samples: 4, depthTexture: d, type: THREE.HalfFloatType });
-    const T = type => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type }), px = () => ({ value: new THREE.Vector2() }); this.ldr = T(THREE.UnsignedByteType); this.ao = T(THREE.UnsignedByteType); this.ao2 = T(THREE.UnsignedByteType); this.mip = [...Array(MIPS)].map(() => T(THREE.HalfFloatType));
-    this.u = { tC: { value: this.rt.texture }, tD: { value: d }, uPx: { value: new THREE.Vector2() }, uRev: { value: r.capabilities.reversedDepthBuffer || r.state?.buffers?.depth?.getReversed?.() ? 1 : 0 }, uT: { value: 0 }, uSpeed: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uInk: { value: 0 }, uSeed: { value: 0 }, uFlash: { value: 0 }, uWet: { value: 0 }, uAb: { value: 0 }, uDark: { value: 0 }, uFov: { value: 1 }, tB: { value: this.mip[0].texture }, tO: { value: this.ao2.texture }, uGlow: { value: 1 }, uAO: { value: 1 } }; const D = { tD: this.u.tD, uRev: this.u.uRev, uNF: { value: new THREE.Vector2(.6, 9000) } }, A = () => ({ tA: { value: null }, uPx: px() });
-    this.mA = pass({ ...D, uPx: px(), uTan: px() }, AO); this.mAB = pass({ ...D, ...A() }, AOBLUR); this.mAB.uniforms.tA.value = this.ao.texture; this.mBr = pass(A(), BRIGHT); this.mBr.uniforms.tA.value = this.rt.texture; this.mD = pass(A(), DOWN); this.mU = pass({ ...A(), uK: { value: .82 } }, UP, true); this.mS = pass(A(), SMOOTH); this.mS.uniforms.tA.value = this.ldr.texture;
+    const T = type => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type }), px = () => ({ value: new THREE.Vector2() }); this.ldr = T(THREE.UnsignedByteType); this.ao = T(THREE.UnsignedByteType); this.ao2 = T(THREE.UnsignedByteType); this.pz = T(THREE.HalfFloatType); this.sh = T(THREE.UnsignedByteType); this.pz.texture.minFilter = this.pz.texture.magFilter = THREE.NearestFilter; U.uPrev.value = this.ldr.texture; U.uPrevZ.value = this.pz.texture; this.mip = [...Array(MIPS)].map(() => T(THREE.HalfFloatType));
+    this.u = { tC: { value: this.rt.texture }, tD: { value: d }, uPx: { value: new THREE.Vector2() }, uRev: { value: r.capabilities.reversedDepthBuffer || r.state?.buffers?.depth?.getReversed?.() ? 1 : 0 }, uT: { value: 0 }, uSpeed: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uInk: { value: 0 }, uSeed: { value: 0 }, uFlash: { value: 0 }, uWet: { value: 0 }, uAb: { value: 0 }, uDark: { value: 0 }, uFov: { value: 1 }, tB: { value: this.mip[0].texture }, tO: { value: this.ao2.texture }, tS: { value: this.sh.texture }, uShaft: { value: new THREE.Vector3() }, uGlow: { value: 1 }, uAO: { value: 1 } }; const D = { tD: this.u.tD, uRev: this.u.uRev, uNF: { value: new THREE.Vector2(.6, 9000) } }, A = () => ({ tA: { value: null }, uPx: px() });
+    this.mA = pass({ ...D, uPx: px(), uTan: px() }, AO); this.mZ = pass({ ...D }, COPYZ); this.mSh = pass({ ...D, uSP: px(), uAsp: { value: 1 } }, SHAFT); this.mAB = pass({ ...D, ...A() }, AOBLUR); this.mAB.uniforms.tA.value = this.ao.texture; this.mBr = pass(A(), BRIGHT); this.mBr.uniforms.tA.value = this.rt.texture; this.mD = pass(A(), DOWN); this.mU = pass({ ...A(), uK: { value: .82 } }, UP, true); this.mS = pass(A(), SMOOTH); this.mS.uniforms.tA.value = this.ldr.texture;
     this.m = new THREE.ShaderMaterial({
       uniforms: this.u, depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: /*glsl*/`
-varying vec2 v; uniform sampler2D tC,tD,tB,tO; uniform float uGlow,uAO; uniform vec2 uPx,uC; uniform float uRev,uT,uSpeed,uInk,uSeed,uFlash,uWet,uAb,uFov,uDark;
+varying vec2 v; uniform sampler2D tC,tD,tB,tO,tS; uniform float uGlow,uAO; uniform vec3 uShaft; uniform vec2 uPx,uC; uniform float uRev,uT,uSpeed,uInk,uSeed,uFlash,uWet,uAb,uFov,uDark;
 float D(vec2 p){ float d=texture2D(tD,p).r; return uRev>.5?d:1.-d; }
 float ST(vec2 p){ return smoothstep(.028,.044,texture2D(tC,p).a); }
 float h(float n){return fract(sin(n*91.17+uSeed*7.31)*43758.5);} float n1(float x){float i=floor(x),f=fract(x);return mix(h(i),h(i+1.),f*f*(3.-2.*f));}
@@ -52,7 +57,7 @@ if(uInk<.5){ float oc=smoothstep(.96,.50,texture2D(tO,v).r)*uAO*(1.-clamp(hot-1.
  c=mix(c,vec3(.10,.38,.55)+c*vec3(.25,.45,.45),uWet*.6);
  if(uSpeed>0.){ float q=n1(an*26.+floor(uT*24.)*13.7)*n1(an*61.+floor(uT*24.)*5.1); float l=smoothstep(.62-.24*uSpeed,.68-.24*uSpeed,q+(r-.62)*.55)*smoothstep(.30,.62,r); c=mix(c,vec3(1.),l*.75*min(1.,uSpeed*1.4)); }
  vec3 bl=texture2D(tB,v).rgb*uGlow*mix(1.,.10,clamp((hot-1.)*3.,0.,1.)); // light spills around the source, the painting inside it stays
-  c=1.-(1.-c)*exp(-bl*1.35); float gl=dot(c,vec3(.3,.59,.11)); c=clamp(mix(vec3(gl),c,1.07),0.,1.); c=mix(c,c*c*(3.-2.*c),.20); // glow, then a touch more colour and contrast
+  bl+=uShaft*texture2D(tS,v).r*(1.-.6*clamp((hot-1.)*3.,0.,1.)); c=1.-(1.-c)*exp(-bl*1.35); float gl=dot(c,vec3(.3,.59,.11)); c=clamp(mix(vec3(gl),c,1.07),0.,1.); c=mix(c,c*c*(3.-2.*c),.20); // glow, then a touch more colour and contrast
  float vg=smoothstep(.55,1.25,r); c*=1.-vg*.16; c=mix(c,vec3(1.,.97,.90),uFlash);
 } else { // drawn frame: paper, ink, one accent colour
  float L=dot(texture2D(tC,v+vec2(h(floor(v.y*90.))-.5,0.)*uPx*3.).rgb,vec3(.35,.5,.15)); float sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
@@ -61,19 +66,23 @@ if(uInk<.5){ float oc=smoothstep(.96,.50,texture2D(tO,v).r)*uAO*(1.-clamp(hot-1.
  bool inv=mod(uInk,2.)<.5; vec3 pap=vec3(.99,.96,.90),blk=vec3(.07,.04,.10); vec3 acc=uInk<1.5?vec3(1.,.22,.42):uInk<2.5?vec3(.15,.85,1.):vec3(1.,.62,.12);
  float t=clamp(max(ink*step(r,9.),ray),0.,1.); if(ray>.5)t=1.-step(.5,ink)*.0; if(inv)t=1.-t; c=mix(pap,blk,t); c=mix(c,inv?pap:blk,ring); if(r<.13+.07*n1(an*14.)&&ink<.5)c=inv?acc:pap; if(sat>.62&&L>.42&&ray<.5)c=acc; }
 gl_FragColor=vec4(c,1.); }` });
-    this.sc = new THREE.Scene(); const q = this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.sc.add(q); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.size();
+    this.sp = new THREE.Vector3(); this.fw = new THREE.Vector3(); this.sc = new THREE.Scene(); const q = this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.sc.add(q); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.size();
   }
   size() {
-    const s = this.r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(2, s.x >> 1), h = Math.max(2, s.y >> 1); this.rt.setSize(s.x, s.y); this.ldr.setSize(s.x, s.y); this.ao.setSize(w, h); this.ao2.setSize(w, h); this.mip.forEach((m, i) => m.setSize(Math.max(2, w >> i), Math.max(2, h >> i)));
+    const s = this.r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(2, s.x >> 1), h = Math.max(2, s.y >> 1); this.rt.setSize(s.x, s.y); this.ldr.setSize(s.x, s.y); this.ao.setSize(w, h); this.ao2.setSize(w, h); this.pz.setSize(w, h); this.sh.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); this.mip.forEach((m, i) => m.setSize(Math.max(2, w >> i), Math.max(2, h >> i)));
     this.u.uPx.value.set(1 / s.x, 1 / s.y); this.mS.uniforms.uPx.value.set(1 / s.x, 1 / s.y); this.mBr.uniforms.uPx.value.set(1 / s.x, 1 / s.y); this.mA.uniforms.uPx.value.set(1 / w, 1 / h); this.mAB.uniforms.uPx.value.set(1 / w, 1 / h);
   }
   draw(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
   render(sc, cam) {
-    const r = this.r, t = Math.tan(cam.fov * Math.PI / 360); this.u.uFov.value = 2 * t; r.setRenderTarget(this.rt); r.render(sc, cam); this.u.uRev.value = cam.reversedDepth ? 1 : 0; const ac = r.autoClear;
+    const r = this.r, t = Math.tan(cam.fov * Math.PI / 360); this.u.uFov.value = 2 * t; r.setRenderTarget(this.rt); r.render(sc, cam); this.u.uRev.value = cam.reversedDepth ? 1 : 0; const ac = r.autoClear; for (const m of [this.mA, this.mAB, this.mZ, this.mSh]) m.uniforms.uNF.value.set(cam.near, cam.far);
     if (this.u.uInk.value < .5) { // the drawn impact frames use neither
-      this.mA.uniforms.uTan.value.set(t * cam.aspect, t); this.mA.uniforms.uNF.value.set(cam.near, cam.far); this.draw(this.mA, this.ao); this.draw(this.mAB, this.ao2);
+      this.mA.uniforms.uTan.value.set(t * cam.aspect, t);  this.draw(this.mA, this.ao); this.draw(this.mAB, this.ao2);
       const M = this.mip, step = (m, a, b) => { m.uniforms.tA.value = a.texture; m.uniforms.uPx.value.set(1 / a.width, 1 / a.height); this.draw(m, b); }; this.draw(this.mBr, M[0]); for (let i = 1; i < MIPS; i++) step(this.mD, M[i - 1], M[i]); r.autoClear = false; for (let i = MIPS - 1; i > 0; i--) step(this.mU, M[i], M[i - 1]); r.autoClear = ac;
     }
+    // the sun in the frame, or just outside it, sends shafts of light
+    const S = U.uSun.value, p = this.sp.copy(cam.position).addScaledVector(S, 1000).project(cam), f = S.dot(cam.getWorldDirection(this.fw)), k = f <= .05 ? 0 : (1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(p.x), Math.abs(p.y)), 1, 1.7)) * U.uKeyK.value * (1 - U.uSpace.value * .8) * (.34 + .8 * Math.max(0, 1 - U.uAmb.value.y) * (1 - U.uNight.value));
+    if (k > .01 && this.u.uInk.value < .5) { this.mSh.uniforms.uSP.value.set(p.x * .5 + .5, p.y * .5 + .5); this.mSh.uniforms.uAsp.value = cam.aspect; this.draw(this.mSh, this.sh); } this.u.uShaft.value.copy(U.uGlowC.value).multiplyScalar(k);
     this.draw(this.m, this.ldr); this.draw(this.mS, null);
+    this.draw(this.mZ, this.pz); U.uPrevVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); U.uMirror.value = this.u.uInk.value < .5 ? 1 : 0;
   }
 }
