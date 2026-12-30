@@ -28,6 +28,7 @@ import { Trainers, RARITY, wild, dice } from './game/trainers.js';
 import { spill, PRIZE } from './game/loot.js';
 import { price, marked, mate, arena, arenas, hot, PAYS } from './game/stakes.js';
 import { poll, pads, menu, live, noCopies, status } from './game/pads.js';
+import { touch, initTouch } from './game/touch.js';
 import { upAt, onMoon, height, away, moon, sun, pull, placeOrbs, sunGap, SUN_R, MOON_R } from './world/gravity.js';
 import { Moon, Sun, moonMaterial } from './world/orbs.js';
 import { R0, LAVA_R, CORE_R, CITY_R, ARENA, ARENA_D, APRON, arenaDist } from './world/heightfield.js';
@@ -41,7 +42,7 @@ const newCS = () => ({ yaw: 0, pitch: -.12, ref: new V(1, 0, 0), dist: 11, look:
 // one View per person at this computer: their fighter, camera, lock-on and HUD. `me`, `cam`, `cs` and G.me, G.cam, G.cs always belong to the current one (vw).
 // Outside of on() and each() that is the first player. src: 'kb', 'pad0'..'pad3', or 'any' when you play alone
 class View {
-  constructor(i, hud) { this.i = i; this.hud = hud; this.me = null; this.cam = i ? newCam() : cam; this.cs = i ? newCS() : cs; this.src = 'any'; this.post = null; this.wet = 0; this.W = innerWidth; this.x = 0; this.lost = this.veiled = this.watch = null; this.hideT = this.seeT = this.snN = this.hudT = 0; this.snT = this.noT = -99; this.kis = [0, 1, 2, 3, 4, 5, 6].map(i => ({ i, f: null, a: 0, k: 0, x: 0, y: 0, o: 0, see: false, st: 0, sw: 1 })); this.place = ''; this.moonOk = true; this.key = c => { let k = 0; if (this.src === 'any' || this.src === 'kb') k = (c === 'm0' ? mouse[0] : c === 'm2' ? mouse[2] : keys[c]) ? 1 : 0; for (const p of pads) if (this.src === 'any' || this.src === 'pad' + p.i) k = Math.max(k, p.key(c)); return k; }; }
+  constructor(i, hud) { this.i = i; this.hud = hud; this.me = null; this.cam = i ? newCam() : cam; this.cs = i ? newCS() : cs; this.src = 'any'; this.post = null; this.wet = 0; this.W = innerWidth; this.x = 0; this.lost = this.veiled = this.watch = null; this.hideT = this.seeT = this.snN = this.hudT = 0; this.snT = this.noT = -99; this.kis = [0, 1, 2, 3, 4, 5, 6].map(i => ({ i, f: null, a: 0, k: 0, x: 0, y: 0, o: 0, see: false, st: 0, sw: 1 })); this.place = ''; this.moonOk = true; this.key = c => { let k = 0; if (this.src === 'any' || this.src === 'kb') k = (c === 'm0' ? mouse[0] : c === 'm2' ? mouse[2] : keys[c]) ? 1 : 0; for (const p of pads) if (this.src === 'any' || this.src === 'pad' + p.i) k = Math.max(k, p.key(c)); if (!this.i && this.src === 'any') k = Math.max(k, touch.key(c)); return k; }; }
   dom() { const q = s => [...this.hud.querySelectorAll(s)]; this.tags = q('.tag:not(.orb)'); this.posts = q('.tag.orb').map((e, i) => ({ ...SIGNS[i], e })); }
 }
 const views = [new View(0, $('#hud'))]; let vw = views[0], alone = false; // alone: a banner goes to the current view only
@@ -373,7 +374,7 @@ async function boot() {
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; if (post) layout(true); });
 // one press of a key or button, for whoever is the current view. Keyboard and controller both end up here
 function tap(c) {
-  if (!me) return; if (/^Digit[0-5]$/.test(c)) { const t = +c[5]; if (G.phase !== 'fight') ; else if (!G.dummy && !G.manual) banner('', G.mode === 'royale' ? 'Forms are earned: knock somebody out' : 'Forms are earned: fill the pink bar, then press Z', 1600); else if (t !== me.tier && me.hp > 0 && !G.cine && !G.clash) me.setTier(t); }
+  if (!me) return; if (/^Digit[0-5]$/.test(c)) { const t = +c[5]; if (G.phase !== 'fight') ; else if (!G.dummy && !G.manual) banner('', G.mode === 'royale' ? 'Forms are earned: knock somebody out' : 'Forms are earned: fill the pink bar, then ' + (document.body.classList.contains('touch') ? 'tap TRANSFORM' : 'press Z'), 1600); else if (t !== me.tier && me.hp > 0 && !G.cine && !G.clash) me.setTier(t); }
   if (c === 'Tab') lock(); if (c === 'KeyT') me.in.grab = true; if (c === 'KeyZ' && G.mode === 'royale') { if (me.hp > 0 && me.tier < 5) banner('', 'Knock somebody out to take your next form', 1400); } else if (c === 'KeyZ') { if (G.net?.guest) G.net.toHost({ z: 1 }); else me.transform(); } if (c === 'KeyX') me.in.vanish = true; if (c === 'KeyB') sense(); if (c === 'Swap') G.split ? G.sides() : ui.openMap(true); if (c === 'Mash' && G.clash) G.clash.press(me);
 }
 const kbv = () => G.views.find(v => v.src === 'kb' || v.src === 'any'); // who has the keyboard and mouse, if anybody
@@ -381,8 +382,14 @@ const fighting = () => ['fight', 'ready'].includes(G.phase) && !G.paused && !doc
 noCopies(() => !G.split || !G.views.some(v => v.src === 'kb'));
 let padT = 0; function control(dt) { // controllers, every frame, also in menus
   const B = document.body.classList; if ((padT -= dt) < 0) { padT = .15; const s = status(); for (const e of document.querySelectorAll('.padst')) if (e.textContent !== s) e.textContent = s; }
+  if (B.contains('touch')) { // thumbs on the screen
+    if (!fighting()) { if (touch.ptr.size || touch.hits.length) touch.clear(); } else on(G.views[0], () => {
+      const [x, y] = touch.look, k = .0052 * G.set.touch, m = Math.max(1.45, Math.abs(cs.pitch)), hits = touch.hits; touch.look = [0, 0]; touch.hits = []; cs.yaw -= x * k; cs.pitch = THREE.MathUtils.clamp(cs.pitch - y * k, -m, m);
+      for (const c of hits) if (c === 'Pause') ui.pause(); else if (c === 'Map') ui.openMap(true); else tap(c); G.hud.classList.toggle('flies', !!me?.flies);
+    });
+  }
   poll((p, hit) => {
-    if (hit.length || p.move[0] || p.move[1]) { if (!B.contains('pad')) { B.add('pad'); ui.device(); if (!G.split && fighting()) ui.lock(); } } if (hit.includes(9)) { if (B.contains('paused')) { ui.resume(); p.hold(); } else if (fighting()) ui.pause(); return; }
+    if (hit.length || p.move[0] || p.move[1]) { if (!B.contains('pad')) { B.add('pad'); B.remove('touch'); touch.clear(); ui.device(); if (!G.split && fighting()) ui.lock(); } } if (hit.includes(9)) { if (B.contains('paused')) { ui.resume(); p.hold(); } else if (fighting()) ui.pause(); return; }
     if (!fighting()) { p.hold(); if (B.contains('mapping')) { ui.turnMap(p.look[0] * dt * 2.2, -p.look[1] * dt * 2.2); if (hit.includes(8)) return ui.mapBack(); } else if (p.look[1]) { const e = $(B.contains('paused') ? '#pause' : B.contains('results') ? '#res' : B.contains('picking') ? '#kit' : '#menu'); if (e) e.scrollTop += p.look[1] * 900 * dt; } menu(p, hit, () => ui.back()); return; } const v = G.views.find(v => v.src === 'any' || v.src === 'pad' + p.i); if (!v || !p.arm) return;
     on(v, () => { const [x, y] = p.look, k = 3 * G.set.stick * dt; if (x || y) { cs.yaw -= x * Math.abs(x) ** .6 * k; const m = Math.max(1.45, Math.abs(cs.pitch)); cs.pitch = THREE.MathUtils.clamp(cs.pitch - y * Math.abs(y) ** .6 * k * .75 * (G.set.invert ? -1 : 1), -m, m); }
       for (const i of hit) { const c = p.tap(i); if (c) tap(c); if (i === 2 || i === 0) tap('Mash'); } });
@@ -391,6 +398,7 @@ let padT = 0; function control(dt) { // controllers, every frame, also in menus
 addEventListener('gamepadconnected', () => ui?.device()); addEventListener('gamepaddisconnected', e => { pads[e.gamepad.index]?.read(null); ui?.device(); if (ui && fighting() && G.views.some(v => v.src === 'pad' + e.gamepad.index)) { ui.pause(); } });
 addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; if (document.body.classList.contains('pad') && e.isTrusted) { document.body.classList.remove('pad'); ui?.device(); } if (e.code === 'F2') { e.preventDefault(); if (G.split) G.sides(); } const v = kbv(); if (v) on(v, () => { tap(e.code); if (e.code === 'KeyE' || e.code === 'Space') tap('Mash'); if (/^Key[WASD]$/.test(e.code)) { const n = performance.now(); if (cs.tap === e.code && n - cs.tapT < 230) { if (me) me.in.vanish = true; cs.tap = ''; } else cs.tap = e.code; cs.tapT = n; } }); if (e.code === 'KeyH') document.body.classList.toggle('nohelp'); if (['Space', 'Tab', 'AltLeft'].includes(e.code) && ['fight', 'ready'].includes(G.phase) && !G.paused) e.preventDefault(); initAudio(); });
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; for (const k in mouse) mouse[k] = false; });
-addEventListener('mousedown', e => { initAudio(); const v = kbv(); if (document.pointerLockElement) { mouse[e.button] = true; if (v) on(v, () => { tap('Mash'); if (e.button === 1) lock(); }); } else if (me && v && e.isTrusted && e.target === renderer.domElement && ['fight', 'ready'].includes(G.phase)) ui.resume(true); }); addEventListener('mouseup', e => { mouse[e.button] = false; }); addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mousedown', e => { initAudio(); const v = kbv(); if (document.pointerLockElement) { mouse[e.button] = true; if (v) on(v, () => { tap('Mash'); if (e.button === 1) lock(); }); } else if (me && v && e.isTrusted && !document.body.classList.contains('touch') && e.target === renderer.domElement && ['fight', 'ready'].includes(G.phase)) ui.resume(true); }); addEventListener('mouseup', e => { mouse[e.button] = false; }); addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousemove', e => { if (!document.pointerLockElement) return; const v = kbv(); if (v) on(v, () => { cs.yaw -= e.movementX * .0022 * G.set.mouse; const m = Math.max(1.45, Math.abs(cs.pitch)); cs.pitch = THREE.MathUtils.clamp(cs.pitch - e.movementY * .0022 * G.set.mouse, -m, m); }); }); addEventListener('wheel', e => { const v = kbv(); if (v) v.cs.far = THREE.MathUtils.clamp((v.cs.far || 0) + e.deltaY * .01, -4, 30); });
+initTouch({ may: () => !G.split, busy: fighting, change: () => ui?.device(), pause: () => { if (fighting()) ui.pause(); } });
 boot().catch(e => { console.error(e); bar(1, 'ERROR: ' + e.message); });

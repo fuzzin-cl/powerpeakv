@@ -15,7 +15,7 @@ export class Grab extends Clash {
     super(G, a, b, 'grab'); this.k = 1; this.L = 0; this.ang = 0; this.run = 0; this.under = false; this.cut = 0; this.h = level(a.aim.clone(), a.up); if (this.h.lengthSq() < .01) this.h.copy(a.f); this.h.normalize(); this.dir.copy(this.h); this.at = a.p.clone();
     a.gcd = GRAB.cd; b.stun = b.launch = 0; b.guarding = false; for (const f of [a, b]) f.act.rush = true; this.note();
   }
-  note() { const G = this.G, all = G.split && G.views.every(v => this.has(v.me)), key = document.body.classList.contains('pad') ? 'X' : 'E / CLICK'; if (this.ui) G.each(() => { if (this.has(G.me)) G.hud.querySelector('#push').firstChild.data = all ? `${this.b.name}: MASH  ${key}  TO BREAK FREE !` : this.a === G.me ? 'YOU HAVE THEM !' : `BREAK FREE!  MASH  ${key} !`; }); }
+  note() { const G = this.G, all = G.split && G.views.every(v => this.has(v.me)), key = document.body.classList.contains('touch') ? 'TAP FAST' : 'MASH  ' + (document.body.classList.contains('pad') ? 'X' : 'E / CLICK'); if (this.ui) G.each(() => { if (this.has(G.me)) G.hud.querySelector('#push').firstChild.data = all ? `${this.b.name}: ${key}  TO BREAK FREE !` : this.a === G.me ? 'YOU HAVE THEM !' : `BREAK FREE!  ${key} !`; }); }
   press(f = this.G.me) { if (f === this.b) super.press(f); }
   // where the two of them are: the held one goes first on the way down
   place() {
@@ -73,7 +73,7 @@ export class Grab extends Clash {
     }
     this.G.hud.querySelector('#push .bar').style.transform = '';
   }
-  end() { super.end(); for (const v of this.G.views) v.hud.querySelector('#push').firstChild.data = `MASH  ${document.body.classList.contains('pad') ? 'X' : 'E / CLICK'} !`; }
+  end() { super.end(); for (const v of this.G.views) v.hud.querySelector('#push').firstChild.data = document.body.classList.contains('touch') ? 'TAP FAST !' : `MASH  ${document.body.classList.contains('pad') ? 'X' : 'E / CLICK'} !`; }
 }
 export const tell = (G, a, b, x, y) => G.each(() => { if (a === G.me || b === G.me) G.say(a === G.me ? x : y, '', 900); });
 // the reach itself, called while a fighter's act is 'grab'

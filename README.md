@@ -79,6 +79,9 @@ Eight fighters start in Base with only their two basic attacks, either at random
 ## Menus
 The title has a page each for VS and Battle royale (`GROUPS` in `ui.js`), plus Sandbox. Split screen and online rooms show the same two as tabs. The pause menu has a Controls button listing what each player's keys or buttons do.
 
+## Phones and tablets
+On a touch screen the game shows its own controls, in any mode except split screen. The left thumb moves, and pushing it well past the ring sprints or dashes. Dragging anywhere else looks around, also while a button is held, so beams can be aimed. ATTACK, HEAVY and the four techniques sit round the right thumb, with GUARD, VANISH, GRAB, LOCK, JUMP / UP / DOWN, CHARGE and SENSE KI beside them. TRANSFORM appears when the pink bar is full, and a tap on the minimap opens the planet map. Sideways is best; Android goes full screen by itself. Settings has the touch speed. Using a mouse, keyboard or controller hides the buttons again. The code is in `src/game/touch.js`, which sends the same key codes as the keyboard; the layout is the `.touch` rules in `index.html`.
+
 ## Split screen and controllers
 Split screen on the title menu: two players side by side, each on keyboard and mouse or a controller (at least one controller). Versus, together, two on two, free-for-all. Swap sides with the button there or in the pause menu, `F2`, or View on a controller; it is remembered. The planet breaking up, transformations in versus, and clashes between the two players take the whole screen for a moment.
 
