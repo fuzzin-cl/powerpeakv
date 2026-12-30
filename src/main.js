@@ -347,7 +347,7 @@ let padT = 0; function control(dt) { // controllers, every frame, also in menus
   const B = document.body.classList; if ((padT -= dt) < 0) { padT = .15; const s = status(); for (const e of document.querySelectorAll('.padst')) if (e.textContent !== s) e.textContent = s; }
   poll((p, hit) => {
     if (hit.length || p.move[0] || p.move[1]) { if (!B.contains('pad')) { B.add('pad'); ui.device(); if (!G.split && fighting()) ui.lock(); } } if (hit.includes(9)) { if (B.contains('paused')) { ui.resume(); p.hold(); } else if (fighting()) ui.pause(); return; }
-    if (!fighting()) { p.hold(); menu(p, hit, () => ui.back()); return; } const v = G.views.find(v => v.src === 'any' || v.src === 'pad' + p.i); if (!v || !p.arm) return;
+    if (!fighting()) { p.hold(); if (p.look[1]) { const e = $(B.contains('paused') ? '#pause' : B.contains('results') ? '#res' : B.contains('picking') ? '#kit' : '#menu'); if (e) e.scrollTop += p.look[1] * 900 * dt; } menu(p, hit, () => ui.back()); return; } const v = G.views.find(v => v.src === 'any' || v.src === 'pad' + p.i); if (!v || !p.arm) return;
     on(v, () => { const [x, y] = p.look, k = 3 * G.set.stick * dt; if (x || y) { cs.yaw -= x * Math.abs(x) ** .6 * k; const m = Math.max(1.45, Math.abs(cs.pitch)); cs.pitch = THREE.MathUtils.clamp(cs.pitch - y * Math.abs(y) ** .6 * k * .75 * (G.set.invert ? -1 : 1), -m, m); }
       for (const i of hit) { const c = p.tap(i); if (c) tap(c); if (i === 2 || i === 0) tap('Mash'); } });
   });
