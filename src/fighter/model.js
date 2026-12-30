@@ -11,9 +11,9 @@ export const SKINS = {
   third: { skin: '#8f5b3e', shirt: '#20424a', jacket: '#ffcf4a', trim: '#2b2440', pants: '#5b3f8c', sash: '#ff7a3c', boot: '#2f2a44', wrap: '#f4e2c4', scarf: '#ff9a2e', hair: '#5a2f86', streak: '#ff9ad0', eye: '#c98a1c' },
   fourth: { skin: '#f6cfc0', shirt: '#f1ece2', jacket: '#c8443a', trim: '#ffe08a', pants: '#2f4a44', sash: '#3f8f6a', boot: '#3a2a2a', wrap: '#e6d6c4', scarf: '#5fbf7a', hair: '#3f8a5a', streak: '#e8ffb0', eye: '#3a7ad8' },
 };
-// hair shape + colours per form. aura = [inner, outer]
+// hair shape + colours per form. aura = [inner, outer], pow = the same for energy where aura is too pale
 export const FORMS = [
-  { name: 'EMBER', hair: 'hairA', aura: ['#e8fbff', '#8fe4ff'] },
+  { name: 'EMBER', hair: 'hairA', aura: ['#e8fbff', '#8fe4ff'], pow: ['#38e1ff', '#ff4fb0'] },
   { name: 'KINDLED', hair: 'hairA', col: '#d8542e', streak: '#ffd36b', eye: '#ff8a1f', aura: ['#ffd27a', '#ff7a2e'] },
   { name: 'STORMCREST', hair: 'hairB', col: '#19b8c9', streak: '#e9ffff', eye: '#12d3e6', aura: ['#7df3ff', '#2a8dff'] },
   { name: 'HEARTFLARE', hair: 'hairB', col: '#ff4f94', streak: '#ffe08a', eye: '#ff2f86', aura: ['#ffb14d', '#ff2f86'] },
@@ -53,20 +53,23 @@ export function drawFace(c, expr, eye) {
 // ---- poses. Euler degrees per bone, authored as if arms hang straight down; +Z is forward
 const m = (a) => [a[0], -a[1], -a[2]];
 const P = (o) => { const r = {}; for (const k in o) { if (k === 'armU' || k === 'armL' || k === 'legU' || k === 'legL' || k === 'foot' || k === 'hand') { r[k + '_L'] = o[k]; r[k + '_R'] = m(o[k]); } else r[k] = o[k]; } return r; };
+// casting poses come from Skybreaker's rig: s = arm [forward, twist, out], e = elbow, h = leg, k = knee, a = ankle, sp/ch/hd = spine, chest, head
+const CAST = o => { const r = { spine: o.sp || Z0, chest: o.ch || Z0, neck: (o.hd || Z0).map(v => v * .4), head: (o.hd || Z0).map(v => v * .6) }; for (const [S, s] of [['L', 1], ['R', -1]]) { const a = o['s' + S], h = o['h' + S]; r['armU_' + S] = [-a[0], s * a[1], s * a[2]]; r['armL_' + S] = [-o['e' + S], 0, 0]; r['hand_' + S] = [o.open?.includes(S) ? -62 : 0, 0, 0]; r['legU_' + S] = [-h[0], s * h[1], s * h[2]]; r['legL_' + S] = [o['k' + S], 0, 0]; r['foot_' + S] = [o['a' + S] || 0, 0, 0]; } if (o.open) r.open = 1; return r; }, Z0 = [0, 0, 0];
+const BEAM = CAST({ sL: [84, 0, -14], sR: [84, 0, -14], eL: 12, eR: 12, hL: [36, 4, 12], hR: [-16, 6, 14], kL: 62, kR: 24, aL: 20, aR: 36, ch: [8, 0, 0], sp: [6, 0, 0], hd: [-10, 0, 0], open: 'LR' });
 export const POSES = {
   stand: P({ armU: [6, 0, 14], armL: [-22, 0, 0], legU: [-4, 0, 7], legL: [8, 0, 0], foot: [-4, 0, 0], chest: [-3, 0, 0] }),
   idle: P({ hips: [6, -28, 0], chest: [8, 6, 0], head: [-8, 22, 0], armU_L: [-48, 0, 24], armL_L: [-88, 0, -10], armU_R: [-14, 0, -30], armL_R: [-112, 0, 10], legU_L: [-34, 0, 10], legL_L: [46, 0, 0], legU_R: [6, 0, -14], legL_R: [38, 0, 0], foot: [18, 0, 0] }),
   fly: P({ hips: [0, 0, 0], chest: [-10, 0, 0], neck: [-22, 0, 0], head: [-34, 0, 0], armU: [26, 0, 16], armL: [-14, 0, 0], legU_L: [4, 0, 4], legU_R: [-22, 0, -4], legL_L: [10, 0, 0], legL_R: [52, 0, 0], foot: [48, 0, 0] }),
   dash: P({ chest: [-6, 12, 0], neck: [-24, 0, 0], head: [-38, -8, 0], armU_R: [-172, 0, -8], armL_R: [-6, 0, 0], armU_L: [28, 0, 12], armL_L: [-40, 0, 0], legU_L: [6, 0, 3], legU_R: [2, 0, -3], legL_L: [6, 0, 0], legL_R: [22, 0, 0], foot: [58, 0, 0] }),
-  charge: P({ hips: [8, 0, 0], chest: [-14, 0, 0], head: [-16, 0, 0], armU: [18, 0, 44], armL: [-92, 0, 0], legU: [-34, 0, 26], legL: [58, 0, 0], foot: [-14, 0, 0], _hips: -.22 }),
-  blastL: P({ hips: [6, 34, 0], chest: [4, 22, 0], head: [-2, -46, 0], armU_L: [-92, 0, 0], armL_L: [-4, 0, 0], hand_L: [-62, 0, 0], armU_R: [34, 0, -26], armL_R: [-108, 0, 0], legU_L: [-32, 0, 8], legL_L: [30, 0, 0], legU_R: [24, 0, -10], legL_R: [28, 0, 0], foot: [20, 0, 0], open: 1 }),
-  blastR: P({ hips: [6, -34, 0], chest: [4, -22, 0], head: [-2, 46, 0], armU_R: [-92, 0, 0], armL_R: [-4, 0, 0], hand_R: [-62, 0, 0], armU_L: [34, 0, 26], armL_L: [-108, 0, 0], legU_R: [-32, 0, -8], legL_R: [30, 0, 0], legU_L: [24, 0, 10], legL_L: [28, 0, 0], foot: [20, 0, 0], open: 1 }),
-  beamCharge: P({ hips: [10, 62, 0], chest: [2, 16, 0], head: [-4, -70, 0], armU_L: [-88, -58, 0], armL_L: [-6, 0, 0], hand_L: [-60, 0, 0], armU_R: [20, 0, -86], armL_R: [-128, 30, 0], legU_L: [-44, 0, 20], legL_L: [58, 0, 0], legU_R: [10, 0, -30], legL_R: [30, 0, 0], foot: [4, 0, 0], _hips: -.16, open: 1 }),
-  beamFire: P({ hips: [14, 0, 0], chest: [6, 0, 0], head: [-14, 0, 0], armU: [-94, 0, -14], armL: [-8, 0, 0], hand: [-66, 0, 0], legU_L: [-52, 0, 14], legL_L: [54, 0, 0], legU_R: [26, 0, -16], legL_R: [18, 0, 0], foot: [0, 0, 0], open: 1 }),
-  discCharge: P({ hips: [4, -50, 0], chest: [0, -28, 0], head: [-4, 70, 0], armU_R: [-20, 0, -118], armL_R: [-28, 0, 0], armU_L: [-60, 0, 30], armL_L: [-50, 0, 0], legU_L: [-34, 0, 12], legL_L: [40, 0, 0], legU_R: [12, 0, -14], legL_R: [30, 0, 0], open: 1 }),
-  discThrow: P({ hips: [16, 44, 0], chest: [10, 34, 0], head: [-14, -68, 0], armU_R: [-96, 40, 0], armL_R: [-10, 0, 0], armU_L: [50, 0, 34], armL_L: [-50, 0, 0], legU_R: [-30, 0, -8], legL_R: [36, 0, 0], legU_L: [30, 0, 8], legL_L: [20, 0, 0], open: 1 }),
-  orbCharge: P({ hips: [-6, 0, 0], chest: [-14, 0, 0], head: [-22, 0, 0], armU: [-164, 0, 26], armL: [-18, 0, 0], hand: [30, 0, 0], legU: [-10, 0, 12], legL: [24, 0, 0], foot: [30, 0, 0], open: 1 }),
-  orbThrow: P({ hips: [30, 0, 0], chest: [24, 0, 0], head: [-34, 0, 0], armU: [-72, 0, 8], armL: [-6, 0, 0], hand: [-50, 0, 0], legU_L: [-46, 0, 10], legL_L: [50, 0, 0], legU_R: [30, 0, -10], legL_R: [22, 0, 0], foot: [20, 0, 0], open: 1 }),
+  charge: CAST({ sL: [-16, 0, 44], sR: [-16, 0, 44], eL: 74, eR: 74, hL: [14, 14, 22], hR: [8, 14, 22], kL: 34, kR: 40, ch: [-10, 0, 0], hd: [-14, 0, 0], sp: [6, 0, 0] }),
+  blastL: CAST({ sR: [-30, 0, 32], sL: [90, 0, 4], eR: 80, eL: 6, hR: [30, 4, 8], hL: [-12, 6, 10], kR: 50, kL: 26, aR: 24, aL: 34, ch: [0, -26, 0], sp: [0, -14, 0], hd: [0, 34, 0], open: 'L' }),
+  blastR: CAST({ sL: [-30, 0, 32], sR: [90, 0, 4], eL: 80, eR: 6, hL: [30, 4, 8], hR: [-12, 6, 10], kL: 50, kR: 26, aL: 24, aR: 34, ch: [0, 26, 0], sp: [0, 14, 0], hd: [0, -34, 0], open: 'R' }),
+  beamCharge: CAST({ sL: [52, 0, -44], sR: [-22, 0, 16], eL: 78, eR: 92, hL: [58, 10, 14], hR: [-4, 10, 20], kL: 84, kR: 46, aL: 10, aR: 24, sp: [10, -24, 0], ch: [10, -36, 0], hd: [-12, 56, 0], open: 'LR' }), // coiled back, ball held at the hip
+  beamFire: BEAM,
+  discCharge: CAST({ sR: [172, 0, 20], sL: [40, 0, 40], eR: 16, eL: 60, hL: [30, 4, 8], hR: [-10, 6, 10], kL: 54, kR: 22, aL: 24, aR: 34, ch: [-4, -28, 0], sp: [0, -12, 0], hd: [0, 30, 0], open: 'R' }),
+  discThrow: CAST({ sR: [60, 0, -30], sL: [-40, 0, 34], eR: 4, eL: 60, hL: [34, 4, 8], hR: [-18, 6, 10], kL: 50, kR: 18, aL: 24, aR: 36, ch: [14, 40, 0], sp: [6, 18, 0], hd: [-10, -40, 0], open: 'R' }),
+  orbCharge: CAST({ sL: [168, 0, 16], sR: [168, 0, 16], eL: 10, eR: 10, hL: [18, 6, 10], hR: [-6, 6, 12], kL: 40, kR: 26, aL: 30, aR: 36, ch: [-12, 0, 0], sp: [-6, 0, 0], hd: [-20, 0, 0], open: 'LR' }),
+  orbThrow: CAST({ sL: [58, 0, 10], sR: [62, 0, 8], eL: 6, eR: 6, hL: [30, 4, 8], hR: [-24, 6, 10], kL: 40, kR: 20, aL: 30, aR: 40, ch: [26, 0, 0], sp: [16, 0, 0], hd: [-24, 0, 0], open: 'LR' }),
   punchR: P({ hips: [12, 44, 0], chest: [8, 34, 0], head: [-10, -66, 0], armU_R: [-94, 24, 0], armL_R: [-2, 0, 0], armU_L: [22, 0, 26], armL_L: [-124, 0, 0], legU_L: [-46, 0, 8], legL_L: [44, 0, 0], legU_R: [28, 0, -8], legL_R: [20, 0, 0], foot: [14, 0, 0] }),
   punchL: P({ hips: [12, -44, 0], chest: [8, -34, 0], head: [-10, 66, 0], armU_L: [-94, -24, 0], armL_L: [-2, 0, 0], armU_R: [22, 0, -26], armL_R: [-124, 0, 0], legU_R: [-46, 0, -8], legL_R: [44, 0, 0], legU_L: [28, 0, 8], legL_L: [20, 0, 0], foot: [14, 0, 0] }),
   guard: P({ hips: [14, -16, 0], chest: [16, 0, 0], head: [6, 14, 0], armU: [-84, -26, 0], armL: [-108, 0, 0], legU: [-40, 0, 12], legL: [70, 0, 0], foot: [10, 0, 0] }),
@@ -90,12 +93,12 @@ export class Model {
     const bones = oldSk.bones.map(b => { const n = this.b[b.name], p = this.b[b.parent?.name]; n.position.copy(wp[b.name]); if (p) { n.position.sub(wp[b.parent.name]); p.add(n); } else this.inner.add(n); return n; });
     this.inner.position.y = 0; this.hip0 = this.b.hips.position.clone(); this.b.hips.position.set(0, 0, 0); this.off = wp.hips.clone();
     this.pal = PAL.map(k => new THREE.Color(this.skin[k] || '#ffffff')); this.pal[1] = this.pal[0]; this.canvas = faceCanvas(); this.faceTex = new THREE.CanvasTexture(this.canvas); this.faceTex.flipY = false; this.faceTex.anisotropy = 8;
-    this.uni = { uPal: { value: this.pal }, uFace: { value: this.faceTex }, uFlash: { value: 0 }, uGlow: { value: 0 } };
+    this.uni = { uPal: { value: this.pal }, uFace: { value: this.faceTex }, uFlash: { value: 0 }, uGlow: { value: 0 }, uRim: { value: new THREE.Color() }, uRimK: { value: 0 } };
     this.mat = toon({
-      uniforms: this.uni, vpars: 'attribute float aPal; varying float vP;', vmain: 'vP=aPal;', fpars: 'varying float vP; uniform vec3 uPal[12]; uniform sampler2D uFace; uniform float uFlash,uGlow;',
+      uniforms: this.uni, vpars: 'attribute float aPal; varying float vP;', vmain: 'vP=aPal;', fpars: 'varying float vP; uniform vec3 uPal[12],uRim; uniform sampler2D uFace; uniform float uFlash,uGlow,uRimK;',
       color: `int id=int(vP+.5); col=uPal[id]; edge=.35; if(id<2)SH=vec3(.86,.64,.74); if(id==1){ N=normalize(N+normalize(cameraPosition-vW)*.35+normalize(vW)*.25); vec4 t=texture2D(uFace,vU); col=mix(col,t.rgb/max(t.a,.01),t.a); glow=.12+t.a*.45; }
 vec3 V=normalize(cameraPosition-vW); if(id>=10){ float s=dot(N,normalize(uSun+V)); col=mix(col,min(col*1.25+.16,vec3(1.)),step(.86,s)); glow=uGlow*.45; }
-float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
+float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uRimK>0.){ float q=uRimK*smoothstep(.38,.62,1.-dot(N,V)); col=mix(col,uRim,q); glow=max(glow,q); } if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
     this.ink = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.uni, vertexShader: `#include <common>
 #include <skinning_pars_vertex>
 attribute float aPal; varying float vP;

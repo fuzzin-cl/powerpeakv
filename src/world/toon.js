@@ -11,15 +11,25 @@ function noiseTex() { // tiling painterly noise: r soft, g fine, b strokes, a do
   }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+// tiling paint for the power effects. r soft blotches, g brush strokes
+function paintTex() {
+  const n = 512, d = new Uint8Array(n * n * 4); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const lattice = c => { const g = new Float32Array(c * c); for (let i = 0; i < g.length; i++) g[i] = rnd(); return (x, y) => { x *= c; y *= c; const X = Math.floor(x), Y = Math.floor(y); let u = x - X, v = y - Y; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = X % c, b = (X + 1) % c, e = (Y % c) * c, f = ((Y + 1) % c) * c; return (g[e + a] * (1 - u) + g[e + b] * u) * (1 - v) + (g[f + a] * (1 - u) + g[f + b] * u) * v; }; };
+  const A = [4, 9, 19, 40].map(lattice), st = new Float32Array(n * n).fill(.5);
+  for (let k = 0; k < 2600; k++) { const cx = rnd() * n, cy = rnd() * n, a = (rnd() - .5) * .9 + (rnd() < .3 ? 1.2 : 0), L = 10 + rnd() * 26, W = 2 + rnd() * 4.5, v = rnd(), ca = Math.cos(a), sa = Math.sin(a); for (let y = -L | 0; y <= L; y++) for (let x = -L | 0; x <= L; x++) { const p = (x * ca + y * sa) / L, q = (-x * sa + y * ca) / W, e = p * p + q * q; if (e > 1) continue; const i = ((cy + y + n | 0) % n) * n + ((cx + x + n | 0) % n); st[i] += (v - st[i]) * Math.min(1, (1 - e) * 3) * .75; } }
+  for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { let r = 0, a = .5; for (const f of A) { r += f(x / n, y / n) * a; a *= .5; } d[i * 4] = Math.min(255, Math.max(0, ((r / .94 - .5) * 1.9 + .5) * 255)); d[i * 4 + 1] = st[i] * 255; d[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
 export const U = {
-  uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSpace: { value: 0 }, uNoise: { value: noiseTex() },
+  uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSpace: { value: 0 }, uNoise: { value: noiseTex() }, uPaint: { value: paintTex() },
   uFlP: { value: v4(4) }, uFlC: { value: v4(4) }, uHot: { value: v4(12) }, uHeat: { value: new Float32Array(12) }, uRing: { value: v4(4) }, uDamage: { value: 0 }, uHeight: { value: null }, uDry: { value: null }, uSea: { value: 0 },
 };
 export const GLSL = /*glsl*/`
-uniform float uTime,uSpace,uDamage; float UGR=-1.; uniform vec3 uSun; uniform sampler2D uNoise; uniform vec4 uFlP[4]; uniform vec4 uFlC[4];
+uniform float uTime,uSpace,uDamage; float UGR=-1.; uniform vec3 uSun; uniform sampler2D uNoise,uPaint; uniform vec4 uFlP[4]; uniform vec4 uFlC[4];
 float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z);}
 vec4 tri(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(5.));w/=w.x+w.y+w.z;return texture2D(uNoise,p.yz)*w.x+texture2D(uNoise,p.zx)*w.y+texture2D(uNoise,p.xy)*w.z;}
+vec4 paint(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(5.));w/=w.x+w.y+w.z;return texture2D(uPaint,p.yz)*w.x+texture2D(uPaint,p.zx)*w.y+texture2D(uPaint,p.xy)*w.z;}
 vec3 SH=vec3(.56,.55,.84);
 vec3 haze(vec3 c,vec3 w){float d=distance(w,cameraPosition);float a=smoothstep(60.,1700.,d)*.72*(1.-uSpace*.85);return mix(c,mix(vec3(.66,.86,.98),vec3(.80,.88,1.),clamp(a,0.,1.))*mix(vec3(1.),vec3(1.10,.72,.66),uDamage*.85),a);}
 vec3 toon(vec3 al,vec3 N,vec3 w,float sh){
@@ -68,10 +78,10 @@ ${color}
 vec3 c=mix(toon(col,N,vW,sh),col,glow); gl_FragColor=vec4(haze(c,vW),edge); }`,
   });
 }
-// unlit effects: keep the alpha channel untouched since it stores outline strength
-export function fx({ uniforms = {}, vpars = '', vmain = '', fpars = '', frag, add = true, side = THREE.FrontSide, depthWrite = false, depthTest = true }) {
+// unlit effects: keep the alpha channel untouched since it stores outline strength. solid: opaque, cut out with discard, and o.a is its own outline strength
+export function fx({ uniforms = {}, vpars = '', vmain = '', fpars = '', frag, add = true, side = THREE.FrontSide, depthWrite = false, depthTest = true, solid }) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite, depthTest, side, uniforms: { ...U, ...uniforms }, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: add ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    transparent: true, depthWrite: depthWrite || !!solid, depthTest, side, uniforms: { ...U, ...uniforms }, blending: solid ? THREE.NoBlending : THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: add ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: `#include <common>
 varying vec3 vW,vN,vL; varying vec2 vU; uniform float uTime; uniform sampler2D uNoise; ${vpars}
 void main(){ vU=uv; vec3 transformed=position; vec3 nn=normal; ${vmain}

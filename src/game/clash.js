@@ -6,7 +6,7 @@ const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), POSE = ['punc
 export class Clash {
   constructor(G, a, b, type) {
     Object.assign(this, { G, a, b, type, k: 0, t: 0, pt: 0, ht: 0, jt: .5, n: 0 }); a.mash = b.mash = 0; this.mid = a.p.clone().lerp(b.p, .5); this.dir = b.p.clone().sub(a.p).normalize(); this.tier = Math.max(a.tier, b.tier);
-    if (type === 'beam') { this.ball = orbMesh(C.whi, a.col); this.ball.frustumCulled = false; G.scene.add(this.ball); } else for (const f of [a, b]) { f.act = null; f.start('clash', 99, { pose: 'punchR', sharp: 50, aim: true, root: true, shout: true, aura: true }); }
+    if (type === 'beam') { this.ball = orbMesh(a.pa, b.pb, true); this.ball.frustumCulled = false; G.scene.add(this.ball); } else for (const f of [a, b]) { f.act = null; f.start('clash', 99, { pose: 'punchR', sharp: 50, aim: true, root: true, shout: true, aura: true }); }
     G.li = -9; G.impact(this.mid, .14, 1 + (Math.random() * 3 | 0)); G.fx.shell(this.mid, 24 + this.tier * 14, a.col, .5); G.fx.shell(this.mid, 16 + this.tier * 10, b.col, .7); G.shake(.6); sfx('clash'); this.ui = this.has(G.me); if (this.ui) document.body.classList.add('clash');
   }
   has(f) { return f === this.a || f === this.b; }
@@ -25,6 +25,7 @@ export class Clash {
       const pa = a.hand(1, _a).add(a.hand(-1, _b)).multiplyScalar(.5).clone(), pb = b.hand(1, _a).add(b.hand(-1, _b)).multiplyScalar(.5).clone(), d = pb.clone().sub(pa), L = d.length(); d.divideScalar(L); this.dir.copy(d); a.aim.copy(d); b.aim.copy(d).negate(); const q = THREE.MathUtils.clamp(.5 + this.k * .42, .05, .95), jit = 1 + .12 * Math.sin(G.time * 60);
       this.mid.copy(pa).addScaledVector(d, L * q); const wa = Math.min(L * .055, a.T.beam) * (1.15 + this.k * .3), wb = Math.min(L * .055, b.T.beam) * (1.15 - this.k * .3); a.beam.visible = b.beam.visible = true; a.beam.set(pa, d, L * q, wa * jit); b.beam.set(pb, d.negate(), L * (1 - q), wb * jit); const s = Math.min(L * .13, Math.max(a.T.beam, b.T.beam) * .9 + 1.6) * (1 + this.t * .16) * jit; this.L = L; this.ball.position.copy(this.mid); this.ball.scale.setScalar(s);
       G.shake(.22 + this.tier * .06 + this.t * .04, true); G.fx.flash(this.mid, s * 10 + 25, Math.sin(G.time * 40) > 0 ? a.col : b.col, .1, .9); G.fx.spark(this.mid, 3, 50 + s * 5, Math.random() < .5 ? a.col : b.col, .3 + s * .04);
+      if (Math.random() < dt * 24) { const f = Math.random() < .5 ? a : b; f.zap(this.mid, new V().randomDirection(), s * .95, s * 2.1, .12 + s * .025); }
       if (this.pt <= 0) { this.pt = .42; G.fx.ring(this.mid, s * 6 + 8, this.dir, C.whi, .4); G.fx.shell(this.mid, s * 5 + 10, Math.random() < .5 ? a.col : b.col, .4); this.ground(5 + this.tier * 9 * (1 + this.t * .2)); sfx('boom', .3); }
     } else {
       this.jt -= dt; if (this.jt <= 0 && this.tier > 0) { this.jt = .48; a.puff(a.p); b.puff(b.p); const u = _c.copy(this.mid).normalize(), m = _a.randomDirection().cross(u).normalize().multiplyScalar(16 + this.tier * 13).addScaledVector(u, (Math.random() - .4) * 16).add(this.mid); u.copy(m).normalize(); for (let i = 0; i < 20 && G.planet.solid(m) > -6; i++) m.addScaledVector(u, 4); this.mid.copy(m); this.dir.applyAxisAngle(u, (Math.random() - .5) * 2.4); sfx('vanish'); this.ground(4 + this.tier * 6); G.fx.ring(this.mid, 12 + this.tier * 6, u, C.whi, .3); }
