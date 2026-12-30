@@ -16,7 +16,7 @@ export const CYCLE = 420, TIMES = ['Moving', 'Day', 'Golden hour', 'Night'], FIX
 const LAVA = new THREE.Color(1, .42, .14), now = P([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], 0, 0, 0);
 export class Light {
   constructor(scene) {
-    this.t = .10; this.n = 0; this.moon = false; this.S = new V(0, 1, 0); this.list = [];
+    this.t = .10; this.n = 0; this.all = false; /* two cameras: every shadow is redrawn for each */ this.moon = false; this.S = new V(0, 1, 0); this.list = [];
     // sharp around the fighters, medium for the neighbourhood, wide for the landscape. The wider ones refresh less often
     this.sh = [[38, .06, -.00006, 1], [135, .3, -.00016, 2], [520, 1.3, -.0006, 5]].map(([r, nb, b, every]) => { const l = new THREE.DirectionalLight(0xffffff, 1), s = l.shadow; l.castShadow = true; s.mapSize.set(2048, 2048); Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 1700 }); s.normalBias = nb; s.bias = b; s.radius = r < 50 ? 1.6 : 1; s.autoUpdate = false; s.needsUpdate = true; scene.add(l, l.target); return { l, r, every }; });
   }
@@ -33,7 +33,7 @@ export class Light {
     }
     this.aim(S, _t.copy(sun.c).sub(eye).normalize(), sp); const L = U.uSun.value; // up in space the light comes from where the sun really is
     this.n++; _x.set(0, 1, 0).cross(L).normalize(); _y.crossVectors(L, _x);
-    for (const { l, r, every } of this.sh) { if (this.n % every && this.n > 9) continue; const px = 2 * r / l.shadow.mapSize.x; _p.copy(eye).addScaledVector(look, r * .62); _p.addScaledVector(_x, Math.round(_p.dot(_x) / px) * px - _p.dot(_x)).addScaledVector(_y, Math.round(_p.dot(_y) / px) * px - _p.dot(_y)); l.target.position.copy(_p); l.position.copy(_p).addScaledVector(L, 760); l.target.updateMatrixWorld(); l.shadow.needsUpdate = true; }
+    for (const { l, r, every } of this.sh) { if (this.n % every && this.n > 9 && !this.all) continue; const px = 2 * r / l.shadow.mapSize.x; _p.copy(eye).addScaledVector(look, r * .62); _p.addScaledVector(_x, Math.round(_p.dot(_x) / px) * px - _p.dot(_x)).addScaledVector(_y, Math.round(_p.dot(_y) / px) * px - _p.dot(_y)); l.target.position.copy(_p); l.position.copy(_p).addScaledVector(L, 760); l.target.updateMatrixWorld(); l.shadow.needsUpdate = true; }
   }
   aim(a, b, k) { const w = a.angleTo(b), o = U.uSun.value; if (w > 3.1 || w < 1e-4) return o.copy(k < .5 ? a : b); return o.copy(a).multiplyScalar(Math.sin((1 - k) * w)).addScaledVector(b, Math.sin(k * w)).normalize(); }
   // p: one end, q: other end (or none), r: reach, c: colour, k: strength

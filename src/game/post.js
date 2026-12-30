@@ -34,8 +34,8 @@ if(hi-lo<max(.04,hi*.10)){ gl_FragColor=c; return; }
 vec2 q=vec2(-((a+b)-(d+e)),(a+d)-(b+e)); q=clamp(q/(min(abs(q.x),abs(q.y))+max((a+b+d+e)*.03125,.0078)),-8.,8.)*uPx;
 vec3 A=.5*(texture2D(tA,v-q*.16667).rgb+texture2D(tA,v+q*.16667).rgb),B=A*.5+.25*(texture2D(tA,v-q*.5).rgb+texture2D(tA,v+q*.5).rgb); float l=dot(B,W); gl_FragColor=vec4(l<lo||l>hi?A:B,1.); }`;
 export class Post {
-  constructor(r) {
-    this.r = r; const s = r.getDrawingBufferSize(new THREE.Vector2()); const d = new THREE.DepthTexture(s.x, s.y, THREE.FloatType); this.rt = new THREE.WebGLRenderTarget(s.x, s.y, { samples: 4, depthTexture: d, type: THREE.HalfFloatType });
+  constructor(r, div = null) { // div: [left edge, width] in page pixels when it fills only part of the screen
+    this.r = r; this.div = div; this.vp = new THREE.Matrix4(); this.seen = 0; const s = this.px(); const d = new THREE.DepthTexture(s.x, s.y, THREE.FloatType); this.rt = new THREE.WebGLRenderTarget(s.x, s.y, { samples: 4, depthTexture: d, type: THREE.HalfFloatType });
     const T = type => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type }), px = () => ({ value: new THREE.Vector2() }); this.ldr = T(THREE.UnsignedByteType); this.ao = T(THREE.UnsignedByteType); this.ao2 = T(THREE.UnsignedByteType); this.pz = T(THREE.HalfFloatType); this.sh = T(THREE.UnsignedByteType); this.pz.texture.minFilter = this.pz.texture.magFilter = THREE.NearestFilter; U.uPrev.value = this.ldr.texture; U.uPrevZ.value = this.pz.texture; this.mip = [...Array(MIPS)].map(() => T(THREE.HalfFloatType));
     this.u = { tC: { value: this.rt.texture }, tD: { value: d }, uPx: { value: new THREE.Vector2() }, uRev: { value: r.capabilities.reversedDepthBuffer || r.state?.buffers?.depth?.getReversed?.() ? 1 : 0 }, uT: { value: 0 }, uSpeed: { value: 0 }, uC: { value: new THREE.Vector2(.5, .5) }, uInk: { value: 0 }, uSeed: { value: 0 }, uFlash: { value: 0 }, uWet: { value: 0 }, uAb: { value: 0 }, uDark: { value: 0 }, uFov: { value: 1 }, tB: { value: this.mip[0].texture }, tO: { value: this.ao2.texture }, tS: { value: this.sh.texture }, uShaft: { value: new THREE.Vector3() }, uGlow: { value: 1 }, uAO: { value: 1 } }; const D = { tD: this.u.tD, uRev: this.u.uRev, uNF: { value: new THREE.Vector2(.6, 9000) } }, A = () => ({ tA: { value: null }, uPx: px() });
     this.mA = pass({ ...D, uPx: px(), uTan: px() }, AO); this.mZ = pass({ ...D }, COPYZ); this.mSh = pass({ ...D, uSP: px(), uAsp: { value: 1 } }, SHAFT); this.mAB = pass({ ...D, ...A() }, AOBLUR); this.mAB.uniforms.tA.value = this.ao.texture; this.mBr = pass(A(), BRIGHT); this.mBr.uniforms.tA.value = this.rt.texture; this.mD = pass(A(), DOWN); this.mU = pass({ ...A(), uK: { value: .82 } }, UP, true); this.mS = pass(A(), SMOOTH); this.mS.uniforms.tA.value = this.ldr.texture; this.u.uStyle = U.uStyle; this.u.uGlowC = U.uGlowC;
@@ -70,12 +70,14 @@ if(uInk<.5){ float oc=smoothstep(.96,.50,texture2D(tO,v).r)*uAO*(1.-clamp(hot-1.
 gl_FragColor=vec4(c,1.); }` });
     this.fine = true; /* contact shadows, shafts and reflections */ this.sp = new THREE.Vector3(); this.fw = new THREE.Vector3(); this.sc = new THREE.Scene(); const q = this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m); q.frustumCulled = false; this.sc.add(q); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.size();
   }
+  px() { const s = this.r.getDrawingBufferSize(new THREE.Vector2()); if (this.div) s.x = Math.max(2, Math.round(this.div[1] * this.r.getPixelRatio())); return s; }
   size() {
-    const s = this.r.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(2, s.x >> 1), h = Math.max(2, s.y >> 1); this.rt.setSize(s.x, s.y); this.ldr.setSize(s.x, s.y); this.ao.setSize(w, h); this.ao2.setSize(w, h); this.pz.setSize(w, h); this.sh.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); this.mip.forEach((m, i) => m.setSize(Math.max(2, w >> i), Math.max(2, h >> i)));
+    const s = this.px(); if (this.rt.width === s.x && this.rt.height === s.y && this.sized) return; this.sized = true; const w = Math.max(2, s.x >> 1), h = Math.max(2, s.y >> 1); this.rt.setSize(s.x, s.y); this.ldr.setSize(s.x, s.y); this.ao.setSize(w, h); this.ao2.setSize(w, h); this.pz.setSize(w, h); this.sh.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); this.mip.forEach((m, i) => m.setSize(Math.max(2, w >> i), Math.max(2, h >> i)));
     this.u.uPx.value.set(1 / s.x, 1 / s.y); this.mS.uniforms.uPx.value.set(1 / s.x, 1 / s.y); this.mBr.uniforms.uPx.value.set(1 / s.x, 1 / s.y); this.mA.uniforms.uPx.value.set(1 / w, 1 / h); this.mAB.uniforms.uPx.value.set(1 / w, 1 / h);
   }
   draw(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
   render(sc, cam) {
+    U.uPrev.value = this.ldr.texture; U.uPrevZ.value = this.pz.texture; U.uPrevVP.value = this.vp; U.uMirror.value = this.seen; // reflections come from this view's own last frame
     if (U.uStyle.value === 2) { this.u.uInk.value = 0; this.u.uSpeed.value *= .3; } // drawn frames belong to the drawn styles
     const r = this.r, t = Math.tan(cam.fov * Math.PI / 360); this.u.uFov.value = 2 * t; r.setRenderTarget(this.rt); r.render(sc, cam); this.u.uRev.value = cam.reversedDepth ? 1 : 0; const ac = r.autoClear; for (const m of [this.mA, this.mAB, this.mZ, this.mSh]) m.uniforms.uNF.value.set(cam.near, cam.far);
     if (this.u.uInk.value < .5) { // the drawn impact frames use neither
@@ -85,7 +87,7 @@ gl_FragColor=vec4(c,1.); }` });
     // the sun in the frame, or just outside it, sends shafts of light
     const S = U.uSun.value; let p = this.sp.copy(cam.position).addScaledVector(S, 1000).project(cam), f = S.dot(cam.getWorldDirection(this.fw)), k = f <= .05 ? 0 : (1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(p.x), Math.abs(p.y)), 1, 1.7)) * U.uKeyK.value * (1 - U.uSpace.value * .8) * (.34 + .8 * Math.max(0, 1 - U.uAmb.value.y) * (1 - U.uNight.value));
     this.u.uAO.value = this.fine ? this.aoK ??= this.u.uAO.value : 0; if (!this.fine) k = 0; if (k > .01 && this.u.uInk.value < .5) { this.mSh.uniforms.uSP.value.set(p.x * .5 + .5, p.y * .5 + .5); this.mSh.uniforms.uAsp.value = cam.aspect; this.draw(this.mSh, this.sh); } this.u.uShaft.value.copy(U.uGlowC.value).multiplyScalar(k);
-    this.draw(this.m, this.ldr); this.draw(this.mS, null);
-    if (this.fine) this.draw(this.mZ, this.pz); U.uPrevVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); U.uMirror.value = this.fine && this.u.uInk.value < .5 ? 1 : 0;
+    this.draw(this.m, this.ldr); const D = this.div; if (D) { const h = r.domElement.height / r.getPixelRatio(); r.setViewport(D[0], 0, D[1], h); r.setScissor(D[0], 0, D[1], h); r.setScissorTest(true); } this.draw(this.mS, null); if (D) { r.setScissorTest(false); r.setViewport(0, 0, r.domElement.width / r.getPixelRatio(), r.domElement.height / r.getPixelRatio()); }
+    if (this.fine) this.draw(this.mZ, this.pz); this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.seen = this.fine && this.u.uInk.value < .5 ? 1 : 0;
   }
 }
