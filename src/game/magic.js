@@ -6,6 +6,7 @@ import { orbMesh, discMesh, C } from '../fx/effects.js';
 import { HP } from './fighter.js';
 import { sfx } from './audio.js';
 import { TECH, HEAVY, NAMES } from './tech.js';
+import { upAt } from '../world/gravity.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _x = new V(), _m = new THREE.Matrix4(), R = Math.random;
 
 export const zapRange = f => 46 + f.tier * 7;
@@ -45,7 +46,7 @@ const face = (m, d, up) => { _x.crossVectors(up, d); if (_x.lengthSq() < 1e-4) _
 // specters die to anything
 export function swat(G, by, p, r) { let n = 0; for (const o of G.shots) if (o.k === 'ghost' && !o.dead && o.own.team !== by.team && o.m.position.distanceTo(p) < r + o.s) { pop(G, o); n++; } return n; }
 export function swatLine(G, by, a, d, len, r) { for (const o of G.shots) if (o.k === 'ghost' && !o.dead && o.own.team !== by.team) { const k = _a.copy(o.m.position).sub(a).dot(d); if (k > 0 && k < len && _a.copy(a).addScaledVector(d, k).distanceTo(o.m.position) < r + o.s) pop(G, o); } }
-function pop(G, o) { o.dead = true; const p = o.m.position; G.fx.star(p, 3.4, o.own.pa, .18); G.fx.spark(p, 12, 26, C.whi, .28); G.fx.dust(p, 1.4, 4, _b.copy(p).normalize(), PALE); sfx('pop', 0, p); }
+function pop(G, o) { o.dead = true; const p = o.m.position; G.fx.star(p, 3.4, o.own.pa, .18); G.fx.spark(p, 12, 26, C.whi, .28); G.fx.dust(p, 1.4, 4, upAt(p, _b), PALE); sfx('pop', 0, p); }
 const PALE = new THREE.Color(.92, .94, 1);
 
 // ---------------------------------------------------------------- things in flight. true = finished
@@ -53,7 +54,7 @@ export const isSpell = k => k === 'rock' || k === 'web' || k === 'ghost';
 export function stepSpell(G, o, dt) {
   const f = o.own, m = o.m, p = m.position, P = G.planet; o.t += dt; if (o.dead) return true;
   if (o.k === 'rock') {
-    m.rotateOnAxis(o.ax, dt * (o.hold ? 1.2 : 7)); const u = _x.copy(p).normalize();
+    m.rotateOnAxis(o.ax, dt * (o.hold ? 1.2 : 7)); const u = upAt(p, _x);
     if (o.hold) {
       if (f.act?.n !== 'tk' || f.hp <= 0) { o.hold = false; o.t = 0; o.d.copy(u).negate(); o.sp = 45; o.lost = true; return false; }
       const a = (o.i - (Math.min(6, 3 + f.tier) - 1) / 2) * .62 + Math.sin(G.time * 1.6) * .12, e = _a.copy(f.f).addScaledVector(f.up, -f.f.dot(f.up)).normalize(), s = _b.crossVectors(f.up, e); _c.copy(f.p).addScaledVector(f.up, 1 + Math.cos(a) * (5 + o.s * 1.5) + Math.sin(G.time * 3 + o.i) * .4).addScaledVector(e, 3).addScaledVector(s, Math.sin(a) * (6 + o.s * 1.8)); p.lerp(_c, 1 - Math.exp(-7 * dt)); return false;
@@ -63,20 +64,20 @@ export function stepSpell(G, o, dt) {
     if (R() < dt * 30) G.fx.dust(p, o.s * .5, 1, u); let hf = null; if (!o.lost) for (const x of G.fighters) if (x.team !== f.team && x.hp > 0 && !(x.inv > 0)) { const k = THREE.MathUtils.clamp(_a.copy(x.p).sub(p0).dot(o.d), 0, mv); if (_a.copy(p0).addScaledVector(o.d, k).distanceTo(x.p) < o.s + 1.9) { hf = x; break; } }
     const sea = P.seaLevel(p); if (hf || h >= 0 || sea && p.length() < sea || G.cities.hit(p, o.s) || o.t > 5) {
       if (hf) { p.copy(hf.p); if (hf.hurt(f, 24, o.d, { launch: 48 + f.tier * 16, stun: .55 }) === 2) { G.fx.star(p, 5, C.ora, .22); f.stp(.05); hf.shk(.35); } sfx('hit', 0, p); } else if (h >= 0) p.copy(p0).addScaledVector(o.d, h);
-      const U_ = _b.copy(p).normalize().clone(); G.fx.rubble(p.clone(), U_, o.s * 1.3, 12, 34); G.fx.dust(p.clone(), o.s * 1.5, 6, U_); if (o.lost) sfx('hit', 0, p); else { G.explode(p, o.pow, C.ora, false); G.area(p, o.pow + 2, 7, f, undefined, hf); } return true;
+      const U_ = upAt(p); G.fx.rubble(p.clone(), U_, o.s * 1.3, 12, 34); G.fx.dust(p.clone(), o.s * 1.5, 6, U_); if (o.lost) sfx('hit', 0, p); else { G.explode(p, o.pow, C.ora, false); G.area(p, o.pow + 2, 7, f, undefined, hf); } return true;
     } return false;
   }
   if (o.k === 'web') {
     if (!o.open) {
       const mv = o.sp * dt, h = P.raycast(p, o.d, mv + 1); p.addScaledVector(o.d, h >= 0 ? Math.max(0, h - 1) : mv); o.left -= mv; m.rotateY(dt * 9); let hit = h >= 0 || o.left <= 0; for (const x of G.fighters) if (x.team !== f.team && x.hp > 0 && x.p.distanceTo(p) < 5 + mv) { hit = true; p.copy(x.p); break; }
-      if (hit) { o.open = true; o.t = 0; m.quaternion.setFromUnitVectors(_a.set(0, 1, 0), _b.copy(p).normalize()); G.fx.ring(p, o.R * 1.3, _b, f.pa, .4); G.fx.shell(p, o.R * 1.1, f.pb, .35); sfx('web', 1, p); } return o.t > 4;
+      if (hit) { o.open = true; o.t = 0; m.quaternion.setFromUnitVectors(_a.set(0, 1, 0), upAt(p, _b)); G.fx.ring(p, o.R * 1.3, _b, f.pa, .4); G.fx.shell(p, o.R * 1.1, f.pb, .35); sfx('web', 1, p); } return o.t > 4;
     }
     const k = Math.min(1, o.t * 5), end = Math.max(0, (o.t - 5.5) * 3); m.scale.setScalar(Math.max(.05, o.R * (1 - (1 - k) ** 3) * (1 - end))); if (end >= 1) return true;
     for (const x of G.fighters) if (x.team !== f.team && x.hp > 0 && x.p.distanceTo(p) < o.R) { if (!(x.web > 0)) x.strug = 0; x.web = .12; if (x.strug > .95) { x.web = 0; x.strug = 0; x.inv = Math.max(x.inv, .25); G.fx.shell(p, o.R * 1.5, C.whi, .4); G.fx.spark(p, 30, 60, f.pa, .3); for (let i = 0; i < 6; i++) G.fx.arc(p, _a.randomDirection().multiplyScalar(o.R).add(p).clone(), C.whi, .1, .25); sfx('slice', 0, p); x.shk(.4); return true; } if (R() < dt * 10) G.fx.arc(x.p, _a.randomDirection().multiplyScalar(5).add(x.p).clone(), C.whi, .07, .18); } return false;
   }
   // specter: drifts through walls after the nearest enemy it can see
   if (f.hp <= 0 || o.t > 9.5) { pop(G, o); return true; } let t = f.target && f.target.hp > 0 && f.target.team !== f.team && !unseen(f.target, f) ? f.target : null, bd = 1e9; if (!t) for (const x of G.fighters) if (x.team !== f.team && x.hp > 0 && !unseen(x, f)) { const d = x.p.distanceTo(p); if (d < bd) { bd = d; t = x; } }
-  const u = _x.copy(p).normalize().clone(), g = _a.copy(t ? t.p : f.p).sub(p), d = g.length(); g.divideScalar(d || 1); if (t || d > 9) o.d.lerp(g, Math.min(1, dt * (t ? 3 + 70 / (d + 4) : 2))).normalize(); else o.d.applyAxisAngle(u, dt * 2);
+  const u = upAt(p), g = _a.copy(t ? t.p : f.p).sub(p), d = g.length(); g.divideScalar(d || 1); if (t || d > 9) o.d.lerp(g, Math.min(1, dt * (t ? 3 + 70 / (d + 4) : 2))).normalize(); else o.d.applyAxisAngle(u, dt * 2);
   const sp = o.sp * (t ? Math.min(1, .25 + o.t * .9) * (.45 + .55 * Math.max(0, o.d.dot(g))) : .4); p.addScaledVector(o.d, sp * dt).addScaledVector(u, Math.sin(o.t * 5 + o.i * 2) * 5 * dt); face(m, o.d, u); m.scale.setScalar(o.s * Math.min(1, o.t * 4)); if (R() < dt * 9) G.fx.sparks.spawn({ p: p.clone(), v: u.clone().multiplyScalar(-4), s: .16, l: .4, c: f.pa });
   if (t && d < o.s + 2.3) { const q = t.hurt(f, 20, o.d, { stun: .32 }); if (q || t.inv > 0) { if (q === 2) { t.v.multiplyScalar(.35); sfx('ghost', 0, t.p); t.shk(.25); } pop(G, o); return true; } } return false;
 }
@@ -105,7 +106,7 @@ function blink(f) {
   const G = f.G, t = f.locked && f.target && f.target.hp > 0 && !unseen(f.target, f) ? f.target : null, mv = f.in.move, far = 110 + f.tier * 35, go = mv.lengthSq() > .1, from = f.p.clone(), to = new V();
   if (t && t.p.distanceTo(f.p) < far * 1.6 && (!go || _a.copy(mv).normalize().dot(f.aim) > .4)) { _a.copy(t.f).addScaledVector(t.up, -t.f.dot(t.up)); if (_a.lengthSq() < .01) _a.copy(t.p).sub(f.p); _a.normalize(); to.copy(t.p).addScaledVector(_a, -4.6); f.f.copy(_a); f.aim.copy(t.p).sub(to).normalize(); }
   else { const d = _a.copy(go ? mv : f.aim).normalize().clone(); let L = far; if (d.dot(f.aim) > .8) { d.copy(f.aim); const h = G.planet.raycast(f.p, d, far); if (h >= 0) L = Math.max(0, h - 3); } to.copy(f.p).addScaledVector(d, L); }
-  const u = to.clone().normalize(); for (let i = 0; i < 70 && G.planet.solid(to) > -2; i++) to.addScaledVector(u, 2); if (G.planet.solid(to) > -2) to.copy(from);
+  const u = upAt(to); for (let i = 0; i < 70 && G.planet.solid(to) > -2; i++) to.addScaledVector(u, 2); if (G.planet.solid(to) > -2) to.copy(from);
   for (const p of [from, to]) { f.puff(p); G.fx.shell(p, 7, p === to ? f.pa : f.pb, .28); } G.fx.arc(from, to, f.pa, .25, .16); f.p.copy(to); f.v.multiplyScalar(.2); f.web = 0; f.inv = Math.max(f.inv, .25); f.hid = .09; sfx('vanish', 0, f.p);
 }
 function raise(f, a) { // pull something heavy out of the world
