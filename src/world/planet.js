@@ -177,9 +177,10 @@ export class Planet {
     const a = p.clone(), b = q.clone(), dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = dx * dx + dy * dy + dz * dz || 1;
     this.carve({ a, b, R: r, rim: 0, sd: (X, Y, Z) => { X -= a.x; Y -= a.y; Z -= a.z; let t = (X * dx + Y * dy + Z * dz) / L; t = t < 0 ? 0 : t > 1 ? 1 : t; X -= dx * t; Y -= dy * t; Z -= dz * t; return Math.sqrt(X * X + Y * Y + Z * Z) - r; } });
   }
-  slab(p, n, r, th) {
-    const a = p.clone(), m = n.clone();
-    this.carve({ a, R: r, rim: 0, thin: true, sd: (X, Y, Z) => { X -= a.x; Y -= a.y; Z -= a.z; const h = X * m.x + Y * m.y + Z * m.z, q = Math.sqrt(Math.max(0, X * X + Y * Y + Z * Z - h * h)); return Math.max(Math.abs(h) - th, q - r); } });
+  // a flat slot swept from p to e, r to each side. Its walls must stay further apart than a cell is wide corner to corner (th over VOX * .87), or they pinch together into a row of diamonds
+  slab(p, n, r, th, e = p) {
+    const a = p.clone(), b = e.clone(), m = n.clone(), dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = dx * dx + dy * dy + dz * dz || 1;
+    this.carve({ a, b, R: r, rim: 0, thin: true, sd: (X, Y, Z) => { X -= a.x; Y -= a.y; Z -= a.z; let t = (X * dx + Y * dy + Z * dz) / L; t = t < 0 ? 0 : t > 1 ? 1 : t; X -= dx * t; Y -= dy * t; Z -= dz * t; const h = X * m.x + Y * m.y + Z * m.z, q = Math.sqrt(Math.max(0, X * X + Y * Y + Z * Z - h * h)); return Math.max(Math.abs(h) - th, q - r); } });
   }
   boil(op) {
     for (let ch = 0; ch < 2; ch++) {

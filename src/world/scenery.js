@@ -25,7 +25,8 @@ vec3 street(vec2 q,vec3 base,float n,out float paved){
     color: fix(/*glsl*/`
 float r=length(vW); vec3 dir=vW/r; vec2 hb=textureCube(uHeight,dir).rg; float h0=hb.x, alt=r-${R0}., dep=h0-alt, bio=hb.y;
 vec4 n1=tri(vW*.0061,dir), n2=tri(vW*.031,dir), n3=tri(vW*.12,dir); float n=n1.r*.6+n2.g*.4, flat_=dot(N,dir); edge=.05;
-if(dep<2.6+n2.r){
+float skin=dep; if(dep>2.6&&dep<40.){ vec3 e1=normalize(cross(dir,abs(dir.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),e2=cross(dir,e1); vec2 g=vec2(textureCube(uHeight,dir+e1*.004).r,textureCube(uHeight,dir+e2*.004).r)-h0; skin=dep/sqrt(1.+dot(g,g)*.0625); } // how far in from the old surface, not straight down: on a cliff those differ, and the rim of a cut would show as a ragged patch
+if(skin<2.6+n2.r){
   col=turf(n1,n2,bio); col=mix(col,mix(vec3(.96,.84,.56),vec3(.93,.75,.50),smoothstep(.5,.52,n2.b)),smoothstep(.36,.33,bio+(n-.5)*.12));
   float flower=step(.80,n3.a)*step(.60,n1.g)*step(.4,bio); vec3 fc=mix(vec3(1.,.72,.80),vec3(1.,.95,.62),step(.5,n2.r)); col=mix(col,fc,flower*.8*smoothstep(260.,60.,distance(vW,cameraPosition)));
   col*=1.+.09*(step(.54,n3.b)-.5);
@@ -41,7 +42,7 @@ if(dep<2.6+n2.r){
   vec3 s=k<.22?vec3(.85,.56,.38):k<.45?vec3(.72,.42,.33):k<.58?vec3(.93,.70,.48):k<.82?vec3(.60,.36,.36):vec3(.50,.31,.38);
   vec3 bas=mix(vec3(.36,.28,.44),vec3(.28,.22,.38),step(.5,n2.b)); if(k<.2)bas=vec3(.45,.33,.48);
   col=mix(s,bas,smoothstep(95.,125.,b)); col*=1.+.14*(step(.55,n3.b)-.5)+.10*(step(.6,n2.b)-.5);
-  col=mix(col,vec3(.30,.42,.26),smoothstep(4.4,3.8,dep+n3.r)*step(.5,h0));
+  col=mix(col,vec3(.30,.42,.26),smoothstep(4.4,3.8,skin+n3.r)*step(.5,h0));
   float hot=smoothstep(${R0 - 190}.,${LAVA_R}.,r); hot=1.-smoothstep(${LAVA_R}.,${R0 - 190}.,r);
   if(hot>0.){ vec2 c=cells(vW*.028+n1.rgb*.7); float cr=smoothstep(.16*hot+.03,.02,c.y-c.x); vec3 lv=mix(vec3(1.,.36,.10),vec3(1.,.86,.36),smoothstep(.09,.02,c.y-c.x)); col=mix(col,lv,cr); glow=cr*.95; hdr=cr*.6; }
   if(r<${CORE_R + 30}.){ vec2 c=cells(vW*.045+uTime*.05); float e=c.y-c.x; col=e<.07?vec3(1.,1.,.86):e<.2?vec3(1.,.80,.30):mix(vec3(1.,.42,.22),vec3(.93,.20,.46),smoothstep(.35,.36,c.x+.08*sin(uTime*2.))); glow=1.; edge=2.; hdr=e<.2?.6:.12; }
