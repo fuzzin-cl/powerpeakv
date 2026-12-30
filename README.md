@@ -68,9 +68,13 @@ Techniques can be moved between keys by dragging or clicking, on the arts screen
 ## Battle royale
 Eight fighters start in Base with only their two basic attacks, either at random places on the planet or all together in a ring in the big arena (START in the menu, `G.hub`). Last one standing wins. Solo, with split screen, or online with the computer filling up to eight.
 
+- **Duos** (`royale2` in the menus; in play `G.mode` is `royale` with `G.duos` set): four pairs that start side by side. A knockout lifts both of a pair one form, computer allies stay near their partner, and a pair's place is set when its second fighter falls.
 - **Trainers** (`src/game/trainers.js`): 24 of them, each under a beam of light and each knowing one technique. Stand close for a moment to learn it. Common (10), rare (7), epic (5) and legendary (2) versions differ in damage (x1, 1.25, 1.5, 1.9) and in energy and cooldown (100, 85, 70, 50%): the `RARITY` table. The best ones stand on eight small tiled arenas (`Planet.pickPads`). With four techniques, learning waits until you press the key of the one to swap out. Computer fighters give up their weakest, and only for something rarer.
 - **Knockouts** are the only way to change form: each takes you one form higher. There is no pink bar.
 - Sense ki (`B`) reaches further with every form, in all modes: 150 m, 300 m, 500 m, 750 m, 1100 m, everywhere (`RANGE` in `main.js`).
+
+## Menus
+The title has a page each for VS and Battle royale (`GROUPS` in `ui.js`), plus Sandbox. Split screen and online rooms show the same two as tabs. The pause menu has a Controls button listing what each player's keys or buttons do.
 
 ## Split screen and controllers
 Split screen on the title menu: two players side by side, each on keyboard and mouse or a controller (at least one controller). Versus, together, two on two, free-for-all. Swap sides with the button there or in the pause menu, `F2`, or View on a controller; it is remembered. The planet breaking up, transformations in versus, and clashes between the two players take the whole screen for a moment.

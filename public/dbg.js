@@ -49,3 +49,8 @@ window.$pad=(i,{b=[],l=[0,0],r=[0,0]}={})=>{FP[i].axes=[...l,...r];FP[i].buttons
 window.w=ms=>new Promise(r=>setTimeout(r,ms));window.press=async(i,b)=>{$pad(i,{b:[b]});await w(110);$pad(i);await w(110)};
 // into a split screen fight with pretend controllers
 window.$split=async(mode='versus',n=2)=>{document.body.classList.remove('play');$fake(n);$loop();await w(300);document.querySelector('[data-do=split]').click();document.querySelector(`[data-smode=${mode}]`).click();await w(200);document.querySelector('#sgo').click();await press(0,9);document.querySelector('#kgo').click();await w(100);document.querySelector('#kgo').click();await w(2600);return[document.body.className,G.phase,window.ERR,G.views.map(v=>v.me.name+' '+v.src+' '+v.W)]};
+// what the title menu shows right now
+window.$menu=()=>[...document.querySelectorAll('#menu button,#menu h3,#mdesc,#sdesc,#ndesc')].filter(e=>e.offsetParent).map(e=>e.textContent+(e.classList.contains('on')?'*':'')).join(' | ');
+window.$b=t=>{const b=[...document.querySelectorAll('button')].filter(e=>e.offsetParent).find(e=>e.textContent.startsWith(t));if(!b)return 'no '+t;b.click();return $menu()};
+// battle royale summary
+window.$roy=()=>({ph:G.phase,duos:G.duos,comp:G.views[0].hud.querySelector('#comp').textContent,f:G.fighters.map(f=>[f.name,'t'+f.team,Math.round(f.hp),'T'+f.tier,'s'+f.kit.s.length,'k'+f.kills,'#'+f.place,'mate'+Math.round(f.p.distanceTo(G.fighters.find(o=>o!==f&&o.team===f.team)?.p||f.p)),'foe'+Math.round(Math.min(...G.fighters.filter(o=>o.team!==f.team&&o.hp>0).map(o=>o.p.distanceTo(f.p))))].join(' '))});
