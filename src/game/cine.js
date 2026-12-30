@@ -7,7 +7,7 @@ import { HP, UNLOCK } from './fighter.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), CHARGE = 1.25, hold = f => .85 + f.tier * .14;
 export class Cine {
   constructor(G, f, wind, quick) {
-    this.quick = quick; Object.assign(this, { G, f, wind, t: 0, k: 0, fired: false, side: Math.random() < .5 ? -1 : 1 }); f.act = null; f.stun = f.launch = 0; f.v.set(0, 0, 0); f.rage = 0; f.orb.visible = f.beam.visible = f.hd.visible = false; if (!quick) { document.body.classList.add('cine'); sfx('rise'); G.fx.clear(f.p.clone(), 45); G.banner('', ''); }
+    this.quick = quick; Object.assign(this, { G, f, wind, t: 0, k: 0, fired: false, side: Math.random() < .5 ? -1 : 1 }); f.act = null; f.stun = f.launch = 0; f.v.set(0, 0, 0); f.rage = 0; f.orb.visible = f.beam.visible = f.hd.visible = false; if (!quick) { document.body.classList.add('cine'); sfx('rise', 0, f.p); G.fx.clear(f.p.clone(), 45); G.banner('', ''); }
     if (f.target) { f.f.copy(f.target.p).sub(f.p); f.f.addScaledVector(f.up, -f.f.dot(f.up)); if (f.f.lengthSq() < .1) f.f.set(f.up.y, f.up.z, f.up.x).cross(f.up); f.f.normalize(); f.aim.copy(f.f); }
     this.g = G.planet.raycast(f.p, _a.copy(f.up).negate(), 40);
   }

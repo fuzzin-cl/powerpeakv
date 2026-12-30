@@ -3,7 +3,7 @@
 //  - events: every carve, building hit, effect and sound, replayed on their own copy of the same planet
 import * as THREE from 'three';
 import { orbMesh, discMesh, C } from '../fx/effects.js';
-import { sfx, hook, setFar } from './audio.js';
+import { sfx, hook } from './audio.js';
 import { Cine } from './cine.js';
 import { Clash } from './clash.js';
 import { hostRoom, joinHost, newRoom, isHost, forget } from './p2p.js';
@@ -57,7 +57,7 @@ export class Net {
     const ball = G.planet.ball; G.planet.ball = (p, r, m) => { p = p.clone().fromArray(v4(p)); r = r4(r); m = r4(m); if (this.live && !this.mute) this.ev.push(['p.ball', enc(p), r, m]); ball.call(G.planet, p, r, m); }; for (const n of ['capsule', 'slab']) wrap(G.planet, n, 'p.' + n); for (const n of ['blast', 'slice', 'wake']) wrap(G.cities, n, 'c.' + n); for (const n of ['star', 'glint', 'arc', 'column', 'clear', 'dust', 'rubble', 'spark', 'flash', 'fireball', 'shell', 'ring', 'groundRing', 'heat', 'explode']) wrap(G.fx, n, 'f.' + n); wrap(G.fx.sparks, 'spawn', 'sparks'); wrap(G.fx.rocks, 'spawn', 'rocks'); for (const n of ['explode', 'nature', 'impact', 'shake', 'banner', 'ghost', 'unghost']) wrap(G, n, 'g.' + n);
     const c = G.cities, tp = c.topple, sh = c.shatter, cu = c.cutPiece; c.topple = (it, d) => { if (this.live && !this.mute) this.ev.push(['topple', it.id, enc(d)]); this.quiet(() => tp.call(c, it, d)); }; c.shatter = (s, p, n, o, v) => { if (s.id !== undefined) this.rec('shatter', [s.id, n, o, v]); this.quiet(() => sh.call(c, s, p, n, o, v)); }; c.cutPiece = (s, p, a, n, it) => { if (s.id !== undefined) this.rec('cut', [s.id, a, n]); this.quiet(() => cu.call(c, s, p, a, n, it)); };
     for (const [o, n] of [[c, 'update'], [G.doom, 'cut']]) { const f = o[n]; o[n] = (...a) => { this.mute = n === 'cut'; try { return this.quiet(() => f.apply(o, a)); } finally { this.mute = false; } }; } const ko = G.onKO; G.onKO = (f, by) => { this.rec('ko', [G.fighters.indexOf(f), G.fighters.indexOf(by)]); this.quiet(() => ko(f, by)); };
-    hook.sfx = (n, k) => this.rec('sfx', [n, k, this.cur ?? -1]);
+    hook.sfx = (n, k, at) => this.rec('sfx', [n, k, at ? _a.set(at.x, at.y, at.z) : null]);
   }
   tapFighter(f) { if (f.tapped) return; f.tapped = true; const s = f.shk; f.shk = (k, soft) => { this.rec('shk', [this.G.fighters.indexOf(f), k, soft]); this.quiet(() => s.call(f, k, soft)); }; }
   fromGuest(i, m) {
@@ -88,7 +88,7 @@ export class Net {
     const B = n[26], O = n[27], D = n[28]; f.beam.visible = !!B; if (B) f.beam.set(new V().fromArray(B[0]), new V(0, 0, 1).applyQuaternion(_q.fromArray(B[1])), B[2], B[3]); f.orb.visible = !!O; if (O) { f.orb.position.fromArray(O[0]); f.orb.scale.setScalar(O[1]); } f.hd.visible = !!D; if (D) { f.hd.position.fromArray(D[0]); f.hd.quaternion.fromArray(D[1]); f.hd.scale.setScalar(D[2]); }
   }
   shoot(A, B, N, k) {
-    const G = this.G, seen = new Set(), was = new Map(A.o.map(o => [o[0], o])); for (const o of B.o) { const own = G.fighters[o[2]]; if (!own) continue; seen.add(o[0]); let s = this.shots.get(o[0]); if (!s) { const m = (o[1] === 1 ? discMesh : orbMesh)(own.pa, own.pb, o[1] === 2); m.frustumCulled = false; m.position.fromArray(o[3]); m.scale.setScalar(o[4]); G.scene.add(m); G.fx.trail(m, own.pa, own.pb, o[1] === 1 ? .2 : o[1] === 2 ? .85 : .62, o[1] === 2 ? .3 : .22); this.shots.set(o[0], s = { m }); } const p = was.get(o[0]) || o; s.m.position.fromArray(p[3]).lerp(_a.fromArray(o[3]), k); s.m.scale.setScalar(o[4]); if (o[5]) s.m.quaternion.fromArray(o[5]); }
+    const G = this.G, seen = new Set(), was = new Map(A.o.map(o => [o[0], o])); for (const o of B.o) { const own = G.fighters[o[2]]; if (!own) continue; seen.add(o[0]); let s = this.shots.get(o[0]); if (!s) { const m = (o[1] === 1 ? discMesh : orbMesh)(own.pa, own.pb, o[1] === 2); m.frustumCulled = false; m.position.fromArray(o[3]); m.scale.setScalar(o[4]); G.scene.add(m); G.fx.trail(m, own.pa, own.pb, o[1] === 1 ? .2 : o[1] === 2 ? .85 : .62, o[1] === 2 ? .3 : .22); this.shots.set(o[0], s = { m, k: SHOT[o[1]] }); } const p = was.get(o[0]) || o; s.m.position.fromArray(p[3]).lerp(_a.fromArray(o[3]), k); s.m.scale.setScalar(o[4]); if (o[5]) s.m.quaternion.fromArray(o[5]); }
     for (const [id, s] of this.shots) if (!seen.has(id)) { G.scene.remove(s.m); s.m.material.dispose(); this.shots.delete(id); }
   }
   scenes(N, dt) { // transformation close-up and clashes: only their cameras run here
@@ -100,7 +100,7 @@ export class Net {
     const G = this.G, F = G.fighters, a = raw.map(dec), n = k.slice(2), I = G.cities.items, own = (o, L) => L.includes(n) && o[n](...a);
     if (k.startsWith('f.')) return own(G.fx, ['star', 'glint', 'arc', 'column', 'clear', 'dust', 'rubble', 'spark', 'flash', 'fireball', 'shell', 'ring', 'groundRing', 'heat', 'explode']); if (k.startsWith('p.')) return own(G.planet, ['ball', 'capsule', 'slab']); if (k.startsWith('c.')) return own(G.cities, ['blast', 'slice', 'wake']); if (k.startsWith('g.')) return n === 'banner' ? G.say(...a) : own(G, ['explode', 'nature', 'impact', 'shake', 'ghost', 'unghost']);
     switch (k) {
-      case 'sparks': return G.fx.sparks.spawn(a[0]); case 'rocks': return G.fx.rocks.spawn(a[0]); case 'shk': return F[a[0]].shk(a[1], a[2]); case 'sfx': { const f = F[a[2]]; setFar(!!f && f !== G.me && f.p.distanceTo(G.cam.position) > 160); sfx(a[0], a[1]); return setFar(false); }
+      case 'sparks': return G.fx.sparks.spawn(a[0]); case 'rocks': return G.fx.rocks.spawn(a[0]); case 'shk': return F[a[0]].shk(a[1], a[2]); case 'sfx': return sfx(a[0], a[1], a[2] || null);
       case 'topple': if (I[a[0]]?.alive) G.cities.topple(I[a[0]], a[1]); return; case 'shatter': case 'cut': { const it = I[a[0]], s = it && G.cities.take(it); if (!s) return; s.gen = 1; return k === 'cut' ? G.cities.cutPiece(s, s.parts, a[1], a[2], it) : G.cities.shatter(s, s.parts, a[1], a[2], a[3]); }
       case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
     }

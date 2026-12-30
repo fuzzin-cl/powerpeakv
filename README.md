@@ -18,6 +18,8 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 7. **Lighting** (done): moving time of day with sun, dusk, moon and lit windows, three-step sun shadows, coloured light from beams, spheres and auras, reflections on water and glass, light shafts, physically based roughness, metal and relief for every surface. Settings > Time of day fixes the hour
 8. **Techniques** (done): pick four of nine before every match and put them on `Q` `E` `F` `R`. New: mouth blast, full nova, precision finger blast, after images, self destruct. The computer brings a random four
 
+9. **Hearing and sensing** (done): every sound has a side, a distance and whatever stands in between, echoes in tunnels, craters and streets, other fighters' wind, charging and beams, and sense ki on `B`
+
 ![Before and after](screenshots/s6-1-before-after.jpg)
 ![Lighting, before and after](screenshots/s7-1-before-after.jpg)
 
@@ -32,6 +34,9 @@ Every match starts on foot in the arena: a flat white tile square, 240 m a side,
 | 4 Stormcrest, 5 Worldbreaker | faster and stronger |
 
 The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot. Once the planet has broken apart, or deep down a shaft, everyone floats.
+
+## Sense ki
+`B` shows roughly where every opponent is for three seconds, then rests for about four. It works through rock and is not fooled by after images. Each reading is off by up to 25 degrees and never gives a distance; it only adds ABOVE or BELOW. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).
 
 ## Online
 On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
@@ -52,5 +57,5 @@ Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 - `game/cine.js` transformation scene, `game/clash.js` clashes, `game/doom.js` planet decay + break-up cutaway (`Planet.crack/split/drift` do the real fracturing).
 - `world/light.js` time of day, the three shadow sizes and the eight brightest energy lights; the surface shading itself is `toon()` in `world/toon.js` (`RO` roughness, `ME` metal, `bump()`, `relief()`, `mirror()`).
 - `game/ui.js` menus, `MODES`, settings; `G.start(mode, difficulty)` in `main.js` sets up a match. `game/music.js` score sequencer.
-- `game/foley.js` renders every effect in several takes, in two workers; `game/audio.js` plays them, with simple live versions until they are ready. `/sounds.html` on the dev server compares old and new.
+- `game/foley.js` renders every effect in several takes, in two workers; `game/audio.js` plays them, with simple live versions until they are ready. `/sounds.html` on the dev server compares old and new. Sounds in the world need a place: `sfx(name, strength, position)`; without one they come from the fighter being updated (`from`), and `null` plays flat. `hear()` in `main.js` feeds it the camera and the surroundings. `$ears()` in the console shows what it hears.
 - `game/post.js` ink outlines, speed lines, drawn impact frames. `public/dbg.js` console test helpers.
