@@ -49,7 +49,15 @@ function bangs(g, l) { for (const [az, x, len] of l) g.push(guide(az, 40, v(x, .
 
 function temples(g, len) { for (const s of [-1, 1]) g.push(guide(s * 76, 4, v(s * .45, -.75, .12), len, v(-s * .1, -.25, .1), 0, 2), guide(s * 104, 12, v(s * .7, .25, -.75), len * 1.3, v(-s * .1, .15, -.3), 0, 2)); }
 
-export const HALO_F = `uniform vec3 uOC; uniform float uVeil; void main(){ if(uVeil>0.)discard; gl_FragColor=vec4(uOC*1.7,0.); }`; // outline aura, colour only
+export const HALO_F = `uniform vec3 uOC; uniform float uVeil,uMx,uTime; varying vec3 vO;
+float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float ln(vec2 p){ vec2 i=floor(p),f=fract(p); return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+1.),f.x),f.y); }
+float vn(vec2 p){ vec2 f=fract(p); return ln(floor(p)+f*f*(3.-2.*f)); }
+void main(){ if(uVeil>0.)discard; vec3 c=uOC*1.7;
+  if(uMx>.01){ // full ki: energy streams up through the outline, and lightning jumps about in it
+    float n=vn(vO.xy*vec2(5.,2.6)-vec2(0.,uTime*9.))*.65+vn(vO.xy*vec2(11.,6.)-vec2(0.,uTime*17.))*.35; vec3 e=mix(uOC*uOC*.6,uOC*2.2,smoothstep(.36,.56,n));
+    float j=floor(uTime*15.); vec2 w=vO.xy*2.9+vec2(hs(vec2(j,1.)),hs(vec2(j,2.)))*31.; float r=abs(ln(w)*.68+ln(w*3.1)*.32-.5), b=smoothstep(.040,.018,r)*step(.30,vn(vO.xy*.9+j*3.7)); e=mix(e,vec3(3.),b); c=mix(c,e,uMx); }
+  gl_FragColor=vec4(c,0.); }`; // outline aura, colour only. vO: where on the fighter, in metres as seen on screen
 const cache = {};
 function build(name) {
   if (cache[name]) return cache[name]; const S = STYLES[name], G = S.make(), r = rng(97), rows = [], q = new V(), rv = () => new V(r() - .5, r() - .5, r() - .5).multiplyScalar(2);
@@ -109,7 +117,7 @@ col*=mix(vec3(.50,.46,.62),vec3(1.),smoothstep(-.05,.42,t+sd*.12)); col*=.90+.18
 vec3 H=normalize(uSun+V); float th=dot(T,H), sp=sqrt(max(0.,1.-th*th)); float hi=step(.968+.018*fract(sd*13.)+.016*ab*ab,sp)*step(.05,dot(N,H))*smoothstep(.12,.2,t); hi=mix(hi,smoothstep(.90,.915,dot(N,H)+(sd-.5)*.05),uClean); col=mix(col,min(col*1.35+.17,vec3(1.)),hi*.85);
 glow=uGlow*.45; hdr=uGlow*.28*hi; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); } if(uVeil>0.){ if(fract(sd*53.)>.22)discard; col=vec3(.66,.93,1.); glow=1.; edge=0.; hdr=.15; }` });
     this.ink = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...uniforms, uStyle: U.uStyle }, vertexShader: PARS + 'varying float vS; uniform float uInkW,uPush; void main(){ vS=aK.x; strand(uv.y); float z=-(modelViewMatrix*vec4(hP,1.)).z, k=clamp(z*.0016,.010,.09)*uInkW; vec4 q=ribbon(uv.x,uv.y,k*(1.-.85*uv.y*uv.y)); q.xyz+=normalize(q.xyz)*(uPush+k); gl_Position=projectionMatrix*q; }', fragmentShader: 'varying float vS; uniform vec3 uPal[12]; uniform float uVeil,uStyle; void main(){ if(uVeil>0.||uStyle>1.5&&uStyle<2.5)discard; gl_FragColor=vec4((uPal[vS>.5?11:10]*vec3(.20,.15,.26)+vec3(.06,.03,.09))*(uStyle>.5?.4:1.),0.); }' });
-    const halo = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms, vertexShader: PARS + `uniform float uOut,uOW,uTime; void main(){ strand(uv.y); float z=-(modelViewMatrix*vec4(hP,1.)).z, k=max(uOW,z*.0045)*uOut*(.85+.30*sin(hP.y*13.-uTime*8.+hP.x*8.)+.20*sin(hP.y*29.-uTime*14.-hP.z*17.))*(1.-.8*uv.y*uv.y); vec4 q=ribbon(uv.x,uv.y,k); q.xyz+=normalize(q.xyz)*.46; gl_Position=projectionMatrix*q; }`, fragmentShader: HALO_F });
+    const halo = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms, vertexShader: PARS + `varying vec3 vO; uniform float uOut,uOW,uTime,uMx; void main(){ strand(uv.y); float z=-(modelViewMatrix*vec4(hP,1.)).z, k=max(uOW,z*.0045)*uOut*(.85+.30*sin(hP.y*13.-uTime*8.+hP.x*8.)+.20*sin(hP.y*29.-uTime*14.-hP.z*17.))*(1.-.8*uv.y*uv.y)*(1.+uMx*(.8+.2*sin(uTime*7.))); vec4 q=ribbon(uv.x,uv.y,k); vO=q.xyz-modelViewMatrix[3].xyz; { float d=length(q.xyz); q.xyz*=max(d+.46,length(modelViewMatrix[3].xyz)+.6)/d; } gl_Position=projectionMatrix*q; }`, fragmentShader: HALO_F });
     // shadows: fewer, wider strands, pushed away from the light so hair does not speckle itself
     this.depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...this.u, uWide: wideS }, vertexShader: PARS + 'void main(){ strand(uv.y); vec4 q=ribbon(uv.x,uv.y,0.); q.z-=1.5; gl_Position=projectionMatrix*q; }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
     this.capMat = toon({ side: THREE.DoubleSide, uniforms: uni, fpars: 'uniform vec3 uPal[12]; uniform float uFlash,uGlow,uVeil;', color: 'if(uVeil>0.)discard; col=uPal[10]*vec3(.46,.42,.58); edge=0.; glow=uGlow*.45; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }' });

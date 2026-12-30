@@ -39,7 +39,7 @@ Every match starts on foot in the arena: a flat white tile square, 240 m a side,
 | 2 Legendary | yellow | cruise speed, drilling through ground and buildings |
 | 3 Red, 4 God, 5 Supergod | red, cyan, white | faster and stronger |
 
-Every form, Base included, gets an outline aura while transforming, charging or using ki. Its thickness follows the ki bar.
+Every form, Base included, has an outline aura that is always lit. Its thickness follows the ki bar, and a full bar makes it flare, with energy streaming up through it and lightning crackling in it. It goes out while someone is invisible or hiding among after images.
 
 Basic attacks are slowest in Base (70%) and speed up with each form to full speed at Supergod (`PACE`). Legendary is the biggest step up, in attack speed and in movement.
 
