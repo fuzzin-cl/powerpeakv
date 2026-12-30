@@ -12,7 +12,7 @@ import { RARITY } from './trainers.js';
 import { GRAB, reach } from './grab.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _w = new V(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _m = new THREE.Matrix4(), YN = new V(0, 1, 0);
 // what each form can do: Base is stuck on the ground (fly / dash = run / sprint), Awakened flies, Legendary also cruises and drills through ground and buildings. Then how hard it hits the world
-const JUMP = 47, GRAV = 105; export const UNLOCK = ['', 'FLIGHT UNLOCKED', 'DRILLING AND CRUISE UNLOCKED', 'FASTER, STRONGER', 'DIVINE POWER', 'FULL POWER'];
+const JUMP = 47, GRAV = 105; export const UNLOCK = ['', 'FLIGHT UNLOCKED', 'DRILLING AND CRUISE UNLOCKED', '', '', ''];
 export const TIERS = [
   { ground: true, fly: 34, dash: 66, cruise: 66, punch: 0, smash: 5, blast: 4.5, beam: 2.6, drill: 14, reach: 260, disc: 12, orb: [7, 22] },
   { fly: 44, dash: 110, cruise: 110, punch: 4, smash: 13, blast: 9, beam: 5, drill: 34, reach: 420, disc: 26, orb: [12, 48] },
