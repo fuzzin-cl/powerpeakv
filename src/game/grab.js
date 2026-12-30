@@ -34,7 +34,7 @@ export class Grab extends Clash {
       this.rt += dt; this.sp = Math.min(T[0] * (this.under ? 1 : 1.6), this.sp + T[0] * 4 * dt); const go = this.sp * dt, n = Math.min(16, Math.ceil(go / 2) || 1);
       for (let i = 0; i < n; i++) {
         const s = go / n; this.at.addScaledVector(this.dir, s);
-        if (!this.under) { if (P.solid(this.at) > -1.5) this.hit(u); }
+        if (!this.under) { if (P.solid(this.at) > -1.5) { this.hit(u); if (b.hp <= 0) { this.end(); return true; } } }
         else {
           this.run += s; if (this.run > T[2]) this.ang = Math.min(OUT, this.ang + s / T[1]); else this.ang = Math.min(-.12, this.ang + s / T[1]); this.aim();
           if ((this.cut -= s) <= 0) this.bore(T[3]);
@@ -45,6 +45,7 @@ export class Grab extends Clash {
       else { const w = G.cities.hit(this.at, 2); if (w) { G.cities.blast(this.at, 6 + a.tier * 4, 12 + a.tier * 8); sfx('boom', .3, this.at); } }
       if (this.rt > (this.under ? 5 : AIR)) { this.finish(); return true; }
     }
+    if (!a.act || !b.act) { this.end(); return true; } // the impact itself knocked them out
     this.place(); return false;
   }
   aim() { const u = upAt(this.at, _c); level(this.h, u).normalize(); this.dir.copy(this.h).multiplyScalar(Math.cos(this.ang)).addScaledVector(u, Math.sin(this.ang)).normalize(); }
