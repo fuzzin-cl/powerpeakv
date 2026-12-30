@@ -7,6 +7,8 @@ import { Model, puppet, HIP } from '../fighter/model.js';
 import { TECH, NAMES } from './tech.js';
 import { fx } from '../world/toon.js';
 import { sfx } from './audio.js';
+import { FIRST, stepLoot, take, useful as wants } from './loot.js';
+import { stepStakes, mate } from './stakes.js';
 import { R0, CITY_R, ARENA } from '../world/heightfield.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _q = new THREE.Quaternion(), Y = new V(0, 1, 0);
 export const RARITY = [ // pow: damage. use: energy and cooldown
@@ -28,39 +30,40 @@ export function wild(planet, rnd, taken, gap) {
 }
 
 export class Trainers {
-  constructor(G) { this.G = G; this.L = []; this.models = []; this.scanT = 0; }
+  constructor(G) { this.G = G; this.L = []; this.models = []; this.scanT = 0; this.spills = []; this.nextT = FIRST; this.beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, .5, 0); }
   start(seed) {
     const G = this.G, rnd = dice(seed), deal = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; }, pads = deal(G.planet.pads.map(p => p.u)), taken = [], deck = [...deal(NAMES), ...deal(NAMES)]; this.stop();
     for (let lv = 4; lv > 0; lv--) for (let i = 0; i < RARITY[lv].count; i++) { const u = pads.length ? pads.pop().clone() : wild(G.planet, rnd, taken, 480); taken.push(u); this.L.push(this.build(u, lv, deck.shift(), rnd() * 6.28)); }
     this.settle(true); return taken;
   }
-  stop() { for (const t of this.L) { this.G.scene.remove(t.m, t.ray); t.m.traverse(o => o.isSkinnedMesh && o.skeleton.dispose()); } this.L.length = 0; for (const f of this.G.fighters) f.study = null; }
+  stop() { for (const t of this.L) { this.G.scene.remove(t.m, t.ray); t.m.traverse(o => o.isSkinnedMesh && o.skeleton.dispose()); } this.L.length = this.spills.length = 0; this.nextT = FIRST; for (const f of this.G.fighters) { f.study = null; f.skip?.clear(); } }
   build(u, lv, tech, turn) {
     let M = this.models[lv]; if (!M) { M = this.models[lv] = new Model('trainer' + lv); M.setForm(HAIR[lv]); M.face('calm'); M.setPose('stand'); M.update(1, 0, { sharp: 99 }); M.root.updateMatrixWorld(true); }
     const m = cloneRig(M.root), h = M.hair, c = new THREE.Color(RARITY[lv].c); m.traverse(o => { if (o.isMesh) o.frustumCulled = false; if (o.geometry === h.a.geometry) { o.castShadow = false; o.onBeforeRender = h.a.onBeforeRender; } });
-    if (!this.beam) this.beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, .5, 0);
     const ray = new THREE.Mesh(this.beam, fx({ add: false, side: THREE.DoubleSide, uniforms: { uCol: { value: c }, uTall: { value: TALL } }, fpars: 'uniform vec3 uCol; uniform float uTall;', frag: 'float k=pow(max(0.,1.-vU.y),1.4),q=.5+.5*sin(vU.y*70.-uTime*5.); o=vec4(mix(uCol,vec3(1.),.25*q),k*(.34+.16*q)*(1.-fr*.55)*smoothstep(3.,14.,vL.y*uTall)); hdr=.35*k;' }));
     ray.scale.set(1.1 + lv * .5, TALL, 1.1 + lv * .5); ray.frustumCulled = false; m.quaternion.setFromUnitVectors(Y, u).multiply(_q.setFromAxisAngle(Y, turn)); ray.quaternion.copy(m.quaternion); this.G.scene.add(m, ray); return { u, lv, tech, m, ray, p: new V(), rig: puppet(m, M), M, on: true };
   }
-  settle(all) { // they come down with the ground, and are gone once there is none
-    const P = this.G.planet; for (const t of this.L) { if (!all && !t.on) continue; const g = P.broken ? -1 : P.raycast(_a.copy(t.u).multiplyScalar(R0 + 160), _b.copy(t.u).negate(), 420); t.on = g >= 0; t.p.copy(t.u).multiplyScalar(R0 + 160 - Math.max(0, g) + HIP); t.m.position.copy(t.p); t.ray.position.copy(t.p).addScaledVector(t.u, -HIP - 1); }
+  settle(all, L = this.L) { // they come down with the ground, and are gone once there is none
+    const P = this.G.planet; for (const t of L) { if (!all && !t.on) continue; const g = P.broken ? -1 : P.raycast(_a.copy(t.u).multiplyScalar(R0 + 160), _b.copy(t.u).negate(), 420); t.on = g >= 0; t.p.copy(t.u).multiplyScalar(R0 + 160 - Math.max(0, g) + HIP); t.m.position.copy(t.p); t.ray.position.copy(t.p).addScaledVector(t.u, -HIP - 1); }
   }
-  useful(f, t) { if (!t.on) return false; const S = f.kit.s, r = f.rar; if (S.includes(t.tech)) return r[t.tech] < t.lv; return S.length < 4 || !f.bot || S.some(k => r[k] < t.lv); } // a player may trade for anything, the computer only for something rarer
+  useful(f, t) { if (t.pad) return !!mate(f) && !(f.skip?.get(t) > this.G.time); if (!t.on || f.bot && f.skip?.get(t) > this.G.time) return false; if (t.kind && !t.tech) return wants(f, t); const S = f.kit.s, r = f.rar; if (S.includes(t.tech)) return r[t.tech] < t.lv; return S.length < 4 || !f.bot || S.some(k => r[k] < t.lv); } // a player may trade for anything, the computer only for something rarer
   // with four techniques, a new one has to take the place of another: a player must press the key of the one to give up, the computer gives up its weakest
-  trade(f) { const t = f.study?.of; return !!t && f.kit.s.length > 3 && !f.kit.s.includes(t.tech) && this.useful(f, t); }
+  trade(f) { const t = f.study?.of; return !!t?.tech && f.kit.s.length > 3 && !f.kit.s.includes(t.tech) && this.useful(f, t); }
   outOf(f) { const S = f.kit.s, r = f.rar; let i = 0; for (let k = 1; k < 4; k++) if (r[S[k]] < r[S[i]]) i = k; return f.study?.out ?? i; }
   asks(f) { return !f.bot && this.trade(f) && f.study.out === undefined; }
+  prize(f, max) { let b = null, bd = max; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (t.kind && d < bd && this.useful(f, t)) { bd = d; b = t; } } return b; }
   near(f, max = 1e9, want = true) { let b = null, bd = max; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (d < bd && t.on && (!want || this.useful(f, t))) { bd = d; b = t; } } return b; }
   step(dt) {
     const G = this.G; if (!this.L.length) return; if ((this.scanT -= dt) <= 0) { this.scanT = .8; this.settle(); }
-    for (const t of this.L) { const d = G.near(t.p); t.m.visible = t.on && d < 700; t.ray.visible = t.on && d < 1500; if (t.m.visible && d < 220) t.rig.update(dt, G.time + t.lv, { sharp: 12 }); }
-    if (G.phase === 'fight') for (const f of G.fighters) {
-      const t = f.hp > 0 && !(f.stun > 0) && !f.act && this.near(f, REACH); if (!t) { f.study = null; continue; } if (f.study?.of !== t) f.study = { of: t, k: 0 }; f.study.k = Math.min(1, f.study.k + dt / RARITY[t.lv].time);
+    for (const t of this.L) { const d = G.near(t.p); t.m.visible = t.on && (d < 700 || t.fall > 0); t.ray.visible = t.on && (d < 1500 || t.tall > 100); if (t.rig && t.m.visible && d < 220) t.rig.update(dt, G.time + t.lv, { sharp: 12 }); }
+    stepLoot(this, dt); stepStakes(G, dt); if (G.phase === 'fight') for (const f of G.fighters) {
+      const t = f.hp > 0 && !(f.stun > 0) && !f.act && this.near(f, REACH); if (!t || t.fall > 0) { f.study = null; continue; } if (f.study?.of !== t) f.study = { of: t, k: 0 }; f.study.k = Math.min(1, f.study.k + dt / (t.time || RARITY[t.lv].time));
       if (f.study.k >= 1 && !this.asks(f) && !G.net?.guest) this.learn(f, t);
     }
   }
   learn(f, t, out = this.outOf(f)) {
-    const G = this.G; if (!t || !this.useful(f, t)) return; f.study = null; const go = () => {
+    const G = this.G; if (!t?.on || t.tech && !this.useful(f, t)) return; f.study = null; const go = () => {
+      if (!t.tech) return take(this, f, t); if (t.kind) t.on = false; // a prize is there only once
       const S = f.kit.s, r = f.rar; let i = S.indexOf(t.tech); if (i < 0) { i = S.length; if (i > 3) { i = out; delete r[S[i]]; f.in[S[i]] = false; } S[i] = t.tech; }
       r[t.tech] = t.lv; f.scd[t.tech] = 0; f.rel[t.tech] = false; const c = new THREE.Color(RARITY[t.lv].c); G.fx.shell(f.p, 10 + t.lv * 5, c, .5); G.fx.ring(f.p, 12 + t.lv * 6, f.up, c, .5); G.fx.spark(f.p, 14 + t.lv * 10, 34 + t.lv * 8, c, .4); sfx('ready', 0, f.p);
       G.mine(f, () => { G.ui.keys(f.kit, G.views.find(v => v.me === f)); G.say(TECH[t.tech].n, `${RARITY[t.lv].n}  -  ON ${G.ui.cap(i, G.views.find(v => v.me === f))}`, 1500, RARITY[t.lv].c); });

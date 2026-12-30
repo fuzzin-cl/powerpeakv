@@ -1,4 +1,5 @@
 // Opponent brain: reads the world, writes the same `in` object the player uses.
+import { mate, arena, marked } from './stakes.js';
 import * as THREE from 'three';
 import { HP } from './fighter.js';
 import { TECH, NAMES, isBeam, ready } from './tech.js';
@@ -50,9 +51,12 @@ export class AI {
   search() { this.lost = 0; this.hideT = 0; this.scan = 0; this.goalT = 12; this.goal.copy(this.last); }
   hunt(dt) { // go where the target was last seen, look around, then try places further and further out
     const f = this.f, G = f.G, I = f.in, up = f.up; if (G.mode === 'royale' && (this.sniff = (this.sniff || 0) - dt) <= 0) { // spread over the whole planet they would never meet: everyone senses roughly where the nearest opponent is
-      this.sniff = 4; let b = null, bd = 1e9; for (const o of G.fighters) if (o.team !== f.team && o.hp > 0) { const q = o.p.distanceTo(f.p); if (q < bd) { bd = q; b = o; } }
+      this.sniff = 4; let b = null, bd = 1e9; for (const o of G.fighters) if (o.team !== f.team && o.hp > 0) { const q = o.p.distanceTo(f.p) * (marked(G, o) ? .5 : 1); if (q < bd) { bd = q; b = o; } }
       const lead = G.duos && G.fighters.find(o => o.team === f.team && o.hp > 0), far = lead && lead !== f && lead.p.distanceTo(f.p); // duos: the second of a pair stays close to the first
-      this.tr = far > 260 ? null : G.trainers.near(f, far ? 260 : f.kit.s.length < 3 ? 1e9 : 500); if (far && !this.tr && (far > 60 || bd > 300)) { this.last.copy(lead.p); this.search(); return; } if (this.tr) this.last.copy(this.tr.p); else if (b && bd > 60) this.last.copy(b.p); if (this.tr || bd > 60) this.search(); } // techniques first, then a fight
+      this.tr = mate(f) ? arena(f) : far > 260 ? null : !far && G.trainers.prize(f, 1300) || G.trainers.near(f, far ? 260 : f.kit.s.length < 3 ? 1e9 : 500); if (far && !this.tr && (far > 60 || bd > 300)) { this.last.copy(lead.p); this.search(); return; } if (this.tr) this.last.copy(this.tr.p); else if (b && bd > 60) this.last.copy(b.p); if (this.tr || bd > 60) this.search(); } // techniques first, then a fight
+    if (this.tr) { // down a shaft it cannot find its way into: no nearer for 12 seconds, so forget that one for a minute
+      const d = this.tr.p.distanceTo(f.p); if (this.tr !== this.trW) { this.trW = this.tr; this.trD = 1e9; this.trT = 0; } if (d < this.trD - 5) { this.trD = d; this.trT = 0; } else if (!(this.tr.pad && f.rk > 0) && (this.trT += dt) > 12) { (f.skip ||= new Map()).set(this.tr, G.time + 60); this.trW = null; }
+    }
     if (this.tr && !G.trainers.useful(f, this.tr)) { this.tr = null; this.sniff = 0; } if (this.tr) { const q = _b.copy(this.tr.p).sub(f.p), l = q.length(); if (l < 45) { f.aim.lerp(q.normalize(), Math.min(1, dt * 6)).normalize(); if (l > 6) I.move.copy(q); else f.f.lerp(f.aim, Math.min(1, dt * 6)); return; } } if (!this.goalT) { this.last.copy(f.p); this.search(); } if (f.flies && (away(this.goal) || away(f.p)) && this.voyage(this.goal, dt)) return; const luna = onMoon(f.p), el = height(f.p) + 1000, ground = 1000 + (luna ? 0 : G.planet.h0(up.x, up.y, up.z)), to = _b.copy(this.goal).sub(f.p), tan = _a.copy(to).addScaledVector(up, -to.dot(up)), d = up.angleTo(upAt(this.goal, _c)) * (luna ? f.p.distanceTo(moon.c) : el); if (tan.lengthSq() > 1e-4) tan.normalize(); else tan.copy(f.f);
     let climb = THREE.MathUtils.clamp((ground + 38 - el) / 22, -1, 1); if (G.planet.solid(_c.copy(f.p).addScaledVector(up, -7)) > 0) climb = Math.max(climb, .5); if (!f.flies) climb = 0; this.goalT -= dt;
     if (this.scan <= 0 && !this.tr && (d < 30 || this.goalT <= 0)) this.scan = 1.8;

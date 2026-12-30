@@ -2,6 +2,7 @@
 // drawn flat on to a disc (orthographic), so zooming out from a street to the whole planet is one smooth movement.
 import * as THREE from 'three';
 import { R0, CITY_R, BLOCK, STREET, ARENA, ARENA_D, APRON, faceDir } from '../world/heightfield.js';
+import { mate, arenas } from './stakes.js';
 import { moon, sun, MOON_R, SUN_R, onMoon, height } from '../world/gravity.js';
 const V = THREE.Vector3, N = 256, INK = '#241a38', _p = new V(), _q = new V(), _d = [0, 0, 0], POLE = new V(0, 1, 0);
 export const CITIES = ['PORT SOLEN', 'MIRAVEL', 'KESTON', 'ORANDA', 'TAVISH'];
@@ -64,6 +65,9 @@ export class PlanetMap {
     { const q = this.at(sun.c, b, R); if (!this.hidden(q, R)) round(q, SUN_R, '#ffc83d'); }
   }
   arrow(g, x, y, a, s, col, al = 1) { g.save(); g.globalAlpha = al; g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -s); g.lineTo(s * .74, s * .78); g.lineTo(0, s * .38); g.lineTo(-s * .74, s * .78); g.closePath(); g.lineJoin = 'round'; g.lineWidth = s * .55; g.strokeStyle = INK; g.stroke(); g.fillStyle = col; g.fill(); g.restore(); }
+  prizes(L) { if (this.G.mode !== 'royale') return []; const o = this.G.trainers.L.filter(t => t.kind && t.on); if (L.some(f => f && mate(f))) for (const d of arenas(this.G)) o.push({ p: d.p, css: '#9af4ff', kind: 'pad' }); return o; } // battle royale: supply drops and what the beaten left behind
+  halo(g, x, y, r, w) { g.beginPath(); g.arc(x, y, r, 0, 7); g.lineWidth = w * 2; g.strokeStyle = INK; g.stroke(); g.lineWidth = w; g.strokeStyle = '#ffd23d'; g.stroke(); }
+  gem(g, x, y, s, col) { g.save(); g.translate(x, y); g.beginPath(); g.moveTo(0, -s * 1.3); g.lineTo(s, 0); g.lineTo(0, s * 1.3); g.lineTo(-s, 0); g.closePath(); g.lineJoin = 'round'; g.lineWidth = s * .7; g.strokeStyle = INK; g.stroke(); g.fillStyle = col; g.fill(); g.restore(); }
   heading(f, b) { return Math.atan2(f.f.dot(b.r), f.f.dot(b.f)); }
   // ---- the round one in the corner. v: whose view, me: who it follows, spots: [{ f, p, a, ally, lock }] everyone else it may show
   mini(v, me, right, spots, dt) {
@@ -75,9 +79,10 @@ export class PlanetMap {
     const g = v.mmG ||= e.getContext('2d'), k = W / 2, s = W / 24; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W); g.translate(k, k); g.save(); g.beginPath(); g.arc(0, 0, k - 2, 0, 7); g.clip(); this.things(g, b, R, k, M, true); g.restore();
     g.beginPath(); g.arc(0, 0, k - 2.5 * dpr, 0, 7); g.lineWidth = 5 * dpr; g.strokeStyle = INK; g.stroke(); g.beginPath(); g.arc(0, 0, k - 5.6 * dpr, 0, 7); g.lineWidth = 1.6 * dpr; g.strokeStyle = '#fff6e4'; g.stroke();
     { const a = Math.atan2(b.r.y, b.f.y), q = k - 8 * dpr; if (Math.hypot(b.r.y, b.f.y) > .05 && !M) { const x = Math.sin(a) * q, y = -Math.cos(a) * q; g.beginPath(); g.arc(x, y, 7 * dpr, 0, 7); g.fillStyle = INK; g.fill(); g.fillStyle = '#ffe36b'; g.font = `800 ${10 * dpr}px "Trebuchet MS",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', x, y + dpr * .5); } }
+    for (const t of this.prizes([me])) { const q = this.at(t.p, b, R), l = Math.hypot(q.x, q.y), rim = 1 - 11 * dpr / k, out = l > rim || q.z < 0 && !M && !this.planet.broken && l > 1e-4; if (out && t.kind === 'loot') continue; const z = out ? rim / l : 1; this.gem(g, q.x * z * k, q.y * z * k, s * .62, t.css); }
     for (const o of spots) { // out of range they wait on the rim, pointing the way
-      const q = this.at(o.p, b, R), l = Math.hypot(q.x, q.y), rim = 1 - 15 * dpr / k, c = o.ally ? '#7de9ff' : '#ff4f7d'; if (l > rim || q.z < 0 && !M && !this.planet.broken && l > 1e-4) { /* or round the far side of the planet */ this.arrow(g, q.x / l * rim * k, q.y / l * rim * k, Math.atan2(q.x, -q.y), s * .8, c, o.a); continue; } const x = q.x * k, y = q.y * k;
-      if (o.lock) { g.globalAlpha = o.a; g.beginPath(); g.arc(x, y, s * 1.7, 0, 7); g.lineWidth = 2 * dpr; g.strokeStyle = '#fff'; g.stroke(); g.globalAlpha = 1; } this.arrow(g, x, y, this.heading(o.f, b), s, c, o.a);
+      const q = this.at(o.p, b, R), l = Math.hypot(q.x, q.y), rim = 1 - 15 * dpr / k, c = o.ally ? '#7de9ff' : '#ff4f7d'; if (l > rim || q.z < 0 && !M && !this.planet.broken && l > 1e-4) { /* or round the far side of the planet */ if (o.bounty) this.halo(g, q.x / l * rim * k, q.y / l * rim * k, s * 1.2, 2 * dpr); this.arrow(g, q.x / l * rim * k, q.y / l * rim * k, Math.atan2(q.x, -q.y), s * .8, c, o.a); continue; } const x = q.x * k, y = q.y * k;
+      if (o.bounty) this.halo(g, x, y, s * 1.45, 2.4 * dpr); if (o.lock) { g.globalAlpha = o.a; g.beginPath(); g.arc(x, y, s * 1.7, 0, 7); g.lineWidth = 2 * dpr; g.strokeStyle = '#fff'; g.stroke(); g.globalAlpha = 1; } this.arrow(g, x, y, this.heading(o.f, b), s, c, o.a);
       const dh = height(o.p) - height(me.p); if (Math.abs(dh) > 30) { g.globalAlpha = o.a; g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 2.5 * dpr; const h = dh > 0 ? -1 : 1, t = s * .5, cx = x + s * 1.5; g.beginPath(); g.moveTo(cx, y + h * t); g.lineTo(cx + t, y - h * t * .6); g.lineTo(cx - t, y - h * t * .6); g.closePath(); g.stroke(); g.fill(); g.globalAlpha = 1; } // above or below you
     }
     this.arrow(g, 0, 0, this.heading(me, b), s * 1.15, '#ffe36b');
@@ -93,7 +98,8 @@ export class PlanetMap {
     const boxes = [], fs = 13 * z; g.font = `800 ${fs}px "Trebuchet MS",sans-serif`; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const label = (q, t, col, gap, sure) => { const w = g.measureText(t).width, x = q.x * k, y = q.y * k; for (const [dx, dy] of [[gap, 0], [-gap - w, 0], [-w / 2, gap + fs * .4], [-w / 2, -gap - fs * .4], [gap, fs * 1.2], [gap, -fs * 1.2], [gap, fs * 2.4], [gap, -fs * 2.4]]) { const B = [x + dx, y + dy - fs * .55, x + dx + w, y + dy + fs * .55]; if (!(sure && dy > fs * 2.3) && (B[0] < -k + 4 || B[2] > k - 4 || B[1] < -k + 4 || B[3] > k - 4 || boxes.some(o => o[0] < B[2] && o[2] > B[0] && o[1] < B[3] && o[3] > B[1]))) continue; boxes.push(B); g.lineWidth = 4.5 * z; g.strokeStyle = INK; g.strokeText(t, B[0], y + dy); g.fillStyle = col; g.fillText(t, B[0], y + dy); return; } };
     const L = []; for (const o of people) { const q = this.at(o.p, b, s.R); if (!this.hidden(q, s.R) && Math.abs(q.x) < 1 && Math.abs(q.y) < 1) { L.push([q, o]); boxes.push([q.x * k - 8 * z, q.y * k - 8 * z, q.x * k + 8 * z, q.y * k + 8 * z]); } }
-    for (const [q, o] of [...L].reverse()) this.arrow(g, q.x * k, q.y * k, this.heading(o.f, b), 9 * z, o.mine ? '#ffe36b' : o.ally ? '#7de9ff' : '#ff4f7d', o.a); for (const [q, o] of L) label(q, o.n, o.mine ? '#ffe36b' : o.ally ? '#7de9ff' : '#ffb3c4', 13 * z);
+    const T = []; for (const t of this.prizes(this.G.views.map(v => v.me))) { const q = this.at(t.p, b, s.R); if (this.hidden(q, s.R) || Math.abs(q.x) > 1 || Math.abs(q.y) > 1) continue; this.gem(g, q.x * k, q.y * k, 6 * z, t.css); T.push([q, t]); }
+    for (const [q, o] of [...L].reverse()) if (o.bounty) this.halo(g, q.x * k, q.y * k, 13 * z, 2.4 * z); for (const [q, o] of [...L].reverse()) this.arrow(g, q.x * k, q.y * k, this.heading(o.f, b), 9 * z, o.mine ? '#ffe36b' : o.ally ? '#7de9ff' : '#ff4f7d', o.a); for (const [q, o] of L) label(q, o.n + (o.bounty ? '  BOUNTY' : ''), o.mine ? '#ffe36b' : o.ally ? '#7de9ff' : '#ffb3c4', 13 * z); for (const [q, t] of T) if (t.kind !== 'loot') label(q, t.kind === 'pad' ? 'REVIVE' : 'SUPPLY', t.css, 11 * z);
     if (!this.planet.broken) { const up = this.standing(); [[this.arenaUp, 'ARENA', ARENA], ...this.frames.map((f, i) => [f.u, CITIES[i] + (up[i] < .995 ? '  ' + Math.round(up[i] * 100) + '%' : ''), CITY_R])].forEach(([d, t, rad]) => { const q = this.at(_p.copy(d).multiplyScalar(R0), b, s.R); if (q.z > 120 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1) label(q, t, '#fff', Math.min(rad / s.R * k * .8, W * .2) + 5 * z); }); }
     for (const [c, t, rad] of [[moon.c, 'MOON', MOON_R], [sun.c, 'SUN', SUN_R]]) { if (t === 'MOON' && this.planet.moonHealth < .05) continue; const q = this.at(c, b, s.R); if (!this.hidden(q, s.R) && Math.abs(q.x) < 1 && Math.abs(q.y) < 1) label(q, t, '#ffe9a8', Math.max(3, rad / s.R * k) + 6 * z); }
   }

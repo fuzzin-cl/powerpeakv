@@ -8,6 +8,8 @@ import { sfx, hook } from './audio.js';
 import { Cine } from './cine.js';
 import { Clash } from './clash.js';
 import { Grab, tell } from './grab.js';
+import { add } from './loot.js';
+import { revive } from './stakes.js';
 import { hostRoom, joinHost, newRoom, isHost, forget } from './p2p.js';
 import { normKit, randKit } from './tech.js';
 import { mkCode } from '../../server/rooms.js';
@@ -105,7 +107,7 @@ export class Net {
     switch (k) {
       case 'sparks': return G.fx.sparks.spawn(a[0]); case 'rocks': return G.fx.rocks.spawn(a[0]); case 'shk': return F[a[0]].shk(a[1], a[2]); case 'sfx': return sfx(a[0], a[1], a[2] || null);
       case 'topple': if (I[a[0]]?.alive) G.cities.topple(I[a[0]], a[1]); return; case 'shatter': case 'cut': { const it = I[a[0]], s = it && G.cities.take(it); if (!s) return; s.gen = 1; return k === 'cut' ? G.cities.cutPiece(s, s.parts, a[1], a[2], it) : G.cities.shatter(s, s.parts, a[1], a[2], a[3]); }
-      case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'learn': return G.trainers.learn(F[a[0]], G.trainers.L[a[1]], a[2]); case 'swap': return G.swapKeys(F[a[0]], a[1], a[2]); case 'grab': return tell(G, F[a[0]], F[a[1]], a[2], a[3]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
+      case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'learn': return G.trainers.learn(F[a[0]], G.trainers.L[a[1]], a[2]); case 'drop': return add(G.trainers, ...a); case 'revive': return revive(G, F[a[0]], F[a[1]]); case 'swap': return G.swapKeys(F[a[0]], a[1], a[2]); case 'grab': return tell(G, F[a[0]], F[a[1]], a[2], a[3]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
     }
   }
 }
