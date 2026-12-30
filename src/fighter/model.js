@@ -94,12 +94,12 @@ export class Model {
     const bones = oldSk.bones.map(b => { const n = this.b[b.name], p = this.b[b.parent?.name]; n.position.copy(wp[b.name]); if (p) { n.position.sub(wp[b.parent.name]); p.add(n); } else this.inner.add(n); return n; });
     this.inner.position.y = 0; this.hip0 = this.b.hips.position.clone(); this.b.hips.position.set(0, 0, 0); this.off = wp.hips.clone();
     this.pal = PAL.map(k => new THREE.Color(this.skin[k] || '#ffffff')); this.pal[1] = this.pal[0]; this.canvas = faceCanvas(); this.faceTex = new THREE.CanvasTexture(this.canvas); this.faceTex.flipY = false; this.faceTex.anisotropy = 8;
-    this.uni = { uPal: { value: this.pal }, uFace: { value: this.faceTex }, uFlash: { value: 0 }, uGlow: { value: 0 }, uRim: { value: new THREE.Color() }, uRimK: { value: 0 } };
+    this.uni = { uPal: { value: this.pal }, uFace: { value: this.faceTex }, uFlash: { value: 0 }, uGlow: { value: 0 }, uRim: { value: new THREE.Color() }, uRimK: { value: 0 }, uVeil: { value: 0 } };
     this.mat = toon({
-      uniforms: this.uni, vpars: 'attribute float aPal; varying float vP;', vmain: 'vP=aPal;', fpars: 'varying float vP; uniform vec3 uPal[12],uRim; uniform sampler2D uFace; uniform float uFlash,uGlow,uRimK;',
+      uniforms: this.uni, vpars: 'attribute float aPal; varying float vP;', vmain: 'vP=aPal;', fpars: 'varying float vP; uniform vec3 uPal[12],uRim; uniform sampler2D uFace; uniform float uFlash,uGlow,uRimK,uVeil;',
       color: `int id=int(vP+.5); col=uPal[id]; edge=.35; if(id<2)SH=vec3(.86,.64,.74); if(id==1){ N=normalize(N+normalize(cameraPosition-vW)*.35+normalize(vW)*.25); vec4 t=texture2D(uFace,vU); col=mix(col,t.rgb/max(t.a,.01),t.a); glow=.12+t.a*.45; }
 vec3 V=normalize(cameraPosition-vW);
-float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uRimK>0.){ float q=uRimK*smoothstep(.38,.62,1.-dot(N,V)); col=mix(col,uRim,q); glow=max(glow,q); hdr=q*.4; } if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
+float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uRimK>0.){ float q=uRimK*smoothstep(.38,.62,1.-dot(N,V)); col=mix(col,uRim,q); glow=max(glow,q); hdr=q*.4; } if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); } if(uVeil>0.){ if(abs(dot(N,V))>.52)discard; col=vec3(.66,.93,1.); glow=1.; edge=0.; hdr=.15; }` });
     this.ink = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.uni, vertexShader: `#include <common>
 #include <skinning_pars_vertex>
 attribute float aPal; varying float vP;
@@ -109,7 +109,7 @@ void main(){ vP=aPal;
 #include <skinnormal_vertex>
 #include <begin_vertex>
 #include <skinning_vertex>
-vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*(aPal>.5&&aPal<1.5?.7:1.); q.xyz+=normalize(normalMatrix*objectNormal)*k; gl_Position=projectionMatrix*q; }`, fragmentShader: 'varying float vP; uniform vec3 uPal[12]; void main(){ gl_FragColor=vec4(uPal[int(vP+.5)]*vec3(.20,.15,.26)+vec3(.06,.03,.09),0.); }' });
+vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*(aPal>.5&&aPal<1.5?.7:1.); q.xyz+=normalize(normalMatrix*objectNormal)*k; gl_Position=projectionMatrix*q; }`, fragmentShader: 'varying float vP; uniform vec3 uPal[12]; uniform float uVeil; void main(){ if(uVeil>0.)discard; gl_FragColor=vec4(uPal[int(vP+.5)]*vec3(.20,.15,.26)+vec3(.06,.03,.09),0.); }' });
     const inv = bones.map(b => new THREE.Matrix4().makeTranslation(wp[b.name].clone().negate())); this.sk = new THREE.Skeleton(bones, inv); this.mesh = {};
     for (const n in groups) {
       const gs = groups[n].map(o => { const g = o.geometry.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k); const id = PAL.indexOf(o.material.name.split('.')[0]); g.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1)); return g; });

@@ -16,7 +16,11 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 5. **Online** (done): rooms with a five-letter code, up to 4 players: versus, together against the computer, two on two, free-for-all
 6. **Looks**: light and nature (done): energy, lava and the sun glow, contact shadows, smooth ink lines, thick wind-blown grass, painted leafy trees
 
+7. **Magic**: choose your arts before a match and mix freely. Left click: fists or zaps. Right click: smash, arc slash or ward. Q / E / F / R: any four of blasts, beam, disc, sphere, teleport, telekinesis, invisibility, drain, slow web, specters
+
 ![Before and after](screenshots/s6-1-before-after.jpg)
+
+![A slow web](screenshots/s7-2-slow-web.jpg)
 
 ## Online
 On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
@@ -32,6 +36,7 @@ Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 - `src/world/heightfield.js` planet shape, constants (shared with workers). `worker.js` surface-nets meshing. `planet.js` voxels, carving, queries.
 - `toon.js` shared cel lighting; `scenery.js` terrain/ocean/sky/trees/clouds/grass; `city.js` slicing, toppling, debris.
 - `fighter/model.js` rig, poses, face, forms; `game/fighter.js` movement + attacks (`TIERS` = destruction per form).
+- `game/magic.js` what can go on each button (`LIGHT`, `HEAVY`, `TECH`, `PRESETS`) and all spells. A fighter's `kit` is `{ l, h, s: [Q, E, F, R] }`; spell objects live in `G.shots` so online guests see them.
 - `game/ai.js` opponent brain, `LEVELS` = difficulty.
 - `game/cine.js` transformation scene, `game/clash.js` clashes, `game/doom.js` planet decay + break-up cutaway (`Planet.crack/split/drift` do the real fracturing).
 - `game/ui.js` menus, `MODES`, settings; `G.start(mode, difficulty)` in `main.js` sets up a match. `game/music.js` score sequencer.
