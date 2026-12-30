@@ -7,6 +7,7 @@ import { sfx } from './audio.js';
 import { TECH, NAMES, normKit, isBeam } from './tech.js';
 import { castLight, castHeavy, castSpell, stepCast, wardMesh, wardHit, resetMagic, swat, swatLine, unseen } from './magic.js';
 import { plans } from './mirage.js';
+import { GRAB, reach } from './grab.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _w = new V(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _m = new THREE.Matrix4(), YN = new V(0, 1, 0);
 // what each form can do: the first is stuck on the ground (fly / dash = run / sprint), the second flies, the third also cruises. Then how hard it hits the world
 const JUMP = 47, GRAV = 105; export const UNLOCK = ['', 'FLIGHT UNLOCKED', 'CRUISE SPEED UNLOCKED', 'FASTER, STRONGER', 'FULL POWER'];
@@ -69,7 +70,7 @@ export class Fighter {
     this.hp = 0; this.stun = this.launch = 99; this.act = null; this.guarding = false; this.v.copy(dir).multiplyScalar(110 + by.tier * 50).addScaledVector(this.up, 20); this.G.onKO(this, by); }
   // short teleport. attack: land beside the target
   vanish(attack) {
-    const G = this.G, st = this.stun > 0, cost = st ? 28 : 12; if (this.vcd > 0 || this.ki < cost || this.hp <= 0) return false; this.ki -= cost; this.vcd = st ? .8 : .42; const t = this.target && this.target.hp > 0 && (this.locked || attack) && !unseen(this.target, this) ? this.target : null, from = this.p.clone(), d = t ? t.p.distanceTo(this.p) : 1e9; let to;
+    const G = this.G, st = this.stun > 0, cost = st ? 28 : 12; if (G.clash?.type === 'grab' && G.clash.has(this)) return false; if (this.vcd > 0 || this.ki < cost || this.hp <= 0) return false; this.ki -= cost; this.vcd = st ? .8 : .42; const t = this.target && this.target.hp > 0 && (this.locked || attack) && !unseen(this.target, this) ? this.target : null, from = this.p.clone(), d = t ? t.p.distanceTo(this.p) : 1e9; let to;
     const mv = this.in.move, side = _b.copy(mv).addScaledVector(this.aim, -mv.dot(this.aim)); if (t && (attack || d < 34) && (attack || side.lengthSq() < .2 || st)) { _a.copy(t.v.lengthSq() > 900 ? t.v : _c.copy(t.p).sub(this.p)).normalize(); to = t.p.clone().addScaledVector(_a, attack ? 4.5 : 5.5); if (attack) to.addScaledVector(t.v, .05); this.f.copy(_a).negate(); }
     else { _a.copy(mv.lengthSq() > .1 ? mv : this.flies ? this.aim : this.f); if (mv.lengthSq() <= .1) _a.negate(); to = this.p.clone().addScaledVector(_a.normalize(), 15 + this.tier * 3); }
     const u = to.clone().normalize(); for (let i = 0; i < 20 && G.planet.solid(to) > -2; i++) to.addScaledVector(u, 2); this.puff(from); this.p.copy(to); this.v.multiplyScalar(.15); this.stun = this.launch = 0; this.act = null; this.inv = .3; this.hid = .07; this.puff(to); sfx('vanish', 0, this.p); return true;
@@ -234,7 +235,9 @@ export class Fighter {
       }
     }
     if (this.act && this.act.t > this.act.l && (!TECH[this.act.n]?.hold || this.act.go && !isBeam(this.act))) this.act = null; if (!isBeam(this.act) && this.act?.n !== 'finger') this.beam.visible = false; if (this.act?.n !== 'disc') this.hd.visible = false; if (!this.act) this.orb.visible = false; else this.lastAtk = G.time;
-    if (this.act || this.cd > 0 || I.charge || this.guarding || this.stun > 0 || this.hp <= 0) return; const can = k => { if (k === 'after' && this.mask) return false; if (this.ki < TECH[k].cost) { this.dry = G.time; return false; } this.ki -= TECH[k].cost; return true; }, rg = 34 + this.tier * 14; const tg = this.foe(), td = tg ? tg.p.distanceTo(this.p) : 0; if (I.punch && K.l === 'zap') return castLight(this); if (I.smash && K.h !== 'smash') { castHeavy(this); if (this.act) return; }
+    if (a?.n === 'grab') reach(this, a, dt); this.gcd = Math.max(0, (this.gcd || 0) - dt); const gr = I.grab; I.grab = false;
+    if (this.act || this.cd > 0 || I.charge || this.guarding || this.stun > 0 || this.hp <= 0) return; if (gr && !G.clash && G.phase === 'fight') { if (this.gcd > 0) { if (this === G.me) G.say('', `GRAB READY IN ${Math.ceil(this.gcd)}`, 600); } else if (this.ki < GRAB.cost) this.dry = G.time; else { this.ki -= GRAB.cost; this.gcd = 1.6; return this.start('grab', .62, { pose: 'grab', sharp: 34, aim: true, slow: .5, root: true, rg: 24 + this.tier * 8, lt: 0 }); } }
+    const can = k => { if (k === 'after' && this.mask) return false; if (this.ki < TECH[k].cost) { this.dry = G.time; return false; } this.ki -= TECH[k].cost; return true; }, rg = 34 + this.tier * 14; const tg = this.foe(), td = tg ? tg.p.distanceTo(this.p) : 0; if (I.punch && K.l === 'zap') return castLight(this); if (I.smash && K.h !== 'smash') { castHeavy(this); if (this.act) return; }
     const pu = I.punch, sm = I.smash && K.h === 'smash'; if ((pu || sm) && tg && tg.launch > 0 && td > 9 && td < 190 + this.tier * 60 && (this.flies || tg.alt < 24) && this.ki > 20 && !(this.vcd > 0)) this.vanish(true); // chase a launched foe
     if (pu) { const c = this.combo = (G.time - (this.lp || -9) < .5 ? this.combo + 1 : 0) % 4; this.lp = G.time; this.start('punch', c === 3 ? .30 : .19, { pose: ['punchR', 'punchL', 'punchR', 'kick'][c], sharp: 38, aim: true, slow: .8, root: true, c, rg, lt: 0 }); }
     else if (sm) this.start('smash', .55, { pose: 'smashUp', sharp: 24, aim: true, root: true, slow: .5, rg, lt: 0 });
