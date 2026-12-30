@@ -53,6 +53,11 @@ The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot.
 ## Sense ki
 `B` makes every opponent's ki glow for seven seconds, then rests for three. In plain sight it rings them; hidden by rock, buildings, after images or invisibility it sways around the true spot; off screen it waits at the edge on the side to turn to. Bigger means stronger, faster beats mean nearer. Without pressing anything you also feel an opponent off screen, within 160 m, who is powering up or firing a big attack at you. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).
 
+## Maps
+A round minimap sits in the corner of the fight, turned so that up is where you look. It zooms out the higher and faster you go, until the whole planet fits, and shows streets, every standing building and the craters. `M` (VIEW on a controller), or MAP in the title and pause menus, opens the whole planet: drag to turn it, scroll to zoom, or pick a place from the list, with how much of each city still stands. Friends always show. Opponents show only while you could see them or sense their ki; out of sight, the last place you saw them fades within 2.5 seconds (`spots` in `main.js`). Settings > Minimap turns the small one off. `src/game/map.js`.
+
+![Minimap and planet map](screenshots/s15-1-maps.jpg)
+
 ## Moon and sun
 From the second form on you can fly to both. They have fixed places over the starting arena; signposts show the way once you are in space, and dashing roughly towards one takes you there. The moon is a tiny green world, 46 units in radius, with gravity all round, a road, houses, trees and a car. It can be cratered or blown away on its own, and it outlives the planet. The sun burns anyone closer than 55 m and throws back whoever touches it, so knock opponents into it. Opponents follow you out there.
 
