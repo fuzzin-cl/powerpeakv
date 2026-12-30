@@ -10,6 +10,14 @@ export const SKINS = {
   hero: { skin: '#ffd9b8', shirt: '#3a3560', jacket: '#fff3dc', trim: '#ff7a3c', pants: '#3f55a8', sash: '#e8437f', boot: '#4a3b66', wrap: '#fff0e0', scarf: '#ef3f6e', hair: '#1d1b26', streak: '#2c2a3a', eye: '#1fa39a' },
   rival: { skin: '#e9b48c', shirt: '#5a2438', jacket: '#4b3f7a', trim: '#7fe0c8', pants: '#e9dccb', sash: '#35b59a', boot: '#33284a', wrap: '#cfe9e2', scarf: '#2fb7b0', hair: '#1d1b26', streak: '#33284a', eye: '#d8562f' },
   third: { skin: '#8f5b3e', shirt: '#20424a', jacket: '#ffcf4a', trim: '#2b2440', pants: '#5b3f8c', sash: '#ff7a3c', boot: '#2f2a44', wrap: '#f4e2c4', scarf: '#ff9a2e', hair: '#1d1b26', streak: '#3a2638', eye: '#c98a1c' },
+  trainer1: { skin: '#e9c09a', shirt: '#eef4e6', jacket: '#7fae86', trim: '#eef4e6', pants: '#5a6a58', sash: '#3f7a50', boot: '#3a3a34', wrap: '#eef4e6', scarf: '#9ad8a6', hair: '#4a3a30', streak: '#5a4a3c', eye: '#3f7a50' },
+  trainer2: { skin: '#c98d62', shirt: '#dfeaff', jacket: '#2f6fc0', trim: '#cfe4ff', pants: '#24365e', sash: '#4aa8ff', boot: '#1c2440', wrap: '#dfeaff', scarf: '#4aa8ff', hair: '#8a8fa0', streak: '#b8bcc8', eye: '#2f6fc0' },
+  trainer3: { skin: '#8f5b3e', shirt: '#f0e2ff', jacket: '#6a2fa8', trim: '#e8c8ff', pants: '#33184f', sash: '#b45cff', boot: '#22103a', wrap: '#f0e2ff', scarf: '#c47cff', hair: '#1d1b26', streak: '#3a2638', eye: '#b45cff' },
+  trainer4: { skin: '#f2cfae', shirt: '#fff8e4', jacket: '#fff3d0', trim: '#ffb020', pants: '#7a4a12', sash: '#ff8a10', boot: '#4a2a08', wrap: '#fff8e4', scarf: '#ffb020', hair: '#ffffff', streak: '#ffe9b0', eye: '#e08a10' },
+  fifth: { skin: '#c98d62', shirt: '#2a2a3c', jacket: '#5fa8d8', trim: '#fff0c4', pants: '#38304e', sash: '#ffb02e', boot: '#241f33', wrap: '#dfe8f0', scarf: '#3b6fd0', hair: '#1d1b26', streak: '#26304a', eye: '#7a4ad0' },
+  sixth: { skin: '#ffe2cc', shirt: '#46305e', jacket: '#e58fb4', trim: '#5a2f6a', pants: '#f0e4ee', sash: '#7a4fc0', boot: '#4a2f55', wrap: '#ffe9f2', scarf: '#a65fe0', hair: '#1d1b26', streak: '#3a2440', eye: '#d0487e' },
+  seventh: { skin: '#6b4330', shirt: '#e8dcc0', jacket: '#4f8a54', trim: '#f0c860', pants: '#6a4a34', sash: '#d85a3a', boot: '#33261f', wrap: '#e8dcc0', scarf: '#8fc24a', hair: '#1d1b26', streak: '#2f2a22', eye: '#4fae5a' },
+  eighth: { skin: '#e2b896', shirt: '#7a2230', jacket: '#3a3a44', trim: '#d8dce4', pants: '#23232c', sash: '#c0c6d2', boot: '#17171d', wrap: '#8a8f9c', scarf: '#d8dce4', hair: '#1d1b26', streak: '#3c3c48', eye: '#c03a3a' },
   fourth: { skin: '#f6cfc0', shirt: '#f1ece2', jacket: '#c8443a', trim: '#ffe08a', pants: '#2f4a44', sash: '#3f8f6a', boot: '#3a2a2a', wrap: '#e6d6c4', scarf: '#5fbf7a', hair: '#1d1b26', streak: '#22342e', eye: '#3a7ad8' },
 };
 // hair shape + colours per form; without col it is the fighter's own black hair, which does not glow. The first form has no flames, only the outline aura. aura = [inner, outer], pow = the same for energy where aura is too pale

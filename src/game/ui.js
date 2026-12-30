@@ -3,16 +3,18 @@ import { FORMS } from '../fighter/model.js';
 import { makeRoom, goRoom } from './net.js';
 import { TIMES } from '../world/light.js';
 import { U, STYLES } from '../world/toon.js';
-import { LIGHT, HEAVY, TECH, PRESETS, SLOTS, normKit, randKit } from './tech.js';
+import { LIGHT, HEAVY, TECH, PRESETS, SLOTS, NONE, normKit, randKit } from './tech.js';
+import { RARITY } from './trainers.js';
 import { pads, live, PADCAP, PADHELP } from './pads.js';
 import { setVol, musicSet, pauseAudio, initAudio, sfx } from './audio.js';
 const $ = s => document.querySelector(s), B = document.body.classList;
-const CAP = ['L-CLICK', 'R-CLICK', 'Q', 'E', 'F', 'R'], info = (k, i) => i === 0 ? LIGHT[k.l] : i === 1 ? HEAVY[k.h] : TECH[k.s[i - 2]], same = (a, b) => a.l === b.l && a.h === b.h && a.s.join() === b.s.join();
+const CAP = ['L-CLICK', 'R-CLICK', 'Q', 'E', 'F', 'R'], info = (k, i) => i === 0 ? LIGHT[k.l] : i === 1 ? HEAVY[k.h] : TECH[k.s[i - 2]] || NONE, same = (a, b) => a.l === b.l && a.h === b.h && a.s.join() === b.s.join();
 export const MODES = {
   duel: { n: 'ONE ON ONE', d: 'You against one rival.', t: [0, 1] }, pair: { n: 'ONE AGAINST TWO', d: 'Outnumbered. You take less damage to even it out.', t: [0, 1, 1] },
-  team: { n: 'TWO ON TWO', d: 'An ally fights beside you.', t: [0, 0, 1, 1] }, ffa: { n: 'FREE-FOR-ALL', d: 'Four fighters, no sides. Last one standing wins.', t: [0, 1, 2, 3] }, sandbox: { n: 'SANDBOX', d: 'A passive opponent, endless energy, every form on 1 - 5.', t: [0, 1] },
+  team: { n: 'TWO ON TWO', d: 'An ally fights beside you.', t: [0, 0, 1, 1] }, ffa: { n: 'FREE-FOR-ALL', d: 'Four fighters, no sides. Last one standing wins.', t: [0, 1, 2, 3] },
+  royale: { n: 'BATTLE ROYALE', d: 'Eight fighters, scattered over the planet with no techniques. Find trainers to learn them. Every knockout takes you one form higher.', t: [0, 1, 2, 3, 4, 5, 6, 7] }, sandbox: { n: 'SANDBOX', d: 'A passive opponent, endless energy, every form on 1 - 5.', t: [0, 1] },
 };
-export const NETMODES = { versus: ['VERSUS', 'Players only, everyone for themselves.'], coop: ['TOGETHER', 'All players on one side against the computer.'], team: ['TWO ON TWO', 'Players split into two teams. The computer fills empty places.'], ffa: ['FREE-FOR-ALL', 'Four fighters, no sides. The computer fills empty places.'] }; const NAME = ['RENN', 'VOLKA', 'MIRU', 'TORREN'];
+export const NETMODES = { versus: ['VERSUS', 'Players only, everyone for themselves.'], coop: ['TOGETHER', 'All players on one side against the computer.'], team: ['TWO ON TWO', 'Players split into two teams. The computer fills empty places.'], ffa: ['FREE-FOR-ALL', 'Four fighters, no sides. The computer fills empty places.'], royale: ['BATTLE ROYALE', 'Scattered over the planet with no techniques. Find trainers to learn them. Every knockout takes you one form higher. The computer plays whoever is missing.'] }; const NAME = ['RENN', 'VOLKA', 'MIRU', 'TORREN'];
 export const DIFF = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', brutal: 'MERCILESS' }; const FORM_OF = { easy: 0, normal: 1, hard: 2, brutal: 5 };
 const SET = { music: ['Music', 0, 1, .7], sfx: ['Effects', 0, 1, .8], mouse: ['Mouse speed', .3, 2.5, 1], stick: ['Stick speed', .3, 2.5, 1], invert: ['Stick up / down', 0, 1, 0, ['Normal', 'Inverted']], rumble: ['Vibration', 0, 1, 1, ['Off', 'On']], shake: ['Screen shake', 0, 1.4, 1], time: ['Time of day', 0, 3, 0, TIMES], gfx: ['Graphics', 0, 3, 0, ['Automatic', 'High', 'Medium', 'Low']], art: ['Art style', 0, 3, 3, STYLES] };
 let store = {}; try { store = JSON.parse(localStorage.wb || '{}'); } catch { } const save = () => { try { localStorage.wb = JSON.stringify(store); } catch { } };
@@ -58,16 +60,18 @@ export class UI {
   }
   showArts() { const k = this.kit, on = (s, f) => document.querySelectorAll(s).forEach(b => { const v = f(b.dataset); b.classList.toggle('on', !!v); b.setAttribute('aria-pressed', !!v); }); on('#kl button', d => d.l === k.l); on('#kh button', d => d.h === k.h); on('#kp button', d => PRESETS[d.preset] && same(PRESETS[d.preset], k)); on('#ks button', d => +d.slot === this.slot); on('#kki button,#ksp button', d => k.s.includes(d.tech)); document.querySelectorAll('#ks span').forEach((e, i) => e.textContent = TECH[k.s[i]].n); $('#kgo').textContent = B.contains('inroom') ? 'DONE' : this.local && !this.who ? 'NEXT: PLAYER 2' : 'FIGHT'; const pad = this.local ? this.src[this.who].startsWith('pad') : B.contains('pad'), cap = pad ? PADCAP : CAP; $('#kcl').textContent = pad ? 'X BUTTON' : 'LEFT CLICK'; $('#kch').textContent = pad ? 'Y BUTTON' : 'RIGHT CLICK'; $('#kck').textContent = pad ? 'YOUR BUTTONS' : 'YOUR KEYS'; document.querySelectorAll('#ks kbd').forEach((e, i) => e.textContent = cap[i + 2]); $('#kh2').textContent = this.local ? `PLAYER ${this.who + 1}: CHOOSE YOUR ARTS` : 'CHOOSE YOUR ARTS'; }
   arts() { this.who = 0; this.artsFor(); }
-  artsFor() { this.slot = 0; B.add('picking'); this.showArts(); this.about(TECH[this.kit.s[0]]); $('#kgo').focus(); }
+  get roy() { return !this.G.net && (this.local ? this.smode : this.mode) === 'royale'; } // techniques come from trainers there, so only the two basic attacks are chosen
+  cap(i, v) { return (v.src.startsWith('pad') || v.src === 'any' && B.contains('pad') ? PADCAP : CAP)[i + 2]; }
+  artsFor() { this.slot = 0; B.toggle('roypick', this.roy); B.add('picking'); this.showArts(); if (this.roy) $('#kd').textContent = 'You start with these two only. Techniques are taught by trainers: look for beams of light.'; else this.about(TECH[this.kit.s[0]]); $('#kgo').focus(); }
   artsBack() { if (this.who) { this.who = 0; return this.artsFor(); } B.remove('picking'); if (B.contains('results')) $('#again').focus(); }
   artsGo() { if (this.local && !this.who) { this.who = 1; return this.artsFor(); } this.who = 0; B.remove('picking'); if (!this.G.net) this.fight(); }
   // in the fight: key list and the six-slot bar
   keys(kit, v) {
     const q = s => v.hud.querySelector(s), pad = v.src.startsWith('pad') || v.src === 'any' && B.contains('pad'), cap = pad ? PADCAP : CAP; q('#hk').innerHTML = q('#hk2').innerHTML = cap.map((c, i) => { const o = info(kit, i); return `<kbd>${c}${o.hold ? ' hold' : ''}</kbd>${o.h}`; }).join(''); v.hud.classList.toggle('usepad', pad); q('#zt').textContent = (pad ? 'D-PAD UP' : 'Z') + '  TRANSFORM'; q('#sk kbd').textContent = pad ? 'D-LEFT' : 'B'; if (!this.G.clash) q('#push').firstChild.data = `MASH  ${pad ? 'X' : 'E / CLICK'} !`;
-    v.cells = [...v.hud.querySelectorAll('#kit6 div')]; v.cells.forEach((e, i) => { const o = info(kit, i); e.className = o.k; e.querySelector('kbd').textContent = cap[i]; e.querySelector('b').textContent = o.c || o.n; });
+    v.cells = [...v.hud.querySelectorAll('#kit6 div')]; v.cells.forEach((e, i) => { const o = info(kit, i), r = i > 1 && v.me?.rar[kit.s[i - 2]] || 0; e.className = o.k; e.style.borderColor = r ? RARITY[r].c : ''; e.querySelector('kbd').textContent = cap[i]; e.querySelector('b').textContent = o.c || o.n; });
   }
   slots(f, time, v) {
-    const k = f.kit; v.cells?.forEach((e, i) => { const id = i === 0 ? k.l : i === 1 ? k.h : k.s[i - 2], o = info(k, i), cd = f.scd[id] || 0; e.firstChild.style.height = (o.cd ? Math.min(1, cd / o.cd) * 100 : 0) + '%'; e.classList.toggle('low', f.ki < (o.cost || 0)); e.classList.toggle('on', f.act?.n === id); });
+    const k = f.kit; v.cells?.forEach((e, i) => { const id = i === 0 ? k.l : i === 1 ? k.h : k.s[i - 2], o = info(k, i), cd = f.scd[id] || 0; e.firstChild.style.height = (o.cd ? Math.min(1, cd / o.cd) * 100 : 0) + '%'; e.classList.toggle('low', f.ki < (o.cost || 0)); e.classList.toggle('on', !!id && f.act?.n === id); });
     const h = f.hp <= 0 ? '' : f.web > 0 ? `WEBBED!  HOLD ${v.hud.classList.contains('usepad') ? 'RT' : 'SHIFT'} TO TEAR FREE` : f.veil > 0 ? 'INVISIBLE  ' + f.veil.toFixed(1) : '', e = v.hud.querySelector('#hint'); if (e.textContent !== h) e.textContent = h;
   }
   // ---- online rooms
@@ -102,7 +106,7 @@ export class UI {
   results(portrait) {
     const G = this.G, me = G.me, s = G.st0; if (document.pointerLockElement) document.exitPointerLock(); const [title, win] = G.outcome(), gu = G.net?.guest; $('#rt').textContent = title; $('#rt').classList.toggle('lose', !win); const n = Math.round(G.time - s.t);
     $('#rs').textContent = `${n / 60 | 0}:${String(n % 60).padStart(2, '0')}   -   ${G.cities.lost - s.lost} buildings destroyed   -   ${G.planet.broken ? 'planet destroyed' : 'planet ' + Math.round(G.planet.health * 100) + '%'}`;
-    const T = $('#rf'); T.innerHTML = '<tr><th></th><th></th><th>DAMAGE</th><th>BEST COMBO</th><th>FORM</th></tr>'; for (const f of G.fighters) { const r = T.insertRow(); r.className = f.hp > 0 ? '' : 'out'; const c = document.createElement('canvas'); c.width = c.height = 120; r.insertCell().append(c); f.model.expr = ''; f.model.face(f.hp > 0 ? 'fierce' : 'hurt'); portrait(f, c); for (const x of [G.split ? f.name + (G.views.findIndex(v => v.me === f) + 1 ? ` (PLAYER ${G.views.findIndex(v => v.me === f) + 1})` : '') : f === me ? f.name + ' (YOU)' : f.name, Math.round(f.total), f.best, FORMS[f.tier].name]) r.insertCell().textContent = x; }
+    const T = $('#rf'), roy = G.mode === 'royale'; B.toggle('roy', roy); T.innerHTML = '<tr><th></th><th></th>' + (roy ? '<th>KNOCKOUTS</th>' : '') + '<th>DAMAGE</th><th>BEST COMBO</th><th>FORM</th></tr>'; for (const f of roy ? [...G.fighters].sort((a, b) => a.place - b.place || b.hp - a.hp) : G.fighters) { const r = T.insertRow(); r.className = f.hp > 0 ? '' : 'out'; const c = document.createElement('canvas'); c.width = c.height = 120; r.insertCell().append(c); f.model.expr = ''; f.model.face(f.hp > 0 ? 'fierce' : 'hurt'); portrait(f, c); for (const x of [G.split ? f.name + (G.views.findIndex(v => v.me === f) + 1 ? ` (PLAYER ${G.views.findIndex(v => v.me === f) + 1})` : '') : f === me ? f.name + ' (YOU)' : f.name, ...(roy ? [f.kills] : []), Math.round(f.total), f.best, FORMS[f.tier].name]) r.insertCell().textContent = x; }
     $('#again').textContent = G.planet.broken || G.doom.state ? 'FIGHT AGAIN, NEW PLANET' : 'REMATCH ON THIS PLANET'; $('#newp').style.display = G.planet.broken || G.doom.state ? 'none' : ''; B.add('results'); musicSet('menu'); $('#again').disabled = !!gu; if (gu) { $('#again').textContent = 'WAITING FOR HOST'; $('#newp').style.display = 'none'; } $('#again').focus();
   }
 }

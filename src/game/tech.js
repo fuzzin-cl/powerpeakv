@@ -37,6 +37,7 @@ export const PRESETS = {
   body: { n: 'BODY & KI', l: 'fist', h: 'smash', s: ['blast', 'beam', 'disc', 'orb'] }, mage: { n: 'MAGE', l: 'zap', h: 'ward', s: ['blink', 'tk', 'web', 'ghost'] },
   blade: { n: 'SPELLBLADE', l: 'fist', h: 'slash', s: ['blink', 'veil', 'drain', 'disc'] }, storm: { n: 'STORMCALLER', l: 'zap', h: 'slash', s: ['blast', 'beam', 'web', 'tk'] },
 };
+export const NONE = { n: 'EMPTY', k: 'none', h: 'empty: find a trainer', d: '' }; // a slot nobody has taught you anything for yet
 export const NAMES = Object.keys(TECH), isBeam = a => a?.n === 'beam' || a?.n === 'mouth';
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), R = Math.random;
 export function normKit(k) { // whatever came from storage or another player, made valid

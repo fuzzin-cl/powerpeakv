@@ -58,6 +58,13 @@ From the second form on you can fly to both. They have fixed places over the sta
 
 `src/world/gravity.js` says where they are and which way is up: use `upAt(p)` rather than normalising a position, and `height(p)` for the height above the nearest ground. `src/world/orbs.js` builds how they look. The moon's ground is one extra voxel chunk (`Planet.makeMoon`), so all attacks and online play treat it like the planet.
 
+## Battle royale
+Eight fighters start in Base at random places on the planet, with only their two basic attacks. Last one standing wins. Solo, with split screen, or online with the computer filling up to eight.
+
+- **Trainers** (`src/game/trainers.js`): 24 of them, each under a beam of light and each knowing one technique. Stand close for a moment to learn it. Common (10), rare (7), epic (5) and legendary (2) versions differ in damage (x1, 1.25, 1.5, 1.9) and in energy and cooldown (100, 85, 70, 50%): the `RARITY` table. The best ones stand on eight small tiled arenas (`Planet.pickPads`). With four techniques, a rarer one replaces your weakest.
+- **Knockouts** are the only way to change form: each takes you one form higher. There is no pink bar.
+- Sense ki (`B`) reaches further with every form, in all modes: 150 m, 300 m, 500 m, 750 m, 1100 m, everywhere (`RANGE` in `main.js`).
+
 ## Split screen and controllers
 Split screen on the title menu: two players side by side, each on keyboard and mouse or a controller (at least one controller). Versus, together, two on two, free-for-all. Swap sides with the button there or in the pause menu, `F2`, or View on a controller; it is remembered. The planet breaking up, transformations in versus, and clashes between the two players take the whole screen for a moment.
 

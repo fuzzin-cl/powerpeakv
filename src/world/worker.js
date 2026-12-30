@@ -56,7 +56,7 @@ onmessage = ({ data: m }) => {
   if (m.t === 'seed') { reseed(m.s); postMessage({ id: m.id }); }
   else if (m.t === 'face') {
     const M = HN + 1, h = new Float32Array(M * M), b = new Float32Array(M * M), o = [0, 0, 0];
-    for (let j = 0, i = 0; j < M; j++) for (let k = 0; k < M; k++, i++) { faceDir(m.f, k / HN * 2 - 1, j / HN * 2 - 1, o); h[i] = heightAt(o[0], o[1], o[2], m.cities, m.arena); b[i] = biomeAt(o[0], o[1], o[2]); }
+    for (let j = 0, i = 0; j < M; j++) for (let k = 0; k < M; k++, i++) { faceDir(m.f, k / HN * 2 - 1, j / HN * 2 - 1, o); h[i] = heightAt(o[0], o[1], o[2], m.cities, m.arena, m.pads); b[i] = biomeAt(o[0], o[1], o[2]); }
     postMessage({ id: m.id, h, b }, [h.buffer, b.buffer]);
   } else if (m.t === 'map') { H = m.H; postMessage({ id: m.id }); }
   else if (m.t === 'seeds') { SD = m.s; postMessage({ id: m.id }); }
