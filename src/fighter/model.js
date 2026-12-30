@@ -93,6 +93,9 @@ const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Quater
 // light the face like a smooth egg, so nose and eye sockets do not break the cel shading into blotches
 function roundNormals(g, head) { const p = g.attributes.position, n = g.attributes.normal, c = _a.copy(head); c.y += .135; for (let i = 0; i < p.count; i++) { _b.fromBufferAttribute(p, i).sub(c); _b.y *= .7; _b.normalize().multiplyScalar(4).add(_p3.fromBufferAttribute(n, i)).normalize(); n.setXYZ(i, _b.x, _b.y, _b.z); } }
 
+// the same rig without a fighter behind it: poses a cloned body
+export function puppet(root, of) { const b = {}, cur = {}; root.traverse(o => { if (o.isBone) { b[o.name] = o; if (of.cur[o.name]) cur[o.name] = of.cur[o.name].clone(); } }); return Object.assign(Object.create(Model.prototype), { b, cur, pose: of.pose, hipY: of.hipY, uni: { uFlash: { value: 0 } }, finger: {}, open() {} }); }
+
 export class Model {
   constructor(skin = 'hero') {
     this.skin = SKINS[skin]; this.root = new THREE.Group(); this.inner = new THREE.Group(); this.inner.scale.setScalar(SCALE); this.root.add(this.inner);

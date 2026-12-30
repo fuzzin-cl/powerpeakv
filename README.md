@@ -58,6 +58,7 @@ Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 - `toon.js` shared cel lighting; `scenery.js` terrain/ocean/sky/trees/clouds/grass; `city.js` slicing, toppling, debris.
 - `fighter/model.js` rig, poses, face, forms; `game/fighter.js` movement + attacks (`TIERS` = destruction per form).
 - `game/tech.js` what can go on each button (`LIGHT`, `HEAVY`, `TECH`, `PRESETS`), with costs and texts. A fighter's `kit` is `{ l, h, s: [Q, E, F, R] }`. A new ki technique also needs a pose, `use()` and a case in `attacks()` in `fighter.js`.
+- `game/mirage.js` after images: each copy's random plan (flee, weave, lunge for no damage).
 - `game/magic.js` zaps, slash, ward and the six spells. Spell objects live in `G.shots`, so online guests see them.
 - `game/ai.js` opponent brain, `LEVELS` = difficulty.
 - `game/cine.js` transformation scene, `game/clash.js` clashes, `game/doom.js` planet decay + break-up cutaway (`Planet.crack/split/drift` do the real fracturing).
