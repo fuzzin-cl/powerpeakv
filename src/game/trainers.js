@@ -1,0 +1,67 @@
+// Battle royale: nobody knows a technique at the start. Trainers stand around the planet under a beam of light, and staying close to one for a
+// moment teaches the single technique that trainer knows. The better the trainer, the rarer the version you learn: harder, cheaper and sooner ready again.
+// Everything comes from one seed, so online guests build the same trainers. Only the host decides who has learned what (`learn` is sent as an event)
+import * as THREE from 'three';
+import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
+import { Model, puppet, HIP } from '../fighter/model.js';
+import { TECH, NAMES } from './tech.js';
+import { fx } from '../world/toon.js';
+import { sfx } from './audio.js';
+import { R0, CITY_R, ARENA } from '../world/heightfield.js';
+const V = THREE.Vector3, _a = new V(), _b = new V(), _q = new THREE.Quaternion(), Y = new V(0, 1, 0);
+export const RARITY = [ // pow: damage. use: energy and cooldown
+  { n: '', c: '#ffffff', pow: 1, use: 1 }, { n: 'COMMON', c: '#b9f0c4', pow: 1, use: 1, time: 1.2, count: 10 }, { n: 'RARE', c: '#4aa8ff', pow: 1.25, use: .85, time: 1.7, count: 7 },
+  { n: 'EPIC', c: '#b45cff', pow: 1.5, use: .7, time: 2.3, count: 5 }, { n: 'LEGENDARY', c: '#ffb020', pow: 1.9, use: .5, time: 3, count: 2 },
+];
+export const REACH = 9;
+const HAIR = [0, 0, 0, 4, 5];
+export const dice = s => { s = (s % 2147483646) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
+
+// a random dry, fairly level spot that keeps `gap` away from everything in `taken`
+export function wild(planet, rnd, taken, gap) {
+  const u = new V(), e = new V(), n = new V(); for (let i = 0; i < 6000; i++) {
+    u.set(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1); if (u.lengthSq() > 1 || u.lengthSq() < .05) continue; u.normalize(); const h = planet.h0(u.x, u.y, u.z); if (h < 5 || h > 55) continue;
+    if (planet.cities.some(c => u.x * c[0] + u.y * c[1] + u.z * c[2] > Math.cos((CITY_R + 25) / R0)) || u.dot(planet.arena.u) > Math.cos(ARENA * 1.5 / R0)) continue; const g = gap * Math.max(.2, 1 - i / 4000); if (taken.some(t => t.angleTo(u) * R0 < g)) continue;
+    e.set(u.y, u.z, u.x).cross(u).normalize(); n.crossVectors(u, e); let ok = true; for (let k = 0; k < 6 && ok; k++) { _a.copy(u).addScaledVector(e, Math.cos(k) * .012).addScaledVector(n, Math.sin(k) * .012).normalize(); ok = Math.abs(planet.h0(_a.x, _a.y, _a.z) - h) < 7; } if (ok) return u.clone();
+  } return planet.pads[rnd() * planet.pads.length | 0].u.clone();
+}
+
+export class Trainers {
+  constructor(G) { this.G = G; this.L = []; this.models = []; this.scanT = 0; }
+  start(seed) {
+    const G = this.G, rnd = dice(seed), deal = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; }, pads = deal(G.planet.pads.map(p => p.u)), taken = [], deck = [...deal(NAMES), ...deal(NAMES)]; this.stop();
+    for (let lv = 4; lv > 0; lv--) for (let i = 0; i < RARITY[lv].count; i++) { const u = pads.length ? pads.pop().clone() : wild(G.planet, rnd, taken, 480); taken.push(u); this.L.push(this.build(u, lv, deck.shift(), rnd() * 6.28)); }
+    this.settle(true); return taken;
+  }
+  stop() { for (const t of this.L) { this.G.scene.remove(t.m, t.ray); t.m.traverse(o => o.isSkinnedMesh && o.skeleton.dispose()); } this.L.length = 0; for (const f of this.G.fighters) f.study = null; }
+  build(u, lv, tech, turn) {
+    let M = this.models[lv]; if (!M) { M = this.models[lv] = new Model('trainer' + lv); M.setForm(HAIR[lv]); M.face('calm'); M.setPose('stand'); M.update(1, 0, { sharp: 99 }); M.root.updateMatrixWorld(true); }
+    const m = cloneRig(M.root), h = M.hair, c = new THREE.Color(RARITY[lv].c); m.traverse(o => { if (o.isMesh) o.frustumCulled = false; if (o.geometry === h.a.geometry) { o.castShadow = false; o.onBeforeRender = h.a.onBeforeRender; } });
+    if (!this.beam) this.beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, .5, 0);
+    const ray = new THREE.Mesh(this.beam, fx({ add: false, side: THREE.DoubleSide, uniforms: { uCol: { value: c }, uTall: { value: 90 + lv * 60 } }, fpars: 'uniform vec3 uCol; uniform float uTall;', frag: 'float k=pow(1.-vU.y,1.4),q=.5+.5*sin(vU.y*70.-uTime*5.); o=vec4(mix(uCol,vec3(1.),.25*q),k*(.34+.16*q)*(1.-fr*.55)*smoothstep(3.,14.,vL.y*uTall)); hdr=.35*k;' }));
+    ray.scale.set(1.1 + lv * .5, 90 + lv * 60, 1.1 + lv * .5); ray.frustumCulled = false; m.quaternion.setFromUnitVectors(Y, u).multiply(_q.setFromAxisAngle(Y, turn)); ray.quaternion.copy(m.quaternion); this.G.scene.add(m, ray); return { u, lv, tech, m, ray, p: new V(), rig: puppet(m, M), M, on: true };
+  }
+  settle(all) { // they come down with the ground, and are gone once there is none
+    const P = this.G.planet; for (const t of this.L) { if (!all && !t.on) continue; const g = P.broken ? -1 : P.raycast(_a.copy(t.u).multiplyScalar(R0 + 160), _b.copy(t.u).negate(), 420); t.on = g >= 0; t.p.copy(t.u).multiplyScalar(R0 + 160 - Math.max(0, g) + HIP); t.m.position.copy(t.p); t.ray.position.copy(t.p).addScaledVector(t.u, -HIP - 1); }
+  }
+  useful(f, t) { if (!t.on) return false; const S = f.kit.s, r = f.rar; if (S.includes(t.tech)) return r[t.tech] < t.lv; return S.length < 4 || S.some(k => r[k] < t.lv); }
+  // with four techniques, a new one takes the place of the weakest, unless you press the key of another while you learn
+  trade(f) { const t = f.study?.of; return !!t && f.kit.s.length > 3 && !f.kit.s.includes(t.tech) && this.useful(f, t); }
+  outOf(f) { const S = f.kit.s, r = f.rar; let i = 0; for (let k = 1; k < 4; k++) if (r[S[k]] < r[S[i]]) i = k; return f.study?.out ?? i; }
+  near(f, max = 1e9, want = true) { let b = null, bd = max; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (d < bd && t.on && (!want || this.useful(f, t))) { bd = d; b = t; } } return b; }
+  step(dt) {
+    const G = this.G; if (!this.L.length) return; if ((this.scanT -= dt) <= 0) { this.scanT = .8; this.settle(); }
+    for (const t of this.L) { const d = G.near(t.p); t.m.visible = t.on && d < 700; t.ray.visible = t.on && d < 1500; if (t.m.visible && d < 220) t.rig.update(dt, G.time + t.lv, { sharp: 12 }); }
+    if (G.phase === 'fight') for (const f of G.fighters) {
+      const t = f.hp > 0 && !(f.stun > 0) && !f.act && this.near(f, REACH); if (!t) { f.study = null; continue; } if (f.study?.of !== t) f.study = { of: t, k: 0 }; f.study.k = Math.min(1, f.study.k + dt / (RARITY[t.lv].time + (this.trade(f) ? 1.2 : 0)));
+      if (f.study.k >= 1 && !G.net?.guest) this.learn(f, t);
+    }
+  }
+  learn(f, t, out = this.outOf(f)) {
+    const G = this.G; if (!t || !this.useful(f, t)) return; f.study = null; const go = () => {
+      const S = f.kit.s, r = f.rar; let i = S.indexOf(t.tech); if (i < 0) { i = S.length; if (i > 3) { i = out; delete r[S[i]]; f.in[S[i]] = false; } S[i] = t.tech; }
+      r[t.tech] = t.lv; f.scd[t.tech] = 0; f.rel[t.tech] = false; const c = new THREE.Color(RARITY[t.lv].c); G.fx.shell(f.p, 10 + t.lv * 5, c, .5); G.fx.ring(f.p, 12 + t.lv * 6, f.up, c, .5); G.fx.spark(f.p, 14 + t.lv * 10, 34 + t.lv * 8, c, .4); sfx('ready', 0, f.p);
+      G.mine(f, () => { G.ui.keys(f.kit, G.views.find(v => v.me === f)); G.say(TECH[t.tech].n, `${RARITY[t.lv].n}  -  ON ${G.ui.cap(i, G.views.find(v => v.me === f))}`, 1500, RARITY[t.lv].c); });
+    }; if (G.net?.host) { G.net.rec('learn', [G.fighters.indexOf(f), this.L.indexOf(t), out]); G.net.quiet(go); } else go();
+  }
+}

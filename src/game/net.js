@@ -47,8 +47,8 @@ export class Net {
   // ---- host
   start(mode, diff) { // a wrecked planet cannot be handed to somebody new, so then everyone gets a fresh one
     const G = this.G, on = this.players.filter(p => p.on && p.ready), dirty = G.planet.removed > 0 || G.planet.moonHealth < 1 || G.moon.items.some(i => !i.alive) || G.cities.lost > 0 || G.cities.spires < 4 || G.doom.state; if (dirty && (G.doom.state || on.some(p => p.i && !this.known.has(p.cid)))) return this.fresh(mode, diff); const cast = [], ids = on.map(p => p.i);
-    ids.forEach((i, k) => cast.push({ i, team: mode === 'team' ? k % 2 : mode === 'coop' ? 0 : k, ai: false, kit: normKit(i ? this.kits[i] : G.ui.kit) })); if (mode !== 'versus') for (let i = 0; cast.length < 4; i++) if (!ids.includes(i)) { const a = cast.filter(c => !c.team).length; cast.push({ i, team: mode === 'team' ? (a < 2 ? 0 : 1) : mode === 'coop' ? 1 : cast.length, ai: true, kit: randKit() }); }
-    if (new Set(cast.map(c => c.team)).size < 2) return; cast.sort((a, b) => a.team - b.team); on.forEach(p => this.known.add(p.cid)); const m = { mode, diff, cast }; this.toAll({ start: m }); this.ctl({ t: 'began' }); G.ui.netStart(m);
+    ids.forEach((i, k) => cast.push({ i, team: mode === 'team' ? k % 2 : mode === 'royale2' ? k >> 1 : mode === 'coop' ? 0 : k, ai: false, kit: normKit(i ? this.kits[i] : G.ui.kit) })); if (mode !== 'versus') for (let i = 0; cast.length < (/^royale/.test(mode) ? 8 : 4); i++) if (!ids.includes(i)) { const a = cast.filter(c => !c.team).length; cast.push({ i, team: mode === 'team' ? (a < 2 ? 0 : 1) : mode === 'coop' ? 1 : mode === 'royale2' ? cast.length >> 1 : cast.length, ai: true, kit: randKit() }); }
+    if (new Set(cast.map(c => c.team)).size < 2) return; cast.sort((a, b) => a.team - b.team); on.forEach(p => this.known.add(p.cid)); const m = { mode, diff, cast, hub: G.ui.hub, spin: Math.random() * 1e9 | 0 }; this.toAll({ start: m }); this.ctl({ t: 'began' }); G.ui.netStart(m);
   }
   fresh(mode, diff) { this.ctl({ t: 'reseed', pend: { mode, diff } }); }
   dropped() { const G = this.G; if (this.live && G.phase !== 'menu') for (const f of G.fighters) if (f.eye && !this.players.some(p => p.i === f.slot && p.on)) { f.eye = null; G.toAI(f); G.say(f.name + ' LEFT', 'the computer takes over', 1500); } if (this.pend && this.players.every(p => p.on && p.ready) && this.players.length > 1 && !this.live) { const p = this.pend; this.pend = null; setTimeout(() => this.start(p.mode, p.diff), 600); } }
@@ -64,7 +64,7 @@ export class Net {
   }
   tapFighter(f) { if (f.tapped) return; f.tapped = true; const s = f.shk; f.shk = (k, soft) => { this.rec('shk', [this.G.fighters.indexOf(f), k, soft]); this.quiet(() => s.call(f, k, soft)); }; }
   fromGuest(i, m) {
-    const G = this.G, f = G.fighters.find(f => f.slot === i && f.eye); if (m.kit) { this.kits[i] = normKit(m.kit); return; } if (m.c) { this.crackOk?.add(i); return; } if (!f || !this.live) return; if (m.z) f.transform(); else if (m.p) { if (G.clash?.has(f)) G.clash.press(f); }
+    const G = this.G, f = G.fighters.find(f => f.slot === i && f.eye); if (m.kit) { this.kits[i] = normKit(m.kit); return; } if (m.c) { this.crackOk?.add(i); return; } if (!f || !this.live) return; if (Array.isArray(m.sw)) return G.arrange(f, m.sw[0], m.sw[1]); if (m.z) f.transform(); else if (m.p) { if (G.clash?.has(f)) G.clash.press(f); }
     else if (Array.isArray(m.k)) { const [bits, look, eye, dist, tg, locked, van] = m.k, K = this.keys[i] ||= { now: 0, hit: 0 }; K.now = bits | 0; K.hit |= K.now; if (van & 1) K.van = true; if (van & 2) K.grab = true; const l = _a.set(num(look?.[0]), num(look?.[1]), num(look?.[2])); if (l.lengthSq() > .5) f.eye.look.copy(l).normalize(); f.eye.p.set(num(eye?.[0]), num(eye?.[1]), num(eye?.[2])); if (f.eye.p.distanceTo(f.p) > 120) f.eye.p.copy(f.p); f.eye.dist = Math.min(80, Math.max(0, num(dist, 11))); const t = G.fighters[tg | 0]; f.target = tg >= 0 && t && t.team !== f.team && !unseen(t, f) ? t : null; f.locked = !!locked && !!f.target; }
   }
   driveGuests() { const G = this.G; for (const f of G.fighters) if (f.eye) { const K = this.keys[f.slot] || { now: 0, hit: 0 }, b = K.now | K.hit; K.hit = 0; G.drive(f, c => b >> KEYS.indexOf(c) & 1, b >> 13 & 1, b >> 14 & 1, f.eye.look); if (K.van) { K.van = false; f.in.vanish = true; } if (K.grab) { K.grab = false; f.in.grab = true; } } }
@@ -105,7 +105,7 @@ export class Net {
     switch (k) {
       case 'sparks': return G.fx.sparks.spawn(a[0]); case 'rocks': return G.fx.rocks.spawn(a[0]); case 'shk': return F[a[0]].shk(a[1], a[2]); case 'sfx': return sfx(a[0], a[1], a[2] || null);
       case 'topple': if (I[a[0]]?.alive) G.cities.topple(I[a[0]], a[1]); return; case 'shatter': case 'cut': { const it = I[a[0]], s = it && G.cities.take(it); if (!s) return; s.gen = 1; return k === 'cut' ? G.cities.cutPiece(s, s.parts, a[1], a[2], it) : G.cities.shatter(s, s.parts, a[1], a[2], a[3]); }
-      case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'grab': return tell(G, F[a[0]], F[a[1]], a[2], a[3]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
+      case 'ko': F[a[0]].hp = 0; return G.onKO(F[a[0]], F[a[1]] || F[a[0]]); case 'learn': return G.trainers.learn(F[a[0]], G.trainers.L[a[1]], a[2]); case 'swap': return G.swapKeys(F[a[0]], a[1], a[2]); case 'grab': return tell(G, F[a[0]], F[a[1]], a[2], a[3]); case 'crack': return G.doom.begin(a[0]); case 'cutaway': return G.doom.startCut(a[0]); case 'won': if (F[a[0]] === G.me || F[a[1]] === G.me) G.say(F[a[0]] === G.me ? 'CLASH WON' : 'CLASH LOST', '', 800); return;
     }
   }
 }

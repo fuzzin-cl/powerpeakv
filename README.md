@@ -22,7 +22,7 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 
 11. **Hearing and sensing** (done): every sound has a side, a distance and whatever stands in between, echoes in tunnels, craters and streets, other fighters' wind, charging and beams, and sense ki on `B`
 12. **Art style** (done): ink outlines and crisp drawn shadow edges in natural sunlight, on clean surfaces. Settings > Art style also has Original, Battle anime and Cinematic
-13. **More ki techniques** (done): scatter shot, seeker swarm, guided sphere, sky rain, ki mines, binding ring. Shots that behave differently carry `x` in `G.shots`
+13. **More ki techniques** (done): scatter shot, seeker swarm, guided sphere, sky rain, ki mines, binding ring. Shots that behave differently carry `x` in `G.shots`. Techniques marked CHARGES (disc, sphere, scatter shot, nova, finger blast, self destruct) keep drawing energy while held, up to all you have, and get stronger with it. Energy does not come back while a ki technique is charging or firing
 
 ![Before and after](screenshots/s6-1-before-after.jpg)
 ![Lighting, before and after](screenshots/s7-1-before-after.jpg)
@@ -39,7 +39,7 @@ Every match starts on foot in the arena: a flat white tile square, 240 m a side,
 | 2 Legendary | yellow | cruise speed, drilling through ground and buildings |
 | 3 Red, 4 God, 5 Supergod | red, cyan, white | faster and stronger |
 
-Every form, Base included, has an outline aura that is always lit. Its thickness follows the ki bar, and a full bar makes it flare, with energy streaming up through it and lightning crackling in it. It goes out while someone is invisible or hiding among after images.
+Base has no aura of any kind. Every form from Awakened on has an outline aura that is always lit. Its thickness follows the ki bar, and a full bar makes it flare, with energy streaming up through it and lightning crackling in it. It goes out while someone is invisible or hiding among after images.
 
 Basic attacks are slowest in Base (70%) and speed up with each form to full speed at Supergod (`PACE`). Legendary is the biggest step up, in attack speed and in movement.
 
@@ -53,10 +53,28 @@ The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot.
 ## Sense ki
 `B` makes every opponent's ki glow for seven seconds, then rests for three. In plain sight it rings them; hidden by rock, buildings, after images or invisibility it sways around the true spot; off screen it waits at the edge on the side to turn to. Bigger means stronger, faster beats mean nearer. Without pressing anything you also feel an opponent off screen, within 160 m, who is powering up or firing a big attack at you. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).
 
+## Maps
+A round minimap sits in the corner of the fight, turned so that up is where you look. It zooms out the higher and faster you go, until the whole planet fits, and shows streets, every standing building and the craters. `M` (VIEW on a controller), or MAP in the title and pause menus, opens the whole planet: drag to turn it, scroll to zoom, or pick a place from the list, with how much of each city still stands. Friends always show. Opponents show only while you could see them or sense their ki, within the reach your form gives; out of sight, the last place you saw them fades within 2.5 seconds (`spots` in `main.js`). Settings > Minimap turns the small one off. `src/game/map.js`.
+
+![Minimap and planet map](screenshots/s15-1-maps.jpg)
+
 ## Moon and sun
 From the second form on you can fly to both. They have fixed places over the starting arena; signposts show the way once you are in space, and dashing roughly towards one takes you there. The moon is a tiny green world, 46 units in radius, with gravity all round, a road, houses, trees and a car. It can be cratered or blown away on its own, and it outlives the planet. The sun burns anyone closer than 55 m and throws back whoever touches it, so knock opponents into it. Opponents follow you out there.
 
 `src/world/gravity.js` says where they are and which way is up: use `upAt(p)` rather than normalising a position, and `height(p)` for the height above the nearest ground. `src/world/orbs.js` builds how they look. The moon's ground is one extra voxel chunk (`Planet.makeMoon`), so all attacks and online play treat it like the planet.
+
+Techniques can be moved between keys by dragging or clicking, on the arts screen and in the pause menu (`G.arrange`; online the host applies it for everyone).
+
+## Battle royale
+Eight fighters start in Base with only their two basic attacks, either at random places on the planet or all together in a ring in the big arena (START in the menu, `G.hub`). Last one standing wins. Solo, with split screen, or online with the computer filling up to eight.
+
+- **Duos** (`royale2` in the menus; in play `G.mode` is `royale` with `G.duos` set): four pairs that start side by side. A knockout lifts both of a pair one form, computer allies stay near their partner, and a pair's place is set when its second fighter falls.
+- **Trainers** (`src/game/trainers.js`): 24 of them, each under a beam of light and each knowing one technique. Stand close for a moment to learn it. Common (10), rare (7), epic (5) and legendary (2) versions differ in damage (x1, 1.25, 1.5, 1.9) and in energy and cooldown (100, 85, 70, 50%): the `RARITY` table. The best ones stand on eight small tiled arenas (`Planet.pickPads`). With four techniques, a rarer one replaces your weakest, or the one whose key you press while learning.
+- **Knockouts** are the only way to change form: each takes you one form higher. There is no pink bar.
+- Sense ki (`B`) reaches further with every form, in all modes: 150 m, 300 m, 500 m, 750 m, 1100 m, everywhere (`RANGE` in `main.js`).
+
+## Menus
+The title has a page each for VS and Battle royale (`GROUPS` in `ui.js`), plus Sandbox. Split screen and online rooms show the same two as tabs. The pause menu has a Controls button listing what each player's keys or buttons do.
 
 ## Split screen and controllers
 Split screen on the title menu: two players side by side, each on keyboard and mouse or a controller (at least one controller). Versus, together, two on two, free-for-all. Swap sides with the button there or in the pause menu, `F2`, or View on a controller; it is remembered. The planet breaking up, transformations in versus, and clashes between the two players take the whole screen for a moment.
@@ -77,7 +95,7 @@ On the published page, press Play online > Host a room and send the link or the 
 Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 
 ## Map
-- `src/fighter/hair.js` strand hair: guide curves per style (`STYLES`), thousands of instanced ribbons, wind and motion lag in the vertex shader, fewer strands with distance.
+- `src/fighter/hair.js` strand hair: two sets of styles, Original (default) and Free-flowing (Settings > Hair), guide curves per style (`STYLES`), thousands of instanced ribbons, wind and motion lag in the vertex shader, fewer strands with distance.
 - `src/world/heightfield.js` planet shape, constants (shared with workers). `worker.js` surface-nets meshing. `planet.js` voxels, carving, queries.
 - `toon.js` shared cel lighting; `scenery.js` terrain/ocean/sky/trees/clouds/grass; `city.js` slicing, toppling, debris.
 - `fighter/model.js` rig, poses, face, forms; `game/fighter.js` movement + attacks (`TIERS` = destruction per form).
