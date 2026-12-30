@@ -1,4 +1,4 @@
-# Worldbreakers (working title)
+# SolarFist
 Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender, no external assets.
 
 **Play: https://fuzzin-cl.github.io/worldbreakers/**
