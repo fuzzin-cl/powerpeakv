@@ -11,6 +11,7 @@ export class Clash {
     if (type === 'beam') { this.ball = orbMesh(a.pa, b.pb, true); this.ball.frustumCulled = false; G.scene.add(this.ball); } else for (const f of [a, b]) { f.act = null; f.start('clash', 99, { pose: 'punchR', sharp: 50, aim: true, root: true, shout: true, aura: true }); }
     G.li = -9; G.impact(this.mid, .14, 1 + (Math.random() * 3 | 0)); G.fx.shell(this.mid, 24 + this.tier * 14, a.col, .5); G.fx.shell(this.mid, 16 + this.tier * 10, b.col, .7); G.shake(.6); sfx('clash', 0, this.mid); this.ui = G.views.some(v => this.has(v.me)); if (this.ui) document.body.classList.add('clash');
   }
+  get wide() { return true; } // one camera from the side for everybody in it
   has(f) { return f === this.a || f === this.b; }
   press(f = this.G.me) { if (this.has(f) && this.t > .12) f.mash = Math.min(.4, f.mash + .062); }
   push(f, dt) { const G = this.G, ai = G.ais.find(x => x.f === f), foe = f === this.a ? this.b : this.a; let p = .12 * (f.tier - foe.tier); if (ai) p += ai.dummy ? 0 : ai.L.push * (.55 + .9 * Math.random()); else { const m = Math.min(f.mash, dt * 1.4); f.mash -= m; p += .10 + m / dt * .9; } return p; }

@@ -1,7 +1,7 @@
 // Touch screens. A stick appears under the left thumb, a drag anywhere else turns the view, and the buttons send the same key codes as the keyboard.
 // Pushing the stick well past its edge sprints or dashes. A drag that starts on a button turns the view too, so you can aim a beam while holding it.
 const B = document.body.classList, $ = s => document.querySelector(s), R = 52, FAR = 1.45; // stick radius in px, and how far past it a dash starts
-export const TOUCHCAP = ['ATTACK', 'HEAVY', '1', '2', '3', '4'], TOUCHHELP = [['LEFT THUMB', 'move'], ['PUSH FAR', 'sprint / dash: slide the left thumb well past the ring'], ['DRAG', 'look / aim, also while holding a button'], ['UP / DOWN', 'jump, or fly up and down'], ['LOCK', 'lock on / off'], ['GUARD hold', 'guard'], ['VANISH', 'vanish'], ['CHARGE hold', 'charge energy'], ['SENSE KI', 'see where opponents are, through anything'], ['GRAB', 'rams them through the ground. Grabbed? tap fast'], ['TRANSFORM', 'shows when the pink bar is full'], ['MINIMAP', 'tap for the planet map']];
+export const TOUCHCAP = ['ATTACK', 'HEAVY', '1', '2', '3', '4'], TOUCHHELP = [['LEFT THUMB', 'move'], ['PUSH FAR', 'sprint / dash: slide the left thumb well past the ring'], ['DRAG', 'look / aim, also while holding a button'], ['UP / DOWN', 'jump, or fly up and down'], ['LOCK', 'lock on / off'], ['GUARD hold', 'guard'], ['VANISH', 'vanish'], ['CHARGE hold', 'charge energy'], ['SENSE KI', 'see where opponents are, through anything'], ['TRANSFORM', 'shows when the pink bar is full'], ['MINIMAP', 'tap for the planet map']];
 export const touch = {
   move: [0, 0], look: [0, 0], dash: false, code: {}, hits: [], ptr: new Map(),
   key(c) { const m = this.move; return c === 'KeyW' ? Math.max(0, -m[1]) : c === 'KeyS' ? Math.max(0, m[1]) : c === 'KeyA' ? Math.max(0, -m[0]) : c === 'KeyD' ? Math.max(0, m[0]) : c === 'ShiftLeft' && this.dash || this.code[c] ? 1 : 0; },
@@ -9,7 +9,7 @@ export const touch = {
   // full screen, sideways, where the browser allows it. It has to be called from a tap
   full() { const d = document.documentElement; if (document.fullscreenElement || !d.requestFullscreen || !matchMedia('(pointer:coarse)').matches) return; d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => { }); }
 };
-const TAP = { Tab: 1, KeyT: 1, KeyZ: 1, KeyX: 1, KeyB: 1, Pause: 1, Map: 1 };
+const TAP = { Tab: 1, KeyZ: 1, KeyX: 1, KeyB: 1, Pause: 1, Map: 1 };
 // may(): touch can be used at all right now; busy(): a fight is on, so touches play the game; change(): somebody switched to or from touch
 export function initTouch({ may, busy, change, pause }) {
   const set = on => { if (B.contains('touch') === on || on && !may()) return; B.toggle('touch', on); if (on) B.remove('pad'); touch.clear(); change(); };
