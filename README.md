@@ -21,7 +21,7 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 10. **Magic** (done): choose your arts before a match and mix freely. Left click: fists or zaps. Right click: smash, arc slash or ward. `Q` `E` `F` `R`: any four of the nine ki techniques and six spells (teleport, telekinesis, invisibility, drain, slow web, specters)
 
 11. **Hearing and sensing** (done): every sound has a side, a distance and whatever stands in between, echoes in tunnels, craters and streets, other fighters' wind, charging and beams, and sense ki on `B`
-12. **Art style** (done): ink outlines and drawn shadow edges, brush strokes that stay on the surfaces, natural sunlight. Settings > Art style also has Original, Battle anime, Painted and Cinematic
+12. **Art style** (done): ink outlines and crisp drawn shadow edges in natural sunlight, on clean surfaces. Settings > Art style also has Original, Battle anime and Cinematic
 
 ![Before and after](screenshots/s6-1-before-after.jpg)
 ![Lighting, before and after](screenshots/s7-1-before-after.jpg)
