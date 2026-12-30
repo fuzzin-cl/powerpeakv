@@ -1,51 +1,15 @@
-// Fighting styles: what can go on each button, plus everything magical (zaps, ward, slash and the six spells).
-// A kit is { l: left click, h: right click, s: [Q, E, F, R] }. Each entry is a key of LIGHT, HEAVY or TECH.
+// Everything magical: zaps, ward, slash and the six spells. What they cost and which button they go on is in tech.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fx, toon } from '../world/toon.js';
 import { orbMesh, discMesh, C } from '../fx/effects.js';
 import { HP } from './fighter.js';
 import { sfx } from './audio.js';
+import { TECH, HEAVY, NAMES } from './tech.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _x = new V(), _m = new THREE.Matrix4(), R = Math.random;
 
-export const LIGHT = {
-  fist: { n: 'FISTS', k: 'body', h: 'punch combo, chases', d: 'Four-hit punch combo that closes in and chases. Hits hardest, but only up close.' },
-  zap: { n: 'ZAPS', k: 'magic', h: 'zap combo, short to mid range', d: 'Quick lightning from the fingertips, out to mid range. Weaker than fists; the fourth bolt knocks back.' },
-};
-export const HEAVY = {
-  smash: { n: 'SMASH', k: 'body', h: 'smash (+ SPACE / C aims it)', d: 'Overhead blow that launches them through whatever is behind them. SPACE or C aims it up or down.' },
-  slash: { n: 'ARC SLASH', k: 'magic', h: 'magical slash (+ SPACE / C turns it)', d: 'A wide crescent of force that flies a short way and cuts everything, buildings included. SPACE or C stands it upright.', cd: .75 },
-  ward: { n: 'WARD', k: 'magic', h: 'brief shield, reflects blasts', d: 'Under a second of total protection from every side. Sends blasts and discs back and throws off anyone who punches it.', cost: 10, cd: 1.9 },
-};
-export const TECH = {
-  blast: { n: 'BLASTS', k: 'ki', h: 'blasts', d: 'Rapid energy bolts.' },
-  beam: { n: 'BEAM', k: 'ki', h: 'beam', hold: 1, d: 'Hold for a cutting beam. Two beams that meet become a clash.' },
-  disc: { n: 'DISC', k: 'ki', h: 'cutting disc', d: 'Thrown blade of energy that slices through buildings and hills.' },
-  orb: { n: 'SPHERE', k: 'ki', h: 'charged sphere', hold: 1, d: 'Hold to grow it, release to throw. The biggest explosion there is.' },
-  blink: { n: 'TELEPORT', k: 'spell', h: 'teleport', cost: 14, cd: 1.4, d: 'Jump far to where you look or move. With a target locked, arrive right behind them.' },
-  tk: { n: 'TELEKINESIS', k: 'spell', h: 'lift and throw rubble', hold: 1, cost: 12, cd: 1.2, d: 'Hold to tear boulders from the ground and lift wreckage around you. Release to hurl it all.' },
-  veil: { n: 'INVISIBILITY', k: 'spell', h: 'invisibility', cost: 26, cd: 9, d: 'Vanish from sight and break their lock for a few seconds. Attacking or getting hit ends it.' },
-  drain: { n: 'DRAIN', k: 'spell', h: 'drain life', hold: 1, cost: 6, cd: 2.5, d: 'Hold to siphon life from someone near: weak damage, and half of it heals you.' },
-  web: { n: 'SLOW WEB', k: 'spell', h: 'slow web', cost: 18, cd: 6, d: 'Throw a web that opens into a field of slowness. They must dash to tear free, or teleport out.' },
-  ghost: { n: 'SPECTERS', k: 'spell', h: 'summon specters', cost: 26, cd: 8, d: 'Small ghosts chase your enemy through walls. A dash outruns them, any attack destroys them.' },
-};
-export const SLOTS = ['KeyQ', 'KeyE', 'KeyF', 'KeyR'];
-export const PRESETS = {
-  body: { n: 'BODY & KI', l: 'fist', h: 'smash', s: ['blast', 'beam', 'disc', 'orb'] }, mage: { n: 'MAGE', l: 'zap', h: 'ward', s: ['blink', 'tk', 'web', 'ghost'] },
-  blade: { n: 'SPELLBLADE', l: 'fist', h: 'slash', s: ['blink', 'veil', 'drain', 'disc'] }, storm: { n: 'STORMCALLER', l: 'zap', h: 'slash', s: ['blast', 'beam', 'web', 'tk'] },
-};
-const T_ = Object.keys(TECH), has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
-export function normKit(k) { // whatever came from storage or another player, made valid
-  const d = PRESETS.body, s = []; for (let i = 0; i < 4; i++) { const t = k?.s?.[i]; s.push(has(TECH, t) && !s.includes(t) ? t : null); }
-  return { l: has(LIGHT, k?.l) ? k.l : d.l, h: has(HEAVY, k?.h) ? k.h : d.h, s: s.map((t, i) => t || (s[i] = [...d.s, ...T_].find(x => !s.includes(x)))) };
-}
-export function randKit() { // for the computer
-  if (R() < .5) { const p = Object.values(PRESETS); return normKit(p[R() * p.length | 0]); }
-  const s = T_.slice().sort(() => R() - .5).slice(0, 4); if (!s.some(t => TECH[t].k === 'ki')) s[0] = ['blast', 'beam', 'orb'][R() * 3 | 0]; return normKit({ l: R() < .5 ? 'fist' : 'zap', h: ['smash', 'slash', 'ward'][R() * 3 | 0], s });
-}
 export const zapRange = f => 46 + f.tier * 7;
 const drainRange = f => 38 + f.tier * 6;
-export const ready = (f, t) => { const S = TECH[t] || HEAVY[t]; return !(f.scd[t] > 0) && f.ki >= (S.cost || 0); };
 export const unseen = (f, by) => f.veil > 0 && f.team !== by.team;
 
 // ---------------------------------------------------------------- shapes
@@ -99,7 +63,7 @@ export function stepSpell(G, o, dt) {
     if (R() < dt * 30) G.fx.dust(p, o.s * .5, 1, u); let hf = null; if (!o.lost) for (const x of G.fighters) if (x.team !== f.team && x.hp > 0 && !(x.inv > 0)) { const k = THREE.MathUtils.clamp(_a.copy(x.p).sub(p0).dot(o.d), 0, mv); if (_a.copy(p0).addScaledVector(o.d, k).distanceTo(x.p) < o.s + 1.9) { hf = x; break; } }
     const sea = P.seaLevel(p); if (hf || h >= 0 || sea && p.length() < sea || G.cities.hit(p, o.s) || o.t > 5) {
       if (hf) { p.copy(hf.p); if (hf.hurt(f, 24, o.d, { launch: 48 + f.tier * 16, stun: .55 }) === 2) { G.fx.star(p, 5, C.ora, .22); f.stp(.05); hf.shk(.35); } sfx('hit'); } else if (h >= 0) p.copy(p0).addScaledVector(o.d, h);
-      const U_ = _b.copy(p).normalize().clone(); G.fx.rubble(p.clone(), U_, o.s * 1.3, 12, 34); G.fx.dust(p.clone(), o.s * 1.5, 6, U_); if (o.lost) sfx('hit'); else { G.explode(p, o.pow, C.ora, false); G.area(p, o.pow + 2, 7, f, hf); } return true;
+      const U_ = _b.copy(p).normalize().clone(); G.fx.rubble(p.clone(), U_, o.s * 1.3, 12, 34); G.fx.dust(p.clone(), o.s * 1.5, 6, U_); if (o.lost) sfx('hit'); else { G.explode(p, o.pow, C.ora, false); G.area(p, o.pow + 2, 7, f, undefined, hf); } return true;
     } return false;
   }
   if (o.k === 'web') {
@@ -130,7 +94,7 @@ export function castSpell(f) { // the first spell key that is down and ready
     if (t === 'ghost' && G.shots.filter(o => o.k === 'ghost' && o.own === f && !o.dead).length > 3) continue; if (f.ki < S.cost) { f.dry = G.time; f.rel[t] = false; continue; }
     if (t === 'drain') { const x = f.foe(); if (!x || x.p.distanceTo(f.p) > drainRange(f)) { if (G.time - (f.far || -9) > .5) { f.far = G.time; G.fx.spark(f.hand(1, new V()), 5, 12, f.pb, .2); } continue; } }
     f.ki -= S.cost; f.rel[t] = false; f.scd[t] = S.cd;
-    if (t === 'blink') blink(f); else if (t === 'veil') { f.puff(f.p); G.fx.shell(f.p, 9, f.pb, .35); f.veil = 5; sfx('veil'); }
+    if (t === 'blink') blink(f); else if (t === 'veil') { f.reveal(); f.puff(f.p); G.fx.shell(f.p, 9, f.pb, .35); f.veil = 5; sfx('veil'); }
     else if (t === 'tk') f.start('tk', 99, { pose: 'orbCharge', sharp: 12, aim: true, root: true, slow: .5, aura: true, rt: 0, cnt: 0, held: [] });
     else if (t === 'drain') f.start('drain', 99, { pose: 'blastL', sharp: 20, aim: true, root: true, slow: .55, tk: 0 });
     else if (t === 'web') f.start('web', .38, { pose: 'discCharge', sharp: 26, aim: true, root: true, slow: .5 });
@@ -177,7 +141,7 @@ export function stepCast(f, a, dt) {
 const LIFE = new THREE.Color(1, .30, .48);
 function zap(f, c) {
   const G = f.G, T = f.T, h = f.hand(f.side, new V()), L = zapRange(f), fin = c === 3, up = f.up; let t = null, e = null, bd = 24; for (const o of G.shots) if (o.k === 'ghost' && !o.dead && o.own.team !== f.team) { const d = o.m.position.distanceTo(f.p); if (d < bd) { bd = d; e = o; } }
-  if (!e) { t = f.locked && f.target && f.target.hp > 0 && !unseen(f.target, f) && f.target.p.distanceTo(f.p) < L ? f.target : null; bd = L; if (!t) for (const x of G.fighters) if (x.team !== f.team && x.hp > 0 && !unseen(x, f)) { const d = x.p.distanceTo(f.p); if (d < bd && _c.copy(x.p).sub(f.p).normalize().dot(f.aim) > .9) { bd = d; t = x; } } }
+  if (!e) { t = f.locked && f.target && f.target.hp > 0 && !unseen(f.target, f) && f.target.p.distanceTo(f.p) < L ? f.target : null; bd = L; if (!t) for (const x of [...G.fighters, ...G.ghosts]) if (x.team !== f.team && x.hp > 0 && !unseen(x, f)) { const d = x.p.distanceTo(f.p); if (d < bd && _c.copy(x.p).sub(f.p).normalize().dot(f.aim) > .9) { bd = d; t = x; } } }
   const q = e ? e.m.position.clone() : t ? t.chest(new V()) : h.clone().addScaledVector(f.dir(h), L), d = q.clone().sub(h), l = d.length(); d.divideScalar(l || 1); let wall = null; if (!e) { const g = G.planet.raycast(h, d, l, 2); if (g >= 0) { q.copy(h).addScaledVector(d, g); t = null; wall = 'rock'; } const D = q.distanceTo(h); for (let s = 3; s < D - (t ? 3 : 0); s += 3) { const b = G.cities.hit(_c.copy(h).addScaledVector(d, s), .5); if (b) { q.copy(h).addScaledVector(d, s); t = null; wall = b; break; } } }
   for (let i = fin ? 3 : 2; i--;) G.fx.arc(h, i ? _a.randomDirection().multiplyScalar(1 + R()).add(q).clone() : q, i & 1 ? f.pb : f.pa, (fin ? .26 : .13) + f.tier * .03, .13 + i * .03, .05); G.fx.glint(h, fin ? 3 : 1.8, f.pa, .1); G.fx.flash(q, 14 + f.tier * 4, f.pa, .15, .7); sfx('zap', fin ? 1 : 0);
   if (e) pop(G, e); else if (t) {
@@ -195,5 +159,4 @@ export function wardHit(f, by, dir, quiet) {
 export function reflect(G, o, f) { // the ward sends it back where it came from
   const by = o.own; o.own = f; o.back = true; o.done = null; o.t = 0; o.deep = 0; o.sp *= 1.15; o.d.copy(by.hp > 0 && !unseen(by, f) ? _a.copy(by.p).sub(o.m.position).normalize() : _a.copy(o.d).negate()); o.m.position.copy(f.p).addScaledVector(o.d, 4.5); wardHit(f, by, _c.copy(o.d).negate(), false); G.fx.shell(f.p, 8, f.pa, .25); sfx('ward');
 }
-export function resetMagic(f) { f.ward = f.veil = f.web = f.strug = 0; f.scd = {}; f.rel = Object.fromEntries(T_.map(t => [t, true])); }
-export const TECHS = T_;
+export function resetMagic(f) { f.ward = f.veil = f.web = f.strug = 0; f.scd = {}; f.rel = Object.fromEntries(NAMES.map(t => [t, true])); }

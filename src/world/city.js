@@ -1,21 +1,24 @@
 // Cities: placement, slicing convex parts, toppling, debris physics
 import * as THREE from 'three';
-import { toon } from './toon.js';
+import { toon, MIRROR } from './toon.js';
 import { Field } from './scenery.js';
 import { R0, CITY_R, BLOCK, STREET, CITY_H } from './heightfield.js';
 const V = THREE.Vector3, Y = new V(0, 1, 0);
 
 export const buildingMaterial = () => toon({
-  vpars: 'attribute vec3 aSeed,aO; varying vec3 vS;', vmain: 'vS=aSeed; vL+=aO;', fpars: `varying vec3 vS;
+  vpars: 'attribute vec3 aSeed,aO; varying vec3 vS;', vmain: 'vS=aSeed; vL+=aO;', fpars: MIRROR + `varying vec3 vS;
 vec3 pick(float t,vec3 a,vec3 b,vec3 c,vec3 d,vec3 e){t*=5.;return t<1.?a:t<2.?b:t<3.?c:t<4.?d:e;}`,
-  color: /*glsl*/`int id=int(vU.x*16.); vec3 ln=normalize(vLN); vec3 t=normalize(vec3(ln.z,0.,-ln.x)+vec3(1e-5,0.,0.)); float u=dot(vL,t), y=vL.y; vec3 wall=pick(vS.x,vec3(.99,.92,.78),vec3(.99,.80,.72),vec3(.78,.89,.90),vec3(.96,.86,.90),vec3(.88,.92,.76)), roof=pick(vS.y,vec3(.93,.45,.36),vec3(.36,.60,.76),vec3(.95,.60,.34),vec3(.44,.68,.60),vec3(.76,.42,.56)); float far=smoothstep(520.,240.,distance(vW,cameraPosition)); float wn=tri(vL*.05+vS,abs(ln)).b;
-if(id==0){ col=wall; col*=1.+.07*(step(.52,wn)-.5); if(y<1.2)col=vec3(.76,.70,.72); vec2 c=vec2(fract(u/4.3+.5)-.5,fract(y/6.)-.5)*vec2(4.3,6.); c.y-=.2; vec2 a=abs(c); vec2 k=floor(vec2(u/4.3+.5,y/6.)); float h=h13(vec3(k,vS.z*50.+floor(ln.x*3.+ln.z*5.+.37)));
-  if(y>1.2&&abs(ln.y)<.3){ if(a.x<.95&&a.y<1.5){ col=mix(vec3(.38,.60,.78),vec3(.70,.90,.97),step(.0,c.y*.7+c.x-.3+h)); if(h>.72){ col=vec3(1.,.86,.52); hdr=.12*far; } if(a.x<.09||abs(c.y-.3)<.08)col=vec3(1.,.98,.94); } else if(a.x<1.18&&a.y<1.74)col=vec3(1.,.98,.94); else if(vS.z>.35&&a.x<1.95&&a.y<1.6)col=roof*(.86+.14*step(.5,fract(c.y*2.4))); else if(c.y<-1.5&&c.y>-2.1&&a.x<1.5&&h>.45)col=fract(u*1.4)<.5?vec3(1.,.55,.62):vec3(.42,.72,.40); } }
-else if(id==1){ col=roof; float s=length(vec2(length(vL.xz)*0.,y))*1.15/max(.35,length(ln.xz)); float rw=floor(s); float q=fract(u*.62+mod(rw,2.)*.5); float sc=fract(s)+.5*(1.-4.*(q-.5)*(q-.5)); col*=1.+far*(.16*(h13(vec3(rw,floor(u*.62+mod(rw,2.)*.5),2.))-.5)); if(ln.y<.95&&ln.y>-.2)col=mix(col,col*vec3(.66,.60,.76),far*step(fract(sc),.17)); }
-else if(id==2)col=vec3(.99,.96,.90); else if(id==3){ vec2 g=vec2(fract(u/2.9),fract(y/3.)); vec3 a=mix(vec3(.34,.70,.86),vec3(.62,.90,.96),step(.55,fract((y+u*1.4)*.021+vS.x))); float h=h13(vec3(floor(u/2.9),floor(y/3.),vS.z*9.)); col=a*(1.+.10*(h-.5)); if(h>.93)col=vec3(1.,.90,.62); if(g.x<.09||g.y<.12)col=mix(col,vec3(.95,.97,.98),mix(.3,1.,far)); }
-else if(id==4)col=vec3(.66,.46,.36); else if(id==5)col=fract(vL.x*.36)<.5?vec3(1.,.97,.92):roof; else if(id==6){ col=vec3(.86,.80,.80); vec2 g=vec2(fract(u/3.4+floor(y/1.7)*.5),fract(y/1.7)); if(g.x<.04||g.y<.08)col=vec3(.70,.64,.70); }
-else if(id==11){ col=vec3(.42,.58,.58); if(abs(fract(vL.x*.5)-.5)>.42)col*=.8; } else if(id==12)col=vec3(.42,.44,.54);
-else { float f=fract(y/6.); vec2 g=abs(fract(vL.xz/7.)-.5); col=f<.12?vec3(.58,.50,.56):(max(g.x,g.y)>.45?vec3(.93,.74,.58):mix(vec3(.70,.48,.44),vec3(.60,.40,.42),step(.5,wn))); if(abs(ln.y)>.75)col=max(g.x,g.y)>.45?vec3(.86,.70,.58):vec3(.62,.48,.50); }` });
+  color: /*glsl*/`int id=int(vU.x*16.); float glass=0.,lamp=0.,hgt=0.; RO=.88; HT=.5; vec3 ln=normalize(vLN); vec3 t=normalize(vec3(ln.z,0.,-ln.x)+vec3(1e-5,0.,0.)); float u=dot(vL,t), y=vL.y; vec3 wall=pick(vS.x,vec3(.99,.92,.78),vec3(.99,.80,.72),vec3(.78,.89,.90),vec3(.96,.86,.90),vec3(.88,.92,.76)), roof=pick(vS.y,vec3(.93,.45,.36),vec3(.36,.60,.76),vec3(.95,.60,.34),vec3(.44,.68,.60),vec3(.76,.42,.56)); float far=smoothstep(520.,240.,distance(vW,cameraPosition)),nr=smoothstep(170.,40.,distance(vW,cameraPosition)); float wn=tri(vL*.05+vS,abs(ln)).b;
+if(id==0){ col=wall; col*=1.+.07*(step(.52,wn)-.5); if(y<1.2)col=vec3(.76,.70,.72); vec2 c=vec2(fract(u/4.3+.5)-.5,fract(y/6.)-.5)*vec2(4.3,6.); c.y-=.2; vec2 a=abs(c); vec2 k=floor(vec2(u/4.3+.5,y/6.)); float h=h13(vec3(k,vS.z*50.+floor(ln.x*3.+ln.z*5.+.37))); hgt=tri(vL*.16+vS,abs(ln)).g*.022*far;
+  if(y>1.2&&abs(ln.y)<.3){ if(a.x<.95&&a.y<1.5){ col=mix(vec3(.38,.60,.78),vec3(.70,.90,.97),step(.0,c.y*.7+c.x-.3+h)); glass=1.; if(h>.72-.30*uNight){ col=vec3(1.,.86,.52); lamp=1.; } if(a.x<.09||abs(c.y-.3)<.08){ col=vec3(1.,.98,.94); glass=lamp=0.; } } else if(a.x<1.18&&a.y<1.74){ col=vec3(1.,.98,.94); RO=.5; } else if(vS.z>.35&&a.x<1.95&&a.y<1.6)col=roof*(.86+.14*step(.5,fract(c.y*2.4))); else if(c.y<-1.5&&c.y>-2.1&&a.x<1.5&&h>.45)col=fract(u*1.4)<.5?vec3(1.,.55,.62):vec3(.42,.72,.40); } }
+else if(id==1){ col=roof; RO=.46; float s=length(vec2(length(vL.xz)*0.,y))*1.15/max(.35,length(ln.xz)); float rw=floor(s); float q=fract(u*.62+mod(rw,2.)*.5); float sc=fract(s)+.5*(1.-4.*(q-.5)*(q-.5)); col*=1.+far*(.16*(h13(vec3(rw,floor(u*.62+mod(rw,2.)*.5),2.))-.5)); if(ln.y<.95&&ln.y>-.2)col=mix(col,col*vec3(.66,.60,.76),far*step(fract(sc),.17)); hgt=.05*abs(fract(sc)*2.-1.)*far; }
+else if(id==2)col=vec3(.99,.96,.90); else if(id==3){ vec2 g=vec2(fract(u/2.9),fract(y/3.)); vec3 a=mix(vec3(.34,.70,.86),vec3(.62,.90,.96),step(.55,fract((y+u*1.4)*.021+vS.x))); float h=h13(vec3(floor(u/2.9),floor(y/3.),vS.z*9.)); col=a*(1.+.10*(h-.5)); glass=1.; if(h>.93-.42*uNight){ col=vec3(1.,.90,.62); lamp=1.; } if(g.x<.09||g.y<.12){ col=mix(col,vec3(.95,.97,.98),mix(.3,1.,far)); glass=mix(1.,0.,far); lamp*=1.-far; RO=.4; } }
+else if(id==4)col=vec3(.66,.46,.36); else if(id==5)col=fract(vL.x*.36)<.5?vec3(1.,.97,.92):roof; else if(id==6){ col=vec3(.86,.80,.80); vec2 g=vec2(fract(u/3.4+floor(y/1.7)*.5),fract(y/1.7)); if(g.x<.04||g.y<.08)col=vec3(.70,.64,.70); hgt=tri(vL*.16+vS,abs(ln)).g*.03*far; }
+else if(id==11){ col=vec3(.42,.58,.58); RO=.34; ME=.6; if(abs(fract(vL.x*.5)-.5)>.42)col*=.8; } else if(id==12){ col=vec3(.42,.44,.54); RO=.38; ME=.7; }
+else { float f=fract(y/6.); vec2 g=abs(fract(vL.xz/7.)-.5); col=f<.12?vec3(.58,.50,.56):(max(g.x,g.y)>.45?vec3(.93,.74,.58):mix(vec3(.70,.48,.44),vec3(.60,.40,.42),step(.5,wn))); if(abs(ln.y)>.75)col=max(g.x,g.y)>.45?vec3(.86,.70,.58):vec3(.62,.48,.50); hgt=tri(vL*.09,abs(ln)).g*.25*far; }
+vec3 GN=N; if(nr>0.&&glass<.5)N=bump(vW,N,hgt*nr);
+// panes: clear mirrors of the street and sky, each set at a slightly different angle. Lit rooms shine through at night
+if(glass>0.){ RO=.10; vec3 V=normalize(cameraPosition-vW),up=normalize(vW),R=reflect(-V,normalize(GN+(vec3(h13(floor(vL/3.)),h13(floor(vL/3.)+7.),h13(floor(vL/3.)+13.))-.5)*.035*far)); float fz=.26+.62*pow(1.-max(dot(V,GN),0.),3.); vec4 m=far>.0?mirror(vW+GN*.4,R)*vec4(1.,1.,1.,far):vec4(0.); RF=vec4(mix(skyAt(dot(R,up)),m.rgb,m.a),glass*fz*(1.-lamp*.75)*(1.-uSpace*.6)); float on=lamp*uNight; glow=on*.92; hdr=lamp*.12+on*.55; }` });
 
 // geometry -> convex parts, each a list of polygons
 export function toParts(geo) {

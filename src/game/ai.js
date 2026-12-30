@@ -1,50 +1,81 @@
 // Opponent brain: reads the world, writes the same `in` object the player uses.
 import * as THREE from 'three';
 import { HP } from './fighter.js';
-import { TECH, TECHS, ready, unseen, zapRange } from './magic.js';
-const KI = TECHS.filter(t => TECH[t].k === 'ki'), pick = L => L[Math.random() * L.length | 0], HOLD = { blast: .9, beam: 1.4, disc: .5, orb: 1.6, tk: 1.1, drain: 2.6, rush: 1.5 };
-// is this spell worth casting right now?
-const USE = { blink: (f, d) => d > 45, tk: (f, d) => d > 14 && d < 230, veil: f => f.hp < HP * .55 || R() < .25, drain: (f, d) => d < 36 && f.hp < HP * .97, web: (f, d) => d > 9 && d < 130, ghost: (f, d) => d < 260 };
+import { TECH, NAMES, isBeam, ready } from './tech.js';
+import { unseen, zapRange } from './magic.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), R = Math.random;
+const any = L => L[R() * L.length | 0];
+// is this spell worth casting right now?
+const USE = { blink: (f, d) => d > 45, tk: (f, d) => d > 14 && d < 230, veil: f => !f.mask && (f.hp < HP * .55 || R() < .25), drain: (f, d) => d < 36 && f.hp < HP * .97, web: (f, d) => d > 9 && d < 130, ghost: (f, d) => d < 260 };
 export const LEVELS = {
   easy: { think: .9, dodge: .06, guard: .16, aim: 2.2, rest: .55, escape: .05, smash: .25, push: .24, answer: .2 },
   normal: { think: .55, dodge: .16, guard: .32, aim: 4, rest: .3, escape: .14, smash: .45, push: .42, answer: .45 },
   hard: { think: .3, dodge: .34, guard: .45, aim: 8, rest: .1, escape: .35, smash: .6, push: .6, answer: .7 },
   brutal: { think: .2, dodge: .48, guard: .42, aim: 11, rest: .04, escape: .55, smash: .7, push: .78, answer: .9 },
 };
+// what it can notice: a cone ahead out to SIGHT, anything unobstructed within NEAR. Once locked on it follows any way you go, until you get HOLD away or stay hidden for HIDE seconds
+const SIGHT = 420, HOLD = 560, NEAR = 40, CONE = .25, HIDE = 1.5;
 export class AI {
-  constructor(f, level = 'normal') { this.f = f; this.L = LEVELS[level]; this.plan = 'strafe'; this.t = 1; this.g = 0; this.seen = null; this.side = 1; this.esc = 0; this.tierT = 0; f.locked = true; }
-  fit(p, d) { // turn a plan into something this fighter's kit can do
-    const f = this.f, K = f.kit.s, sp = K.filter(t => USE[t]?.(f, d) && ready(f, t)); let q = p; if (sp.length && p !== 'charge' && R() < .34) q = pick(sp); else if (KI.includes(p) && !K.includes(p)) { const o = K.filter(t => KI.includes(t)); q = o.length && R() < .6 ? pick(o) : sp.length ? pick(sp) : 'rush'; } if (q !== p) this.t = (HOLD[q] || .35) * (.8 + R() * .5); return q;
+  constructor(f, level = 'normal') { this.f = f; this.L = LEVELS[level]; this.plan = 'strafe'; this.t = 1; this.g = 0; this.seen = null; this.side = 1; this.esc = 0; this.tierT = 0; this.eyeT = 0; this.hideT = 0; this.lost = 0; this.scan = 0; this.goalT = 0; this.last = new V(); this.goal = new V(); this.mark = null; f.locked = true; }
+  // swap a planned attack for something this fighter actually brought
+  fit(p, d) {
+    const f = this.f, K = f.kit.s, last = f.hp < HP * .22 && (f.tier > 3 || f.rage < 50) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
+    const cast = () => { const n = any(sp); return go(n, ({ tk: 1.1, drain: 2.6 }[n] || .35) * (.8 + R() * .5)); }, sp = K.filter(t => USE[t]?.(f, d) && ready(f, t)); if (sp.length && p !== 'charge' && R() < .34) return cast();
+    if (p === 'rush' && f.ki > 30) { if (last && K.includes('self') && R() < .3) return go('self', 3); if (K.includes('nova') && d < f.novaR(1) * .6 && R() < .14) return go('nova', .5 + R()); if (K.includes('after') && !f.mask && d < 60 && R() < .08) return go('after', .3); } // the close-range ones
+    if (!TECH[p]) return p; const ki = K.filter(t => TECH[t].k === 'ki'), has = K.includes(p); if (!ki.length) return sp.length ? cast() : go('rush', 1.5); let n = has && R() < .5 ? p : any(ki); const ok = { nova: d < f.novaR(1) * .8, mouth: d < f.T.reach * .4, finger: d > 12, after: !f.mask && d < 90, self: last }[n] ?? true; if (!ok) n = has ? p : 'strafe';
+    if (n !== p) this.t = { nova: .7 + R() * 1.3, finger: .4 + R() * 1.4, mouth: 1.3, self: 3, after: .3, orb: .9 + R() * 1.4, beam: 1 + R() * .9, disc: .7 + R() * 1.6 }[n] ?? this.t; return n;
   }
-  pick(d) { const p = this.fit(this.choose(d), d), G = this.f.G; if (p === 'rush' && this.f.target.launch <= 0 && G.fighters.length > 2 && R() < .65 && G.ais.some(a => a !== this && a.f.team === this.f.team && a.plan === 'rush' && a.f.target === this.f.target && a.f.hp > 0)) { this.t = .8 + R(); return this.f.ki > 40 && R() < .6 && this.f.kit.s.includes('blast') ? 'blast' : 'strafe'; } return p; } // take turns instead of piling on
+  pick(d) { const p = this.fit(this.choose(d), d), G = this.f.G; if (p === 'rush' && this.f.target.launch <= 0 && G.fighters.length > 2 && R() < .65 && G.ais.some(a => a !== this && a.f.team === this.f.team && a.plan === 'rush' && a.f.target === this.f.target && a.f.hp > 0)) { this.t = .8 + R(); return this.f.ki > 40 && R() < .6 ? this.fit('blast', d) : 'strafe'; } return p; } // take turns instead of piling on
   choose(d) {
     const f = this.f, r = R() * (1 - f.tier * .04) + f.tier * .035, k = f.ki; this.side = R() < .5 ? -1 : 1; this.alt = f.tier > 1 && R() < .5 ? 12 + R() * 45 : (R() - .62) * 26; this.t = this.L.think * (.7 + R()); f.in.sv = 0; this.fin = R() < this.L.smash;
     if (k < 22 && d > 26) { this.t = 1.1 + R(); return 'charge'; } if (R() < this.L.rest) { this.t *= 1.4; return 'strafe'; }
     if (f.tier > 2 && k > 40 && d > 18 && R() < .1 + f.tier * .06) { this.t = 1.7 + R() * 1.2; this.alt = 25 + R() * 50; return 'orb'; } // top forms aim to level the place
-    if (d > 260) return 'rush'; if (d > 60) { if (r < .34) { this.t = 1.6; return 'rush'; } if (r < .56) { this.t = .9 + R() * .6; return 'blast'; } if (r < .72 && k > 40) { this.t = 1 + R() * .9; return 'beam'; } if (r < .88 && k > 45) { this.t = .9 + R() * 1.4; return 'orb'; } if (r < .94 && k > 30) { this.t = .5; return 'disc'; } return k < 70 ? (this.t = .9, 'charge') : 'strafe'; }
-    if (r < .66) { this.t = 1.5; return 'rush'; } if (r < .80) return 'blast'; if (r < .86 && k > 30) { this.t = .5; return 'disc'; } if (r < .93 && k > 40 && f.tier > 1) { this.t = 1; return 'beam'; } return r < .96 ? 'back' : 'strafe';
+    if (d > 260) return 'rush'; if (d > 60) { if (r < .34) { this.t = 1.6; return 'rush'; } if (r < .56) { this.t = .9 + R() * .6; return 'blast'; } if (r < .72 && k > 40) { this.t = 1 + R() * .9; return 'beam'; } if (r < .88 && k > 45) { this.t = .9 + R() * 1.4; return 'orb'; } if (r < .94 && k > 30) { this.t = .7 + R() * 1.6; return 'disc'; } return k < 70 ? (this.t = .9, 'charge') : 'strafe'; }
+    if (r < .66) { this.t = 1.5; return 'rush'; } if (r < .80) return 'blast'; if (r < .86 && k > 30) { this.t = .7 + R() * 1.6; return 'disc'; } if (r < .93 && k > 40 && f.tier > 1) { this.t = 1; return 'beam'; } return r < .96 ? 'back' : 'strafe';
   }
   threat(d) { // something worth reacting to, once per attack
-    const f = this.f, G = f.G, t = f.target; if (t.act && (t.act.n === 'punch' || t.act.n === 'smash') && d < 15 && !t.act.hit) return t.act; if (t.act?.n === 'slash' && d < 50 && !t.act.hit) return t.act; if (t.act?.n === 'beam' && t.act.go && _a.copy(f.p).sub(t.p).normalize().dot(t.aim) > .97) return t.act;
+    const f = this.f, G = f.G, t = f.target; if (t.act && (t.act.n === 'punch' || t.act.n === 'smash') && d < 15 && !t.act.hit) return t.act; if (t.act?.n === 'slash' && d < 50 && !t.act.hit) return t.act; if (isBeam(t.act) && t.act.go && _a.copy(f.p).sub(t.p).normalize().dot(t.aim) > .97) return t.act;
     for (const s of G.shots) if (s.own.team !== f.team && !s.hold && !s.open && !s.dead) { _a.copy(f.p).sub(s.m.position); const q = _a.length(); if (s.k === 'ghost') { if (q < 9) return s; continue; } if (q < 55 + s.s * 6 && _a.dot(s.d) / q > .9) return s; } return null;
   }
+  spots(o) { const f = this.f, eye = f.chest(new V()), to = o.chest(new V()).sub(eye), d = to.length(); return !unseen(o, f) && d < SIGHT && (d < NEAR || to.dot(f.aim) > d * CONE) && f.G.clear(eye, o); }
+  look(dt) { // keeps f.target / f.locked honest: only someone it has seen, and only while it can keep track of them
+    const f = this.f, G = f.G; let t = this.mark; if (t && unseen(t, f)) { t = null; this.search(); } if (t && (t.hp <= 0 || t.team === f.team)) { t = null; this.last.copy(f.p); this.search(); } if ((this.eyeT += dt) >= .12 || !t && !this.lost) {
+      const el = this.eyeT; this.eyeT = 0; if (t) { const b = t.mask && this.fool?.hp > 0 && this.fool.of === t ? this.fool : t; if (G.clear(f.chest(new V()), b)) { this.hideT = 0; this.last.copy(b.p).addScaledVector(b.v, .5); } else this.hideT += el; if (this.hideT > HIDE || b.p.distanceTo(f.p) > HOLD) { t = null; this.search(); } }
+      let b = t, bd = t ? t.p.distanceTo(f.p) * .7 : 1e9; for (const o of G.fighters) if (o !== t && o.team !== f.team && o.hp > 0) { const q = o.p.distanceTo(f.p); if (q < bd && this.spots(o)) { bd = q; b = o; } } if (b !== t) { this.hideT = 0; this.last.copy(b.p); if (!t) { this.plan = 'strafe'; this.t = this.L.think * .5; } } t = b;
+    }
+    const by = f.hurtBy; f.hurtBy = null; if (!t && by && by.team !== f.team && by.hp > 0) { this.last.copy(by.p).addScaledVector(_a.randomDirection(), by.p.distanceTo(f.p) * .2); this.search(); f.aim.copy(this.last).sub(f.p).normalize(); } // a hit gives away roughly where it came from
+    this.mark = f.target = t; f.locked = !!t; if (t) this.lost = 0; else this.lost += dt; return t;
+  }
+  search() { this.lost = 0; this.hideT = 0; this.scan = 0; this.goalT = 12; this.goal.copy(this.last); }
+  hunt(dt) { // go where the target was last seen, look around, then try places further and further out
+    const f = this.f, G = f.G, I = f.in, up = f.up; if (!this.goalT) { this.last.copy(f.p); this.search(); } const el = f.p.length(), ground = 1000 + G.planet.h0(up.x, up.y, up.z), to = _b.copy(this.goal).sub(f.p), tan = _a.copy(to).addScaledVector(up, -to.dot(up)), d = up.angleTo(_c.copy(this.goal).normalize()) * el; if (tan.lengthSq() > 1e-4) tan.normalize(); else tan.copy(f.f);
+    let climb = THREE.MathUtils.clamp((ground + 38 - el) / 22, -1, 1); if (G.planet.solid(_c.copy(f.p).addScaledVector(up, -7)) > 0) climb = Math.max(climb, .5); if (!f.flies) climb = 0; this.goalT -= dt;
+    if (this.scan <= 0 && (d < 30 || this.goalT <= 0)) this.scan = 1.8;
+    if (this.scan > 0) { // hover and turn on the spot, or peer down the hole it went into
+      I.move.copy(up).multiplyScalar(climb * .6); if (this.goal.length() < ground - 15 && d < 60) f.aim.lerp(to.normalize(), Math.min(1, dt * 5)).normalize(); else f.aim.addScaledVector(up, -.2 - f.aim.dot(up)).normalize().applyAxisAngle(up, this.side * dt * 3.6); f.f.lerp(f.aim, Math.min(1, dt * 8));
+      if ((this.scan -= dt) <= 0) { this.side = R() < .5 ? -1 : 1; const a = Math.min(Math.PI, (90 + this.lost * 22) / 1000) * (.5 + .5 * R()), n = _a.copy(this.last).normalize(), ax = _b.randomDirection().cross(n).normalize(); this.goal.copy(n).applyAxisAngle(ax, a).multiplyScalar(1040); this.goalT = Math.max(8, a * 1000 / 60); } return;
+    }
+    const ray = _c.copy(tan).addScaledVector(up, climb * .5).normalize(); if (G.planet.raycast(f.p, ray, 60, 4) >= 0) climb = 1;
+    I.move.copy(tan).addScaledVector(up, climb).normalize(); I.dash = d > 70; if (f.flies && !G.planet.broken && el < ground - 12) { I.move.copy(up); I.dash = true; } // dig itself out
+    f.aim.lerp(_c.copy(tan).addScaledVector(up, -.15).normalize().applyAxisAngle(up, Math.sin(G.time * 2) * .9), Math.min(1, dt * 5)).normalize();
+  }
   update(dt) {
-    const f = this.f, G = f.G, I = f.in; for (const k of ['dash', 'charge', 'guard', 'punch', 'smash', ...TECHS]) I[k] = false; I.move.set(0, 0, 0); if (f.hp <= 0 || G.phase !== 'fight') return;
-    let t = null, bd = 1e9; for (const o of G.fighters) if (o.team !== f.team && o.hp > 0 && !unseen(o, f)) { const q = o.p.distanceTo(f.p) * (o === f.target ? .7 : 1); if (q < bd) { bd = q; t = o; } } f.target = t; if (G.clash?.has(f)) return; if (!t) { // everyone left is invisible: search where they were last seen, now and then shooting blind
-      if (!this.last || this.dummy || f.stun > 0) return; const go = _a.copy(this.last).sub(f.p), q = go.length(); if (q < 12) this.last.add(_b.randomDirection().multiplyScalar(40).addScaledVector(f.up, 8)); go.normalize(); if (G.planet.solid(_b.copy(f.p).addScaledVector(f.up, -7)) > 0) go.addScaledVector(f.up, .8).normalize(); f.aim.lerp(go, Math.min(1, dt * 4)).normalize(); I.move.copy(go).multiplyScalar(.8); if (f.web > 0) I.dash = true; this.g = 0; if (f.ki > 50 && f.kit.s.includes('blast')) I.blast = G.time % 2.4 < .5; return;
-    } (this.last ||= new V()).copy(t.p);
+    const f = this.f, G = f.G, I = f.in; for (const k of ['dash', 'charge', 'guard', 'punch', 'smash', 'jump', ...NAMES]) I[k] = false; I.move.set(0, 0, 0); if (f.hp <= 0 || G.phase !== 'fight') return;
+    if (!this.dummy && G.clash?.has(f)) return; let t = null, bd = 1e9; if (!this.dummy) t = this.look(dt); else for (const o of G.fighters) if (o.team !== f.team && o.hp > 0) { const q = o.p.distanceTo(f.p) * (o === f.target ? .7 : 1); if (q < bd) { bd = q; t = o; } } if (this.dummy) { f.target = t; if (!t || G.clash?.has(f)) return; }
+    if (t?.mask && !this.dummy) { if (!(this.fool?.hp > 0) || this.fool.of !== t) { const L = G.ghosts.filter(g => g.of === t); this.fool = L[R() * L.length | 0] || t; } f.target = t = this.fool; } // goes for one of the copies
     if (this.dummy) { if (t.tier !== f.tier) { this.tierT += dt; if (this.tierT > 2.2 && !f.stun && !f.act) { f.setTier(t.tier); this.tierT = 0; } } else this.tierT = 0; // training: stands there, takes hits, heals, walks back if knocked far away
       f.aim.copy(t.p).sub(f.p).normalize(); if (f.stun > 0) { this.idle = 0; return; } this.idle = (this.idle || 0) + dt; f.ki = 100; if (this.idle > 1.6) f.hp = Math.min(HP, f.hp + dt * 900);
-      const q = f.p.distanceTo(t.p), air = G.planet.solid(_a.copy(f.p).addScaledVector(f.up, -6)) > 0 && f.p.length() < t.p.length() - 8; if (this.idle > 1.2 && (q > 150 || this.back)) { this.back = q > 45; I.move.copy(f.aim).addScaledVector(f.up, .35 + air).normalize(); I.dash = q > 80; } return;
+      const q = f.p.distanceTo(t.p), air = G.planet.solid(_a.copy(f.p).addScaledVector(f.up, -6)) > 0 && f.p.length() < t.p.length() - 8; if (this.idle > 1.2 && (q > 150 || this.back)) { this.back = q > 45; I.move.copy(f.aim).addScaledVector(f.up, .35 + air).normalize(); I.dash = q > 80; this.hop(dt); } return;
     }
-    const up = f.up, to = _b.copy(t.p).sub(f.p), d = to.length(); to.divideScalar(d); f.aim.lerp(to, 1 - Math.exp(-this.L.aim * dt * (f.act?.n === 'beam' && f.act.go ? .35 : 2.5))).normalize();
+    const up = f.up; if (t) f.aim.lerp(_b.copy(t.p).sub(f.p).normalize(), 1 - Math.exp(-this.L.aim * dt * (isBeam(f.act) && f.act.go ? .35 : 2.5))).normalize();
     if (f.stun > 0) { this.esc -= dt; if (this.esc <= 0) { this.esc = .3; if (f.ki > 30 && R() < this.L.escape) I.vanish = true; } return; }
     if (f.rage >= 100 && f.tier < 4 && !f.act) { this.tierT += dt; if (this.tierT > .5 + this.L.think * 2) { this.tierT = 0; f.transform(); return; } }
-    const tb = t.act; if (tb?.n === 'beam' && !tb.go && tb !== this.seen && d > 22 && f.ki > 25 && !f.act) { this.seen = tb; if (R() < this.L.answer && f.kit.s.includes('beam')) { this.plan = 'beam'; this.t = 2.4; } }
+    if (!t) { this.hunt(dt); if (f.web > 0) I.dash = true; return this.hop(dt); } const to = _b.copy(t.p).sub(f.p), d = to.length(); to.divideScalar(d);
+    const tb = t.act; if (tb && (tb.n === 'nova' && !tb.go && d < t.novaR(1) || tb.n === 'self' && d < t.selfR) && tb !== this.seen && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = d < 30 && R() < .5 ? 'rush' : 'back'; this.t = 1.6; } }
+    const an = ['beam', 'mouth'].find(n => f.kit.s.includes(n)); if (an && isBeam(tb) && !tb.go && tb !== this.seen && d > 22 && f.ki > 25 && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = an; this.t = 2.4; } }
     const th = this.threat(d); if (th && th !== this.seen) { this.seen = th; const r = R(); if (th.k === 'ghost' && r < .4 + this.L.dodge) { I.punch = true; return; } if (f.kit.h === 'ward' && !f.act && ready(f, 'ward') && R() < this.L.guard + this.L.dodge) { I.smash = true; return; } if (r < this.L.dodge) { I.move.crossVectors(to, up).multiplyScalar(this.side); I.vanish = true; return; } if (r < this.L.dodge + this.L.guard) this.g = .35 + R() * .5; }
     if (this.g > 0) { this.g -= dt; if (!f.act) { I.guard = true; return; } }
-    this.t -= dt; if (this.t <= 0 && (!f.act || ['beam', 'orb', 'tk', 'drain'].includes(this.plan))) this.plan = this.pick(d); const P = this.plan;
+    this.t -= dt; if (this.t <= 0 && (!f.act || TECH[this.plan]?.hold)) this.plan = this.pick(d); if (!f.flies && this.plan === 'rush' && f.kit.l === 'fist' && _a.copy(t.p).sub(f.p).dot(up) > 13) this.plan = f.ki > 20 ? this.fit('blast', d) : 'strafe'; const P = this.plan; // out of reach from the ground: shoot instead
     // steer: tangent toward the target, altitude handled apart so it never dives through the planet
     const el = f.p.length(), tl = t.p.length(), tan = _a.copy(to).addScaledVector(up, -to.dot(up)); if (tan.lengthSq() > 1e-4) tan.normalize(); const side = _c.crossVectors(up, tan).multiplyScalar(this.side); let climb = THREE.MathUtils.clamp((tl + (P === 'rush' && d < 60 ? 0 : this.alt || 0) - el) / 22, -1, 1);
     const top = 60 + f.tier * 15 + G.planet.h0(up.x, up.y, up.z); if (!G.planet.broken && el - 1000 > top && (P !== 'rush' || el - 1000 > top * 1.8)) climb = -1; // keep the brawl near things worth breaking
@@ -53,8 +84,11 @@ export class AI {
     else if (P === 'rush') { I.move.copy(tan).multiplyScalar(d > 9 ? 1 : .2).addScaledVector(up, climb); I.dash = d > 40; if (d < 32 + f.tier * 12) { if (f.combo === 2 && this.fin && f.kit.h !== 'ward' && G.time - (f.lp || -9) < .45) { I.sv = R() < .3 + f.tier * .08 ? -1 : R() < .25 ? 1 : 0; I.smash = true; } else I.punch = true; if (t.launch > 0) { if (d > 25 && R() > .02) I.punch = false; if (this.t > .5) this.t = .5; } } }
     else if (P === 'back') { I.move.copy(tan).negate().addScaledVector(side, .5).addScaledVector(up, .3); I.dash = true; }
     else if (P === 'charge') { if (d < 24) this.t = 0; else I.charge = true; }
-    else { I.move.copy(side).multiplyScalar(.8).addScaledVector(tan, d > 130 ? .7 : d < 28 ? -.5 : .1).addScaledVector(up, climb * .8); if (P === 'blast') I.blast = true; else if (P === 'disc') I.disc = this.t > .2; else if (TECH[P]) { I[P] = this.t > 0; if (P === 'blink') I.move.copy(tan); if (P === 'drain') I.move.copy(tan).multiplyScalar(d > 16 ? .7 : 0).addScaledVector(up, climb); } if (P === 'strafe' && d > 180) I.dash = true; }
+    else { I.move.copy(side).multiplyScalar(.8).addScaledVector(tan, d > 130 ? .7 : d < 28 ? -.5 : .1).addScaledVector(up, climb * .8); if (TECH[P]) { I[P] = !TECH[P].hold || this.t > 0; if (P === 'blink') I.move.copy(tan); if (P === 'drain') I.move.copy(tan).multiplyScalar(d > 16 ? .7 : 0).addScaledVector(up, climb); } if (P === 'strafe' && d > 180) I.dash = true; }
     if (f.web > 0 && this.L.think < .6 + R() * .4) { I.dash = true; if (I.move.lengthSq() < .1) I.move.copy(side); }
-    if (I.move.lengthSq() > 1) I.move.normalize();
+    if (I.move.lengthSq() > 1) I.move.normalize(); this.hop(dt, d < 30 && to.dot(up) * d > 4);
+  }
+  hop(dt, reach) { // on foot: jump when walled in, to reach someone just overhead, and now and then to be hard to hit
+    const f = this.f; if (f.flies) return; this.stk = f.in.move.lengthSq() > .2 && f.v.length() < 7 && !f.act ? (this.stk || 0) + dt : 0; if (this.stk > .25 || R() < dt * (reach ? 3 : .3)) { f.in.jump = true; this.stk = 0; }
   }
 }

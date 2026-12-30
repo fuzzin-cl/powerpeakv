@@ -28,10 +28,19 @@ export class Planet {
     for (const c of cand) { if (out.every(o => o[0] * c.d[0] + o[1] * c.d[1] + o[2] * c.d[2] < .55)) out.push(c.d); if (out.length === 5) break; }
     return out;
   }
+  pickArena() { // beside the first city, on the driest and flattest side
+    const V = THREE.Vector3, c = new V(...this.cities[0]), t = new V(0, 1, 0).cross(c).normalize(), b = c.clone().cross(t), ang = 690 / R0; let best = 1e9;
+    for (let k = 0; k < 32; k++) {
+      const a = k * Math.PI / 16, w = t.clone().multiplyScalar(Math.cos(a)).addScaledVector(b, Math.sin(a)), u = c.clone().multiplyScalar(Math.cos(ang)).addScaledVector(w, Math.sin(ang)).normalize(), e = c.clone().addScaledVector(u, -c.dot(u)).normalize(), n = u.clone().cross(e); let s = 0; for (const o of this.cities) if (u.x * o[0] + u.y * o[1] + u.z * o[2] > Math.cos(680 / R0)) s += 5000; // clear of every other city too
+      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const q = u.clone().addScaledVector(e, i * .17).addScaledVector(n, j * .17).normalize(), h = rawHeight(q.x, q.y, q.z); s += h < 2 ? 40 : Math.abs(h - 12); }
+      if (s < best) { best = s; this.arena = { u, e, n }; }
+    }
+    const { u, e, n } = this.arena; this.arenaA = [u, e, n].flatMap(v => v.toArray());
+  }
   async init(progress, seed = 1337) {
-    for (let i = 0; i < 40; i++, seed = seed * 16807 % 2147483647) { reseed(seed); this.cities = this.pickCities(); if (this.cities.length === 5) break; } this.seed = seed; await Promise.all(this.pool.w.map(w => this.pool.run({ t: 'seed', s: seed }, [], w))); const M = HN + 1, F = M * M;
+    for (let i = 0; i < 40; i++, seed = seed * 16807 % 2147483647) { reseed(seed); this.cities = this.pickCities(); if (this.cities.length === 5) break; } this.seed = seed; this.pickArena(); await Promise.all(this.pool.w.map(w => this.pool.run({ t: 'seed', s: seed }, [], w))); const M = HN + 1, F = M * M;
     this.H = new Float32Array(6 * F); this.B = new Float32Array(6 * F); let done = 0;
-    await Promise.all([0, 1, 2, 3, 4, 5].map(f => this.pool.run({ t: 'face', f, cities: this.cities }).then(r => { this.H.set(r.h, f * F); this.B.set(r.b, f * F); progress(++done / 6 * .4); })));
+    await Promise.all([0, 1, 2, 3, 4, 5].map(f => this.pool.run({ t: 'face', f, cities: this.cities, arena: this.arenaA }).then(r => { this.H.set(r.h, f * F); this.B.set(r.b, f * F); progress(++done / 6 * .4); })));
     const imgs = []; for (let f = 0; f < 6; f++) {
       const a = new Uint16Array(HN * HN * 2), o = f * F, hf = THREE.DataUtils.toHalfFloat;
       for (let j = 0, i = 0; j < HN; j++) for (let k = 0; k < HN; k++, i += 2) { const q = o + j * M + k; a[i] = hf((this.H[q] + this.H[q + 1] + this.H[q + M] + this.H[q + M + 1]) / 4); a[i + 1] = hf(this.B[q]); }

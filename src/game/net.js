@@ -3,11 +3,12 @@
 //  - events: every carve, building hit, effect and sound, replayed on their own copy of the same planet
 import * as THREE from 'three';
 import { orbMesh, C } from '../fx/effects.js';
-import { shotMesh, dropShot, takePiece, normKit, randKit, unseen } from './magic.js';
+import { shotMesh, dropShot, takePiece, unseen } from './magic.js';
 import { sfx, hook, setFar } from './audio.js';
 import { Cine } from './cine.js';
 import { Clash } from './clash.js';
 import { hostRoom, joinHost, newRoom, isHost, forget } from './p2p.js';
+import { normKit, randKit } from './tech.js';
 import { mkCode } from '../../server/rooms.js';
 const V = THREE.Vector3, Q4 = THREE.Quaternion, DELAY = .055, KEYS = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyC', 'ShiftLeft', 'KeyV', 'KeyG', 'KeyQ', 'KeyE', 'KeyF', 'KeyR'], SHOT = ['blast', 'disc', 'orb', 'slash', 'rock', 'web', 'ghost'];
 const r2 = n => Math.round(n * 100) / 100, r4 = n => Math.round(n * 1e4) / 1e4, v2 = v => [r2(v.x), r2(v.y), r2(v.z)], v4 = v => [r4(v.x), r4(v.y), r4(v.z)], q4 = q => [r4(q.x), r4(q.y), r4(q.z), r4(q.w)], _a = new V(), _q = new Q4(), num = (x, d = 0) => Number.isFinite(x) ? x : d;
@@ -33,19 +34,19 @@ export class Net {
   lost(why) { if (this.off) return; this.off = true; this.G ? this.G.ui.netLost(why) : 0; }
   leave() { this.off = true; forget(this.code); this.ctl({ t: 'leave' }); setTimeout(() => goRoom(''), 400); }
   attach(G) { this.G = G; if (this.host) this.tap(); else G.cities.mirror = G.planet.mirror = true; if (this.guest) G.planet.onCarve = null; this.ctl({ t: 'ready' }); this.sendKit(); for (const m of this.early.splice(0)) this.msg(m); }
-  sendKit() { if (this.guest && this.G) this.toHost({ kit: this.G.kit }); } // the host needs to know what everyone fights with
   msg(t) {
     if (!this.G) { if (t.includes('"t":"reload"')) return this.reload(); this.early.push(t); return; } const c = t[0]; try {
       if (c === 'a') { const m = JSON.parse(t.slice(1)); if (m.start) this.G.ui.netStart(m.start); else if (m.lobby) this.G.ui.show(); else if (this.live && m.s) { this.snaps.push(m); this.age = 0; for (const e of m.e) this.q.push([m.w, e]); } return; }
-      if (c === 'g') return this.fromGuest(+t[1], JSON.parse(t.slice(2))); const m = JSON.parse(t); if (m.t === 'room') { this.players = m.players; this.sendKit(); this.pend = m.pend; this.host && this.dropped(); this.G.ui.lobby(); } else if (m.t === 'reload') this.reload(); else if (m.t === 'closed') { this.why = m.why; this.lost(m.why || 'The room was closed.'); }
+      if (c === 'g') return this.fromGuest(+t[1], JSON.parse(t.slice(2))); const m = JSON.parse(t); if (m.t === 'room') { this.players = m.players; this.pend = m.pend; this.host && this.dropped(); this.sendKit(); this.G.ui.lobby(); } else if (m.t === 'reload') this.reload(); else if (m.t === 'closed') { this.why = m.why; this.lost(m.why || 'The room was closed.'); }
     } catch (e) { console.error(e); }
   }
   reload() { this.off = true; try { sessionStorage.wbBack = this.code || new URLSearchParams(location.search).get('room').toUpperCase(); } catch { } setTimeout(() => location.reload(), this.host ? 500 : 0); }
+  sendKit() { if (this.guest && this.G) this.toHost({ kit: this.G.ui.kit }); } // the host hands everyone's techniques out with the start signal
   // ---- host
   start(mode, diff) { // a wrecked planet cannot be handed to somebody new, so then everyone gets a fresh one
     const G = this.G, on = this.players.filter(p => p.on && p.ready), dirty = G.planet.removed > 0 || G.cities.lost > 0 || G.doom.state; if (dirty && (G.doom.state || on.some(p => p.i && !this.known.has(p.cid)))) return this.fresh(mode, diff); const cast = [], ids = on.map(p => p.i);
-    ids.forEach((i, k) => cast.push({ i, team: mode === 'team' ? k % 2 : mode === 'coop' ? 0 : k, ai: false })); if (mode !== 'versus') for (let i = 0; cast.length < 4; i++) if (!ids.includes(i)) { const a = cast.filter(c => !c.team).length; cast.push({ i, team: mode === 'team' ? (a < 2 ? 0 : 1) : mode === 'coop' ? 1 : cast.length, ai: true }); }
-    if (new Set(cast.map(c => c.team)).size < 2) return; cast.sort((a, b) => a.team - b.team); on.forEach(p => this.known.add(p.cid)); for (const c of cast) c.kit = c.ai ? randKit() : normKit(c.i === this.you ? G.kit : this.kits[c.i]); const m = { mode, diff, cast }; this.toAll({ start: m }); this.ctl({ t: 'began' }); G.ui.netStart(m);
+    ids.forEach((i, k) => cast.push({ i, team: mode === 'team' ? k % 2 : mode === 'coop' ? 0 : k, ai: false, kit: normKit(i ? this.kits[i] : G.ui.kit) })); if (mode !== 'versus') for (let i = 0; cast.length < 4; i++) if (!ids.includes(i)) { const a = cast.filter(c => !c.team).length; cast.push({ i, team: mode === 'team' ? (a < 2 ? 0 : 1) : mode === 'coop' ? 1 : cast.length, ai: true, kit: randKit() }); }
+    if (new Set(cast.map(c => c.team)).size < 2) return; cast.sort((a, b) => a.team - b.team); on.forEach(p => this.known.add(p.cid)); const m = { mode, diff, cast }; this.toAll({ start: m }); this.ctl({ t: 'began' }); G.ui.netStart(m);
   }
   fresh(mode, diff) { this.ctl({ t: 'reseed', pend: { mode, diff } }); }
   dropped() { const G = this.G; if (this.live && G.phase !== 'menu') for (const f of G.fighters) if (f.eye && !this.players.some(p => p.i === f.slot && p.on)) { f.eye = null; G.toAI(f); G.say(f.name + ' LEFT', 'the computer takes over', 1500); } if (this.pend && this.players.every(p => p.on && p.ready) && this.players.length > 1 && !this.live) { const p = this.pend; this.pend = null; setTimeout(() => this.start(p.mode, p.diff), 600); } }
@@ -54,15 +55,14 @@ export class Net {
   quiet(f) { this.depth++; try { return f(); } finally { this.depth--; } }
   tap() { // note every call that changes the world or draws something. Calls made inside such a call are not noted: the guest's copy makes them again
     const G = this.G, wrap = (o, n, k) => { const f = o[n]; o[n] = (...a) => { this.rec(k, a); this.depth++; try { return f.apply(o, a); } finally { this.depth--; } }; };
-    const ball = G.planet.ball; G.planet.ball = (p, r, m) => { p = p.clone().fromArray(v4(p)); r = r4(r); m = r4(m); if (this.live && !this.mute) this.ev.push(['p.ball', enc(p), r, m]); ball.call(G.planet, p, r, m); }; for (const n of ['capsule', 'slab']) wrap(G.planet, n, 'p.' + n); for (const n of ['blast', 'slice', 'wake']) wrap(G.cities, n, 'c.' + n); for (const n of ['star', 'glint', 'arc', 'column', 'clear', 'dust', 'rubble', 'spark', 'flash', 'fireball', 'shell', 'ring', 'groundRing', 'heat', 'explode']) wrap(G.fx, n, 'f.' + n); wrap(G.fx.sparks, 'spawn', 'sparks'); wrap(G.fx.rocks, 'spawn', 'rocks'); for (const n of ['explode', 'nature', 'impact', 'shake', 'banner']) wrap(G, n, 'g.' + n);
+    const ball = G.planet.ball; G.planet.ball = (p, r, m) => { p = p.clone().fromArray(v4(p)); r = r4(r); m = r4(m); if (this.live && !this.mute) this.ev.push(['p.ball', enc(p), r, m]); ball.call(G.planet, p, r, m); }; for (const n of ['capsule', 'slab']) wrap(G.planet, n, 'p.' + n); for (const n of ['blast', 'slice', 'wake']) wrap(G.cities, n, 'c.' + n); for (const n of ['star', 'glint', 'arc', 'column', 'clear', 'dust', 'rubble', 'spark', 'flash', 'fireball', 'shell', 'ring', 'groundRing', 'heat', 'explode']) wrap(G.fx, n, 'f.' + n); wrap(G.fx.sparks, 'spawn', 'sparks'); wrap(G.fx.rocks, 'spawn', 'rocks'); for (const n of ['explode', 'nature', 'impact', 'shake', 'banner', 'ghost', 'unghost']) wrap(G, n, 'g.' + n);
     const c = G.cities, tp = c.topple, sh = c.shatter, cu = c.cutPiece; c.topple = (it, d) => { if (this.live && !this.mute) this.ev.push(['topple', it.id, enc(d)]); this.quiet(() => tp.call(c, it, d)); }; c.shatter = (s, p, n, o, v) => { if (s.id !== undefined) this.rec('shatter', [s.id, n, o, v]); this.quiet(() => sh.call(c, s, p, n, o, v)); }; c.cutPiece = (s, p, a, n, it) => { if (s.id !== undefined) this.rec('cut', [s.id, a, n]); this.quiet(() => cu.call(c, s, p, a, n, it)); };
     for (const [o, n] of [[c, 'update'], [G.doom, 'cut']]) { const f = o[n]; o[n] = (...a) => { this.mute = n === 'cut'; try { return this.quiet(() => f.apply(o, a)); } finally { this.mute = false; } }; } const ko = G.onKO; G.onKO = (f, by) => { this.rec('ko', [G.fighters.indexOf(f), G.fighters.indexOf(by)]); this.quiet(() => ko(f, by)); };
     hook.sfx = (n, k) => this.rec('sfx', [n, k, this.cur ?? -1]);
   }
   tapFighter(f) { if (f.tapped) return; f.tapped = true; const s = f.shk; f.shk = (k, soft) => { this.rec('shk', [this.G.fighters.indexOf(f), k, soft]); this.quiet(() => s.call(f, k, soft)); }; }
   fromGuest(i, m) {
-    if (m.kit) { this.kits[i] = normKit(m.kit); return; }
-    const G = this.G, f = G.fighters.find(f => f.slot === i && f.eye); if (m.c) { this.crackOk?.add(i); return; } if (!f || !this.live) return; if (m.z) f.transform(); else if (m.p) { if (G.clash?.has(f)) G.clash.press(f); }
+    const G = this.G, f = G.fighters.find(f => f.slot === i && f.eye); if (m.kit) { this.kits[i] = normKit(m.kit); return; } if (m.c) { this.crackOk?.add(i); return; } if (!f || !this.live) return; if (m.z) f.transform(); else if (m.p) { if (G.clash?.has(f)) G.clash.press(f); }
     else if (Array.isArray(m.k)) { const [bits, look, eye, dist, tg, locked, van] = m.k, K = this.keys[i] ||= { now: 0, hit: 0 }; K.now = bits | 0; K.hit |= K.now; if (van) K.van = true; const l = _a.set(num(look?.[0]), num(look?.[1]), num(look?.[2])); if (l.lengthSq() > .5) f.eye.look.copy(l).normalize(); f.eye.p.set(num(eye?.[0]), num(eye?.[1]), num(eye?.[2])); if (f.eye.p.distanceTo(f.p) > 120) f.eye.p.copy(f.p); f.eye.dist = Math.min(80, Math.max(0, num(dist, 11))); const t = G.fighters[tg | 0]; f.target = tg >= 0 && t && t.team !== f.team && !unseen(t, f) ? t : null; f.locked = !!locked && !!f.target; }
   }
   driveGuests() { const G = this.G; for (const f of G.fighters) if (f.eye) { const K = this.keys[f.slot] || { now: 0, hit: 0 }, b = K.now | K.hit; K.hit = 0; G.drive(f, c => b >> KEYS.indexOf(c) & 1, b >> 13 & 1, b >> 14 & 1, f.eye.look); if (K.van) { K.van = false; f.in.vanish = true; } } }
@@ -99,7 +99,7 @@ export class Net {
   }
   play([k, ...raw]) {
     const G = this.G, F = G.fighters, a = raw.map(dec), n = k.slice(2), I = G.cities.items, own = (o, L) => L.includes(n) && o[n](...a);
-    if (k.startsWith('f.')) return own(G.fx, ['star', 'glint', 'arc', 'column', 'clear', 'dust', 'rubble', 'spark', 'flash', 'fireball', 'shell', 'ring', 'groundRing', 'heat', 'explode']); if (k.startsWith('p.')) return own(G.planet, ['ball', 'capsule', 'slab']); if (k.startsWith('c.')) return own(G.cities, ['blast', 'slice', 'wake']); if (k.startsWith('g.')) return n === 'banner' ? G.say(...a) : own(G, ['explode', 'nature', 'impact', 'shake']);
+    if (k.startsWith('f.')) return own(G.fx, ['star', 'glint', 'arc', 'column', 'clear', 'dust', 'rubble', 'spark', 'flash', 'fireball', 'shell', 'ring', 'groundRing', 'heat', 'explode']); if (k.startsWith('p.')) return own(G.planet, ['ball', 'capsule', 'slab']); if (k.startsWith('c.')) return own(G.cities, ['blast', 'slice', 'wake']); if (k.startsWith('g.')) return n === 'banner' ? G.say(...a) : own(G, ['explode', 'nature', 'impact', 'shake', 'ghost', 'unghost']);
     switch (k) {
       case 'sparks': return G.fx.sparks.spawn(a[0]); case 'rocks': return G.fx.rocks.spawn(a[0]); case 'shk': return F[a[0]].shk(a[1], a[2]); case 'sfx': { const f = F[a[2]]; setFar(!!f && f !== G.me && f.p.distanceTo(G.cam.position) > 160); sfx(a[0], a[1]); return setFar(false); }
       case 'topple': if (I[a[0]]?.alive) G.cities.topple(I[a[0]], a[1]); return; case 'shatter': case 'cut': { const it = I[a[0]], s = it && G.cities.take(it); if (!s) return; s.gen = 1; return k === 'cut' ? G.cities.cutPiece(s, s.parts, a[1], a[2], it) : G.cities.shatter(s, s.parts, a[1], a[2], a[3]); }

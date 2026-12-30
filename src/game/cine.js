@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { FORMS } from '../fighter/model.js';
 import { C } from '../fx/effects.js';
 import { sfx } from './audio.js';
-import { HP } from './fighter.js';
+import { HP, UNLOCK } from './fighter.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), CHARGE = 1.25, hold = f => .85 + f.tier * .14;
 export class Cine {
   constructor(G, f, wind, quick) {
@@ -21,7 +21,7 @@ export class Cine {
     f.update(dt); return this.t > CHARGE + hold(f);
   }
   fire(i) {
-    const { G, f } = this; this.fired = true; f.in.charge = false; if (!this.quick) G.li = -9; f.setTier(i); f.inv = .6; f.hp = this.wind ? HP * .5 : Math.min(HP, f.hp + HP * .35); f.ki = 100; f.jug = 0; if (!this.quick) G.stop(.14 + i * .04); if (!this.quick) G.banner(FORMS[i].name, this.wind ? 'REFUSES TO FALL' : '', 1200, FORMS[i].aura[1]);
+    const { G, f } = this; this.fired = true; f.in.charge = false; if (!this.quick) G.li = -9; f.setTier(i); f.inv = .6; f.hp = this.wind ? HP * .5 : Math.min(HP, f.hp + HP * .35); f.ki = 100; f.jug = 0; if (!this.quick) G.stop(.14 + i * .04); if (!this.quick) G.banner(FORMS[i].name, (this.wind ? 'REFUSES TO FALL - ' : '') + UNLOCK[i], 1200, FORMS[i].aura[1]);
     const r = 12 + i * 18, dig = [0, 6, 17, 36, 62][i]; G.cities.blast(f.p, r * .4, r * 1.7); G.nature(f.p, r); G.fx.star(f.p, 7 + i, C.whi, .3); G.fx.shell(f.p, r * 5, f.col, 1.1); if (this.g >= 0) { const q = f.p.clone().addScaledVector(f.up, -this.g); G.planet.sphere(q, dig * (1 - .4 * this.g / 40)); G.fx.heat(q, dig * 1.3); G.fx.rubble(q, f.up, 5 + i * 3, 12 + i * 14, 36 + i * 16); G.fx.groundRing(q, r * 3.5, 1.1); if (i > 1) G.fx.fireball(q.addScaledVector(f.up, -dig * .4), dig * .7, .9); }
     for (const o of G.fighters) if (o !== f) { const d = _b.copy(o.p).sub(f.p), l = d.length(); if (l < 24 + r) { d.divideScalar(l || 1); o.v.addScaledVector(d, 80 + i * 38); } }
   }
