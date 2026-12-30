@@ -24,6 +24,9 @@ export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSpace: { value: 0 }, uNoise: { value: noiseTex() }, uPaint: { value: paintTex() },
   uFlP: { value: v4(4) }, uFlC: { value: v4(4) }, uHot: { value: v4(12) }, uHeat: { value: new Float32Array(12) }, uRing: { value: v4(4) }, uDamage: { value: 0 }, uHeight: { value: null }, uDry: { value: null }, uSea: { value: 0 },
 };
+// grass colour, shared by the ground and the blades that grow out of it. n1, n2: tri() at .0061 and .031
+export const TURF = /*glsl*/`vec3 turf(vec4 n1,vec4 n2,float bio){ float n=n1.r*.6+n2.g*.4;
+vec3 a=mix(vec3(.47,.77,.38),vec3(.70,.86,.42),smoothstep(.42,.57,n)),b=mix(vec3(.35,.66,.42),vec3(.46,.76,.42),smoothstep(.45,.54,n2.g)); return mix(a,b,smoothstep(.47,.57,bio+(n1.g-.5)*.35)); }`;
 export const GLSL = /*glsl*/`
 uniform float uTime,uSpace,uDamage; float UGR=-1.,HT=1.; uniform vec3 uSun; uniform sampler2D uNoise,uPaint; uniform vec4 uFlP[4]; uniform vec4 uFlC[4];
 float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -31,7 +34,7 @@ float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h
 vec4 tri(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(5.));w/=w.x+w.y+w.z;return texture2D(uNoise,p.yz)*w.x+texture2D(uNoise,p.zx)*w.y+texture2D(uNoise,p.xy)*w.z;}
 vec4 paint(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(5.));w/=w.x+w.y+w.z;return texture2D(uPaint,p.yz)*w.x+texture2D(uPaint,p.zx)*w.y+texture2D(uPaint,p.xy)*w.z;}
 vec3 SH=vec3(.56,.55,.84);
-vec3 haze(vec3 c,vec3 w){float d=distance(w,cameraPosition);float a=smoothstep(60.,1700.,d)*.72*(1.-uSpace*.85);return mix(c,mix(vec3(.66,.86,.98),vec3(.80,.88,1.),clamp(a,0.,1.))*mix(vec3(1.),vec3(1.10,.72,.66),uDamage*.85),a);}
+vec3 haze(vec3 c,vec3 w){float d=distance(w,cameraPosition);float a=smoothstep(60.,1700.,d)*.72*(1.-uSpace*.85),s=max(0.,dot(w-cameraPosition,uSun)/max(d,.01));return mix(c,mix(mix(vec3(.66,.86,.98),vec3(.80,.88,1.),clamp(a,0.,1.)),vec3(1.,.91,.76),s*s*s*.6)*mix(vec3(1.),vec3(1.10,.72,.66),uDamage*.85),a);}
 vec3 toon(vec3 al,vec3 N,vec3 w,float sh){
   float nl=dot(N,uSun); float lit=smoothstep(-.02,.03,nl)*sh, hi=smoothstep(.62,.66,nl)*sh;
   float dots=length(fract(gl_FragCoord.xy*mat2(.7071,.7071,-.7071,.7071)/5.)-.5);
@@ -42,7 +45,7 @@ vec3 toon(vec3 al,vec3 N,vec3 w,float sh){
   for(int i=0;i<4;i++){ if(uFlP[i].w<=0.)continue; vec3 d=uFlP[i].xyz-w; float l=length(d); float k=(1.-smoothstep(uFlP[i].w*.5,uFlP[i].w,l))*step(-.15,dot(N,d/l))*uFlC[i].w; c=mix(c,al*uFlC[i].rgb*1.25+uFlC[i].rgb*.18,k*.8); }
   return c; }
 `;
-// color: GLSL body that sets `vec3 col` (albedo), may edit N, set glow (0..1 = unlit) and edge (outline strength)
+// color: GLSL body that sets `vec3 col` (albedo), may edit N, set glow (0..1 = unlit), hdr (how far it shines past white) and edge (outline strength)
 export function toon({ uniforms = {}, vpars = '', vmain = '', fpars = '', color, side, defines, vertexColors }) {
   return new THREE.ShaderMaterial({
     side: side ?? THREE.FrontSide, lights: true, defines, vertexColors,
@@ -73,13 +76,13 @@ vW=(modelMatrix*wp).xyz; vN=inverseTransformDirection(transformedNormal,viewMatr
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 varying vec3 vW,vN,vL,vLN; varying vec2 vU; ${GLSL} ${fpars}
-void main(){ vec3 N=normalize(vN); float glow=0.,edge=1.,sh=getShadowMask(); vec3 col=vec3(1.);
+void main(){ vec3 N=normalize(vN); float glow=0.,edge=1.,hdr=0.,sh=getShadowMask(); vec3 col=vec3(1.);
 ${color}
-vec3 c=mix(toon(col,N,vW,sh),col,glow); gl_FragColor=vec4(haze(c,vW),edge); }`,
+vec3 c=mix(toon(col,N,vW,sh),col,glow); gl_FragColor=vec4(haze(c,vW)*(1.+hdr),edge); }`,
   });
 }
 // unlit effects: keep the alpha channel untouched since it stores outline strength. solid: opaque, cut out with discard, and o.a is its own outline strength
-export function fx({ uniforms = {}, vpars = '', vmain = '', fpars = '', frag, add = true, side = THREE.FrontSide, depthWrite = false, depthTest = true, solid }) {
+export function fx({ uniforms = {}, vpars = '', vmain = '', fpars = '', frag, add = true, side = THREE.FrontSide, depthWrite = false, depthTest = true, solid, hdr = solid ? .7 : 0 }) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: depthWrite || !!solid, depthTest, side, uniforms: { ...U, ...uniforms }, blending: solid ? THREE.NoBlending : THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: add ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: `#include <common>
@@ -92,8 +95,8 @@ wp=instanceMatrix*wp; nn=mat3(instanceMatrix)*nn;
 wp=modelMatrix*wp; vW=wp.xyz; vN=normalize(mat3(modelMatrix)*nn); gl_Position=projectionMatrix*viewMatrix*wp; }`,
     fragmentShader: `#include <common>
 varying vec3 vW,vN,vL; varying vec2 vU; ${GLSL} ${fpars}
-void main(){ vec3 V=normalize(cameraPosition-vW); vec3 N=normalize(vN); float fr=1.-abs(dot(V,N)); vec4 o=vec4(1.);
+void main(){ vec3 V=normalize(cameraPosition-vW); vec3 N=normalize(vN); float fr=1.-abs(dot(V,N)),hdr=${hdr.toFixed(2)}; vec4 o=vec4(1.);
 ${frag}
-gl_FragColor=o; }`,
+o.rgb*=1.+hdr; gl_FragColor=o; }`,
   });
 }

@@ -1,17 +1,17 @@
 // Terrain, ocean, lava, sky, clouds, trees, grass materials + objects
 import * as THREE from 'three';
-import { toon, fx, U, GLSL } from './toon.js';
+import { toon, fx, U, GLSL, TURF } from './toon.js';
 import { R0, LAVA_R, CORE_R, CITY_R, BLOCK, STREET, faceDir, ss, noise } from './heightfield.js';
 
 export function cityFrames(cities) { // local axes: columns east, north, up
   return cities.map(c => { const u = new THREE.Vector3(...c), e = new THREE.Vector3(0, 1, 0).cross(u).normalize(), n = u.clone().cross(e); return { u, e, n, m: new THREE.Matrix3().set(e.x, e.y, e.z, n.x, n.y, n.z, u.x, u.y, u.z) }; });
 }
-export function terrainMaterial(planet, frames, broken) { // broken: chunks ride on moving fragments, so texture from their original position
-  const fix = c => broken ? 'vec3 PW=vL; UGR=length(vL);' + c.replace(/\bvW\b/g, 'PW').replace(/distance\(PW,/g, 'distance(vW,').replace('uDamage*.12', '.045').replace('dot(N,dir)', 'dot(normalize(vLN),dir)') : c;
+export function terrainMaterial(planet, frames, broken) { // broken: chunks ride on moving fragments, so texture from their original position. Only the old seabed keeps its water tint, not the rock beneath
+  const fix = c => broken ? 'vec3 PW=vL; UGR=length(vL);' + c.replace(/\bvW\b/g, 'PW').replace(/distance\(PW,/g, 'distance(vW,').replace('uDamage*.12', '.045').replace('dot(N,dir)', 'dot(normalize(vLN),dir)').replace('if(h0<0.&&', 'if(dep<4.&&h0<0.&&') : c;
   U.uHeight.value = planet.heightTex; U.uDry.value = planet.dryTex;
   return toon({
     uniforms: { uCity: { value: frames.map(f => f.m) } },
-    fpars: /*glsl*/`
+    fpars: TURF + /*glsl*/`
 uniform samplerCube uHeight,uDry; uniform mat3 uCity[5]; uniform vec4 uHot[12]; uniform float uHeat[12]; uniform vec4 uRing[4];
 vec2 cells(vec3 p){vec3 i=floor(p),f=fract(p);float a=9.,b=9.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z);vec3 q=i+g;vec3 o=vec3(h13(q),h13(q+17.3),h13(q+41.7));vec3 r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return vec2(sqrt(a),sqrt(b));}
 vec3 street(vec2 q,vec3 base,float n,out float paved){
@@ -26,8 +26,7 @@ vec3 street(vec2 q,vec3 base,float n,out float paved){
 float r=length(vW); vec3 dir=vW/r; vec2 hb=textureCube(uHeight,dir).rg; float h0=hb.x, alt=r-${R0}., dep=h0-alt, bio=hb.y;
 vec4 n1=tri(vW*.0061,dir), n2=tri(vW*.031,dir), n3=tri(vW*.12,dir); float n=n1.r*.6+n2.g*.4, flat_=dot(N,dir); edge=.05;
 if(dep<2.6+n2.r){
-  vec3 gA=mix(vec3(.50,.79,.38),vec3(.70,.86,.42),smoothstep(.46,.54,n)), gB=mix(vec3(.36,.68,.42),vec3(.46,.76,.42),step(.5,n2.g));
-  col=mix(gA,gB,smoothstep(.50,.54,bio+(n1.g-.5)*.35)); col=mix(col,mix(vec3(.96,.84,.56),vec3(.93,.75,.50),smoothstep(.5,.52,n2.b)),smoothstep(.36,.33,bio+(n-.5)*.12));
+  col=turf(n1,n2,bio); col=mix(col,mix(vec3(.96,.84,.56),vec3(.93,.75,.50),smoothstep(.5,.52,n2.b)),smoothstep(.36,.33,bio+(n-.5)*.12));
   float flower=step(.80,n3.a)*step(.60,n1.g)*step(.4,bio); vec3 fc=mix(vec3(1.,.72,.80),vec3(1.,.95,.62),step(.5,n2.r)); col=mix(col,fc,flower*.8*smoothstep(260.,60.,distance(vW,cameraPosition)));
   col*=1.+.09*(step(.54,n3.b)-.5);
   col=mix(col,mix(vec3(.99,.90,.70),vec3(.95,.82,.60),step(.52,n2.b)),smoothstep(4.6,3.8,h0+(n-.5)*3.));
@@ -42,11 +41,11 @@ if(dep<2.6+n2.r){
   col=mix(s,bas,smoothstep(95.,125.,b)); col*=1.+.14*(step(.55,n3.b)-.5)+.10*(step(.6,n2.b)-.5);
   col=mix(col,vec3(.30,.42,.26),smoothstep(4.4,3.8,dep+n3.r)*step(.5,h0));
   float hot=smoothstep(${R0 - 190}.,${LAVA_R}.,r); hot=1.-smoothstep(${LAVA_R}.,${R0 - 190}.,r);
-  if(hot>0.){ vec2 c=cells(vW*.028+n1.rgb*.7); float cr=smoothstep(.16*hot+.03,.02,c.y-c.x); vec3 lv=mix(vec3(1.,.36,.10),vec3(1.,.86,.36),smoothstep(.09,.02,c.y-c.x)); col=mix(col,lv,cr); glow=cr*.95; }
-  if(r<${CORE_R + 30}.){ vec2 c=cells(vW*.045+uTime*.05); float e=c.y-c.x; col=e<.07?vec3(1.,1.,.86):e<.2?vec3(1.,.80,.30):mix(vec3(1.,.42,.22),vec3(.93,.20,.46),smoothstep(.35,.36,c.x+.08*sin(uTime*2.))); glow=1.; }
+  if(hot>0.){ vec2 c=cells(vW*.028+n1.rgb*.7); float cr=smoothstep(.16*hot+.03,.02,c.y-c.x); vec3 lv=mix(vec3(1.,.36,.10),vec3(1.,.86,.36),smoothstep(.09,.02,c.y-c.x)); col=mix(col,lv,cr); glow=cr*.95; hdr=cr*.6; }
+  if(r<${CORE_R + 30}.){ vec2 c=cells(vW*.045+uTime*.05); float e=c.y-c.x; col=e<.07?vec3(1.,1.,.86):e<.2?vec3(1.,.80,.30):mix(vec3(1.,.42,.22),vec3(.93,.20,.46),smoothstep(.35,.36,c.x+.08*sin(uTime*2.))); glow=1.; edge=2.; hdr=e<.2?.6:.12; }
 }
-if(uDamage>0.&&r>${LAVA_R}.){ vec2 c=cells(dir*11.+(n1.rgb-.5)*.7); float e=(c.y-c.x)-(n2.g-.5)*.05, w=uDamage*.12*mix(1.,.6,smoothstep(300.,1500.,distance(vW,cameraPosition))); float a=smoothstep(w,w*.7,e)*step(.02,uDamage); vec3 lv=mix(vec3(1.,.30,.16),vec3(1.,.88,.42),smoothstep(w*.6,w*.4,e)); col=mix(col,lv,a); glow=max(glow,a); }
-for(int i=0;i<12;i++){ if(uHeat[i]<=0.)continue; float d=distance(vW,uHot[i].xyz)/uHot[i].w; if(d<1.5&&dep>1.){ float k=(1.45-d)*uHeat[i]+(n2.g-.5)*.9; float a=step(.30,k); col=mix(col,k>.75?vec3(1.,.90,.50):k>.5?vec3(1.,.60,.20):vec3(.96,.28,.28),a); glow=max(glow,a); } else if(d<1.7&&dep<3.)col=mix(col,vec3(.30,.24,.34),step(1.38+(n2.g-.5)*1.1,2.6-d)*.75); }
+if(uDamage>0.&&r>${LAVA_R}.){ vec2 c=cells(dir*11.+(n1.rgb-.5)*.7); float e=(c.y-c.x)-(n2.g-.5)*.05, w=uDamage*.12*mix(1.,.6,smoothstep(300.,1500.,distance(vW,cameraPosition))); float a=smoothstep(w,w*.7,e)*step(.02,uDamage); vec3 lv=mix(vec3(1.,.30,.16),vec3(1.,.88,.42),smoothstep(w*.6,w*.4,e)); col=mix(col,lv,a); glow=max(glow,a); hdr=max(hdr,a*.6); }
+for(int i=0;i<12;i++){ if(uHeat[i]<=0.)continue; float d=distance(vW,uHot[i].xyz)/uHot[i].w; if(d<1.5&&dep>1.){ float k=(1.45-d)*uHeat[i]+(n2.g-.5)*.9; float a=step(.30,k); col=mix(col,k>.75?vec3(1.,.90,.50):k>.5?vec3(1.,.60,.20):vec3(.96,.28,.28),a); glow=max(glow,a); hdr=max(hdr,a*.55*min(1.,k)); } else if(d<1.7&&dep<3.)col=mix(col,vec3(.30,.24,.34),step(1.38+(n2.g-.5)*1.1,2.6-d)*.75); }
 for(int i=0;i<4;i++){ if(uRing[i].w<=0.)continue; float d=distance(vW,uRing[i].xyz)-uRing[i].w; float ug=step(3.,dep), w=(3.+uRing[i].w*.05)*mix(1.,.22,ug); if(abs(d+(n2.g-.5)*w)<w){ col=mix(col,mix(vec3(1.,.97,.90),col*1.5+vec3(.22,.10,.04),ug),.85); glow=max(glow,.7*(1.-ug*.6));} } // underground a shockwave is a thin warm ripple, not a white band
 { vec3 w=vec3(textureCube(uDry,dir).r); if(h0<0.&&alt<-uSea&&w.r<.4){ float ca=abs(tri(vW*.02+uTime*.01,dir).g-tri(vW*.023-uTime*.012,dir).g); col=mix(col*vec3(.55,.80,.92),vec3(.80,1.,.95),smoothstep(.03,.01,ca)*.5*smoothstep(-45.,0.,h0)); } }`.replace(/uSea/g, '1.')),
   });
@@ -63,7 +62,7 @@ export function ocean() {
     frag: /*glsl*/`vec3 d=normalize(vW); float h=-textureCube(uHeight,d).r; vec4 a=tri(vW*.010+uTime*.006,d), b=tri(vW*.027-uTime*.010,d); float n=(a.r+b.g)*.5;
 if(vDry>.80||h<-3.)discard; /* the sheet dips under the land here: never show it inside craters */ float dist=distance(vW,cameraPosition); float dd=h+(n-.5)*14.; vec3 c=dd<5.?vec3(.52,.90,.86):dd<14.?vec3(.32,.78,.86):dd<34.?vec3(.20,.62,.86):vec3(.15,.48,.80);
 float wl=abs(a.g-b.r); c=mix(c,c*1.12+.07,smoothstep(.05,.04,wl)*.7); vec4 e=tri(vW*.05+vec3(uTime*.02,0.,uTime*.013),d); float sp=smoothstep(.695,.70,e.g*.6+b.g*.4)*smoothstep(1100.,200.,dist); c=mix(c,vec3(1.),sp);
-vec3 H=normalize(V+uSun); float gl=pow(max(dot(H,normalize(d+(a.rgb-.5)*.35)),0.),60.); c=mix(c,vec3(1.,.98,.88),step(.4,gl)*.85);
+vec3 H=normalize(V+uSun); float gl=pow(max(dot(H,normalize(d+(a.rgb-.5)*.35)),0.),60.); float gs=step(.4,gl); c=mix(c,vec3(1.,.98,.88),gs*.85); hdr=gs*.35;
 float fo=h+(b.g-.5)*2.4-sin(uTime*.7+n*9.)*.55; float f=step(fo,1.2)+step(abs(fo-3.),.35)*.8; f=max(f,step(.06,vDry+(b.g-.5)*.08)*step(.5,fract(a.g*7.+vDry*5.+uTime*.5))); c=mix(c,vec3(.98,1.,1.),clamp(f,0.,1.)*.95);
 for(int i=0;i<4;i++){ if(uRing[i].w<=0.)continue; float q=distance(vW,uRing[i].xyz)-uRing[i].w, w=4.+uRing[i].w*.06; if(abs(q+(b.g-.5)*w)<w)c=vec3(1.); }
 c=mix(c,c*vec3(.62,.60,.88),smoothstep(.06,-.02,dot(d,uSun))); o=vec4(haze(c,vW),mix(.72,.96,smoothstep(1.,16.,h+f*20.)));`
@@ -72,8 +71,8 @@ c=mix(c,c*vec3(.62,.60,.88),smoothstep(.06,-.02,dot(d,uSun))); o=vec4(haze(c,vW)
 }
 export function lava() {
   const m = fx({
-    add: false, depthWrite: true, vpars: 'uniform samplerCube uDry;', vmain: `transformed=position*(${LAVA_R}.-texture(uDry,position).g*${LAVA_R - CORE_R + 60}.);`,
-    frag: /*glsl*/`vec3 d=normalize(vW); vec4 a=tri(vW*.007+uTime*.008,d),b=tri(vW*.019-uTime*.012,d); float n=a.r*.55+b.g*.45; vec3 c=n<.42?vec3(.62,.12,.24):n<.49?vec3(.93,.26,.18):n<.55?vec3(1.,.52,.14):n<.61?vec3(1.,.78,.26):vec3(1.,.96,.68); o=vec4(c,1.);`
+    solid: true, vpars: 'uniform samplerCube uDry;', vmain: `transformed=position*(${LAVA_R}.-texture(uDry,position).g*${LAVA_R - CORE_R + 60}.);`,
+    frag: /*glsl*/`vec3 d=normalize(vW); vec4 a=tri(vW*.007+uTime*.008,d),b=tri(vW*.019-uTime*.012,d); float n=a.r*.55+b.g*.45; vec3 c=n<.42?vec3(.62,.12,.24):n<.49?vec3(.93,.26,.18):n<.55?vec3(1.,.52,.14):n<.61?vec3(1.,.78,.26):vec3(1.,.96,.68); hdr=smoothstep(.42,.61,n)*.55; o=vec4(c,2.);`
   });
   const s = new THREE.Mesh(cubeSphere(60), m); s.frustumCulled = false; s.renderOrder = 1; return s;
 }
@@ -90,7 +89,7 @@ vec3 s=mix(vec3(.05,.04,.17),vec3(.13,.07,.30),smoothstep(.40,.60,vn(d*3.+4.)));
 for(int k=0;k<2;k++){ vec3 p=d*(k==0?46.:90.); vec3 i=floor(p); float h=h13(i); if(h>.93){ float r=length(fract(p)-.5); s+=vec3(1.,.95,.88)*step(r,.05+.13*fract(h*77.)); } }
 c=mix(c,c*vec3(1.08,.66,.62)+vec3(.10,.01,.05),uDamage*.85); c=mix(c,s,uSpace);
 float sd=acos(clamp(dot(d,uSun),-1.,1.)); vec3 t=normalize(cross(uSun,vec3(.1,1.,.2))),b=cross(uSun,t); float an=atan(dot(d,t),dot(d,b)); float ray=.115+.02*step(.0,sin(an*12.+uTime*.3)); c=mix(c,vec3(1.,.95,.74),step(sd,ray)*.55); c=mix(c,vec3(1.,.99,.90),step(sd,.075)); c+=vec3(.20,.14,.05)*exp(-sd*3.)*(1.-uSpace);
-gl_FragColor=vec4(c,0.); }` });
+c*=1.+.9*step(sd,.075)+.12*step(sd,ray); gl_FragColor=vec4(c,0.); }` });
   const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), m); dome.frustumCulled = false; dome.renderOrder = -10; g.add(dome); g.dome = m;
   const at = new THREE.Mesh(new THREE.SphereGeometry(R0 * 1.16, 64, 48), fx({ side: THREE.BackSide, frag: 'float a=pow(clamp(-dot(N,V)*2.15,0.,1.),2.2); a=floor(a*6.+.5)/6.*.35+a*.65; o=vec4(.42,.80,1.,a*.95*uSpace);' })); at.renderOrder = -5; g.add(at); return g;
 }
@@ -120,7 +119,10 @@ export class Field {
 export const natureMaterial = () => toon({
   vpars: 'attribute vec3 aSeed; varying vec3 vS;', vmain: `vS=aSeed; int id=int(uv.x*16.); if(id==7||id==13)transformed.xz+=vec2(sin(uTime*1.3+aSeed.x*40.),cos(uTime*1.1+aSeed.y*40.))*.018*max(0.,position.y-3.);`.replace('uTime', 'uTime'),
   fpars: 'varying vec3 vS;', color: `int id=int(vU.x*16.); float n=tri(vL*.055+vS,normalize(vLN)).g; edge=.15; if(distance(vW,cameraPosition)<4.+7.*texture2D(uNoise,gl_FragCoord.xy*.005).g)discard;
-if(id==8)col=vec3(.52,.36,.34); else { vec3 a=vS.x<.33?vec3(.38,.68,.36):vS.x<.66?vec3(.52,.75,.34):vec3(.30,.60,.42); if(id==13)a=vS.x<.6?vec3(1.,.70,.78):vec3(1.,.80,.60); col=a*(1.+.22*(smoothstep(.49,.52,n)-.5)); col=mix(col,col*vec3(.70,.74,.86),smoothstep(10.,5.,vL.y)*.6); N=normalize(mix(N,normalize(vW),.12)); }` });
+if(id==8)col=vec3(.52,.36,.34); else { vec3 ln=normalize(vLN); vec4 lf=paint(vL*.062+vS,ln); float dab=lf.g*.75+paint(vL*.15-vS,ln).g*.25, cd=distance(vW,cameraPosition);
+ // ragged leafy outline close up, and dabs of leaf that break the line between light and shade
+ if(id!=5&&1.-abs(dot(normalize(vN),normalize(cameraPosition-vW)))>.60+dab*.55+smoothstep(120.,230.,cd))discard;
+ vec3 a=vS.x<.33?vec3(.38,.68,.36):vS.x<.66?vec3(.52,.75,.34):vec3(.30,.60,.42); if(id==13)a=vS.x<.6?vec3(1.,.70,.78):vec3(1.,.80,.60); col=a*(.95+.10*smoothstep(.40,.60,n)); col=mix(col,min(col*vec3(1.20,1.17,1.0)+.02,vec3(1.)),smoothstep(.60,.66,dab)*.75); col=mix(col,col*vec3(.78,.84,.92),smoothstep(.40,.34,dab)*.8); HT=.25; col=mix(col,col*vec3(.70,.74,.86),smoothstep(10.,5.,vL.y)*.6); N=normalize(mix(N,normalize(vW),.12)+uSun*(dab-.5)*1.1); }` });
 export const cloudMaterial = () => toon({
   vpars: 'attribute vec3 aSeed; varying vec3 vS;', vmain: 'vS=aSeed; transformed+=normal*sin(uTime*.4+position.x*.12+aSeed.x*9.)*1.2;', fpars: 'varying vec3 vS;',
   color: `vec3 up=normalize(vW); float n=tri(vL*.014,normalize(vLN)).r; float k=dot(N,uSun)*.62+dot(N,up)*.45+(n-.5)*.5; col=k>.30?vec3(1.):k>-.02?vec3(.94,.97,1.):k>-.30?vec3(.83,.89,.99):vec3(.74,.80,.96); glow=1.; edge=.05;` });
@@ -140,19 +142,30 @@ export function makeClouds(geos) {
 // grass tufts follow the camera on a fixed lattice
 export class Grass {
   constructor(planet, frames) {
-    this.p = planet; this.fr = frames; const pos = [], nor = [], uv = []; const N = 5;
-    for (let i = 0; i < N; i++) { const a = i / N * 6.28, c = Math.cos(a), s = Math.sin(a), l = .35 + (i % 3) * .12, w = .20, h = 1.15 + (i % 2) * .5; pos.push(c * .15 - s * w, -.3, s * .15 + c * w, c * .15 + s * w, -.3, s * .15 - c * w, c * (.15 + l), h, s * (.15 + l)); for (let k = 0; k < 3; k++) { nor.push(0, 1, 0); uv.push(0, k === 2 ? 1 : 0); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    this.cap = 5200; const mat = toon({ side: THREE.DoubleSide, vpars: 'varying float vF;', vmain: 'vec3 ip=instanceMatrix[3].xyz; vF=h_(ip); transformed.xz+=uv.y*vec2(sin(uTime*2.+ip.x*.3+ip.z*.2),cos(uTime*1.7+ip.y*.3))*.16;'.replace('h_(ip)', 'fract(sin(dot(ip,vec3(12.9,78.2,37.7)))*4375.5)'), fpars: 'varying float vF;', color: 'N=normalize(vW); edge=0.; col=mix(vec3(.40,.70,.36),mix(vec3(.62,.85,.42),vec3(.80,.90,.48),step(.6,vF)),vU.y); if(vF>.94&&vU.y>.72)col=vF>.97?vec3(1.,.70,.80):vec3(1.,.95,.70);' });
+    this.p = planet; this.fr = frames; const pos = [], nor = [], uv = [], ix = [], N = 9; // each blade: two base points, two in the middle, a tip, bending outward
+    for (let i = 0; i < N; i++) {
+      const a = i * 2.399963, c = Math.cos(a), s = Math.sin(a), r = .22 + .95 * Math.sqrt(i / N), h = .72 + ((i * 7) % 5) * .13, w = .085, l = .20 + ((i * 3) % 4) * .13, id = (i + .5) / N, b = pos.length / 3;
+      for (const [t, W, o, y] of [[0, w, 0, -.35], [0, -w, 0, -.35], [.55, w * .8, l * .3, h * .55], [.55, -w * .8, l * .3, h * .55], [1, 0, l, h]]) { pos.push(c * (r + o) - s * W, y, s * (r + o) + c * W); nor.push(0, 1, 0); uv.push(id, t); } ix.push(b, b + 1, b + 2, b + 2, b + 1, b + 3, b + 2, b + 3, b + 4);
+    }
+    const g = new THREE.BufferGeometry(); g.setIndex(ix); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    this.cap = 7000; const mat = toon({
+      side: THREE.DoubleSide, vpars: `uniform sampler2D uNoise; uniform samplerCube uHeight; varying float vF,vG; varying vec3 vT; ${TURF}
+vec4 tri(vec3 p,vec3 n){vec3 w=pow(abs(n),vec3(5.));w/=w.x+w.y+w.z;return texture2D(uNoise,p.yz)*w.x+texture2D(uNoise,p.zx)*w.y+texture2D(uNoise,p.xy)*w.z;}`,
+      // blades start in the colour of the ground they stand on, lean with gusts that travel across the field, and sink away with distance
+      vmain: `vec3 ip=instanceMatrix[3].xyz,dir=normalize(ip); vF=fract(sin(dot(ip,vec3(12.9,78.2,37.7)))*4375.5); vT=turf(tri(ip*.0061,dir),tri(ip*.031,dir),texture(uHeight,dir).g);
+vG=tri(ip*.012+vec3(uTime*.045),dir).r; float bend=uv.y*uv.y; transformed.xz+=bend*(vec2(.75,.4)*smoothstep(.45,.68,vG)+vec2(sin(uTime*2.3+ip.x*.3+uv.x*9.),cos(uTime*1.9+ip.y*.3+uv.x*7.))*.09);
+transformed*=smoothstep(86.,58.,distance(ip,cameraPosition));`,
+      fpars: 'varying float vF,vG; varying vec3 vT;', color: `N=normalize(vW); edge=0.; HT=0.; vec3 tip=mix(vT*vec3(1.16,1.12,.98)+.03,vec3(.90,.94,.55),step(.72,vF)*.45); col=mix(vT*.86,tip,smoothstep(.1,.95,vU.y)); col+=.07*smoothstep(.52,.68,vG)*vU.y;
+if(vF>.90&&vU.y>.78&&fract(vU.x*4.5)<.4)col=vF>.965?vec3(1.,.62,.76):vF>.93?vec3(1.,.97,.88):vec3(1.,.86,.42);` });
     this.mesh = new THREE.InstancedMesh(g, mat, this.cap); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.key = ''; this.mesh.count = 0;
   }
   update(p, force) {
     const l = p.length(), alt = l - R0; if (alt > 160 + Math.max(0, this.p.h0(p.x / l, p.y / l, p.z / l))) { this.mesh.count = 0; this.key = ''; return; }
-    const ST = 2.6, D = 92; const ax = Math.abs(p.x) > Math.abs(p.y) ? (Math.abs(p.x) > Math.abs(p.z) ? 0 : 2) : (Math.abs(p.y) > Math.abs(p.z) ? 1 : 2), A = ['x', 'y', 'z'], u = A[(ax + 1) % 3], v = A[(ax + 2) % 3], w = A[ax], sg = Math.sign(p[w]), cu = Math.round(p[u] / p[w] * sg * R0 / 10), cv = Math.round(p[v] / p[w] * sg * R0 / 10), key = ax + ',' + sg + ',' + cu + ',' + cv; if (key === this.key && !force) return; this.key = key;
+    const ST = 1.9, D = 84; const ax = Math.abs(p.x) > Math.abs(p.y) ? (Math.abs(p.x) > Math.abs(p.z) ? 0 : 2) : (Math.abs(p.y) > Math.abs(p.z) ? 1 : 2), A = ['x', 'y', 'z'], u = A[(ax + 1) % 3], v = A[(ax + 2) % 3], w = A[ax], sg = Math.sign(p[w]), cu = Math.round(p[u] / p[w] * sg * R0 / 10), cv = Math.round(p[v] / p[w] * sg * R0 / 10), key = ax + ',' + sg + ',' + cu + ',' + cv; if (key === this.key && !force) return; this.key = key;
     const n = Math.ceil(D / ST), d = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(); let c = 0;
     const H = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
     for (let j = -n; j <= n && c < this.cap; j++) for (let i = -n; i <= n && c < this.cap; i++) {
-      const r2 = i * i + j * j; if (r2 > n * n) continue; const gi = Math.round(cu * 10 / ST) + i, gj = Math.round(cv * 10 / ST) + j, h = H(gi, gj); if (h < .35 + .5 * r2 / (n * n)) continue;
+      const r2 = i * i + j * j; if (r2 > n * n) continue; const gi = Math.round(cu * 10 / ST) + i, gj = Math.round(cv * 10 / ST) + j, h = H(gi, gj); if (h < .12 + .45 * r2 / (n * n)) continue;
       d[u] = (gi + H(gj, gi) * .9) * ST / R0; d[v] = (gj + H(gi + 9, gj) * .9) * ST / R0; d[w] = sg; d.normalize(); const h0 = this.p.h0(d.x, d.y, d.z); if (h0 < 5 || h0 > 62 || this.p.biome(d.x, d.y, d.z) < .4) continue;
       if (Math.abs(this.p.h0(d.x + .004, d.y, d.z + .002) - h0) + Math.abs(this.p.h0(d.x, d.y + .004, d.z - .002) - h0) > 4.2) continue; let city = false; for (const f of this.fr) if (d.dot(f.u) > Math.cos((CITY_R + 14) / R0)) { city = true; break; } if (city) continue;
       const r = R0 + h0, sv = this.p.sample(d.x * r, d.y * r, d.z * r); if (sv < -1.6 || sv > 2.5) continue; const s = .8 + H(gi + 3, gj + 5) * .9; q.setFromUnitVectors(Y, d).multiply(q2.setFromAxisAngle(Y, h * 40)); m.compose(d.multiplyScalar(r + sv * .8), q, sc.set(s, s, s)); m.toArray(this.mesh.instanceMatrix.array, c++ * 16);

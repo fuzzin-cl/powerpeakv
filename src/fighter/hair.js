@@ -17,7 +17,7 @@ const guide = (az, el, d, len, curl, streak, tufts = 3) => ({ root: dirOf(az, el
 const v = (x, y, z) => new V(x, y, z);
 const STYLES = {
   // wind-swept to one side, long bangs
-  hairA: { n: 8000, w: .0016, ink: .8, push: .15, make: () => [
+  hairA: { n: 16000, w: .0014, ink: .8, push: .15, make: () => [
     [-32, 40, -.55, -.42, .62, .165, .10, -.60, -.05], [-9, 42, -.35, -.05, .80, .180, -.15, -.80, -.10], [14, 42, .30, .10, .80, .150, .35, -.65, -.05, 1], [34, 36, .72, -.10, .52, .150, .25, -.72, -.10],
     [-54, 26, -.80, -.45, .32, .165, .05, -.50, 0], [56, 24, .85, -.40, .25, .155, -.05, -.45, 0], [-80, 14, -.62, -.8, .12, .125, .12, -.2, .1], [80, 14, .62, -.8, .12, .125, -.12, -.2, .1],
     [-24, 58, -.45, .35, .75, .200, -.20, -.75, -.1], [22, 60, .55, .55, .50, .225, .55, -.30, -.25], [-20, 76, -.05, .95, .30, .215, .65, -.15, -.35], [44, 52, .95, .55, .15, .230, .35, -.30, -.30, 1], [-52, 52, -.62, .75, .10, .195, .45, -.05, -.35],
@@ -26,7 +26,7 @@ const STYLES = {
     [150, 22, .50, .05, -.95, .220, .15, -.38, -.25], [-150, 22, -.40, 0, -.95, .210, .05, -.38, -.25], [180, 40, .15, .35, -1, .240, .20, -.36, -.30], [180, 2, .05, -.40, -.9, .190, .05, -.32, .15], [138, -8, .45, -.60, -.65, .165, 0, -.22, .2], [-138, -8, -.45, -.60, -.65, .165, 0, -.22, .2], [165, -26, .2, -.8, -.5, .13, 0, -.1, .15], [-165, -26, -.2, -.8, -.5, .13, 0, -.1, .15],
   ].map(a => guide(a[0], a[1], v(a[2], a[3], a[4]), a[5], v(a[6], a[7], a[8]), a[9])) },
   // lifted flame
-  hairB: { n: 9000, w: .0016, ink: .8, push: .15, make: () => { const g = [], r = rng(11); rings(g, r, [[1, 90, 1, .0, .40], [7, 66, 1, .34, .37], [10, 42, .95, .62, .30], [11, 18, .70, .85, .22], [6, -12, -.25, .8, .17, 1]]); temples(g, .15); bangs(g, [[-30, -.55, .185], [6, .12, .125], [32, .60, .160]]); return g; } },
+  hairB: { n: 18000, w: .0014, ink: .8, push: .15, make: () => { const g = [], r = rng(11); rings(g, r, [[1, 90, 1, .0, .40], [7, 66, 1, .34, .37], [10, 42, .95, .62, .30], [11, 18, .70, .85, .22], [6, -12, -.25, .8, .17, 1]]); temples(g, .15); bangs(g, [[-30, -.55, .185], [6, .12, .125], [32, .60, .160]]); return g; } },
   // long swept mane: a few big clean locks, full fringe, side locks, coloured tips
   hairC: { n: 32000, w: .00115, ink: .8, push: .24, clean: 1, make: () => [ // root (from skull centre), direction, length, bend
     [0, .137, .02, .02, .82, -.50, .50, 0, -.08, -.20], [.05, .124, .01, .30, .74, -.56, .48, .02, -.12, -.18], [-.05, .124, .01, -.28, .78, -.50, .52, -.02, -.12, -.18],
@@ -98,7 +98,7 @@ export class Hair {
       color: `float t=vH.x,sd=vH.y; HT=1.-uClean; bool st=vH.z>.5||fract(sd*37.)>.985+uClean||uClean>.5&&t>.74+.16*sd; col=uPal[st?11:10]; edge=0.; vec3 base=col, V=normalize(cameraPosition-vW), T=normalize(vT); float ab=abs(vU.x); N=normalize(N+T*(ab-.5)*.30);
 col*=mix(vec3(.50,.46,.62),vec3(1.),smoothstep(-.05,.42,t+sd*.12)); col*=.90+.18*vH.w; float f=fract(sd*7.); col*=f<.16?vec3(.60,.56,.72):f<.40?vec3(.84,.82,.90):vec3(1.); if(f>.86)col=min(col*1.16+.03,vec3(1.)); if(uClean>.5)col=mix(base*mix(vec3(.62,.58,.76),vec3(1.),smoothstep(0.,.22,t)),col,.38);
 vec3 H=normalize(uSun+V); float th=dot(T,H), sp=sqrt(max(0.,1.-th*th)); float hi=step(.968+.018*fract(sd*13.)+.016*ab*ab,sp)*step(.05,dot(N,H))*smoothstep(.12,.2,t); hi=mix(hi,smoothstep(.90,.915,dot(N,H)+(sd-.5)*.05),uClean); col=mix(col,min(col*1.35+.17,vec3(1.)),hi*.85);
-glow=uGlow*.45; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
+glow=uGlow*.45; hdr=uGlow*.28*hi; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
     this.ink = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms, vertexShader: PARS + 'varying float vS; uniform float uInkW,uPush; void main(){ vS=aK.x; strand(uv.y); float z=-(modelViewMatrix*vec4(hP,1.)).z, k=clamp(z*.0016,.010,.09)*uInkW; vec4 q=ribbon(uv.x,uv.y,k*(1.-.85*uv.y*uv.y)); q.xyz+=normalize(q.xyz)*(uPush+k); gl_Position=projectionMatrix*q; }', fragmentShader: 'varying float vS; uniform vec3 uPal[12]; void main(){ gl_FragColor=vec4(uPal[vS>.5?11:10]*vec3(.20,.15,.26)+vec3(.06,.03,.09),0.); }' });
     // shadows: fewer, wider strands, pushed away from the light so hair does not speckle itself
     this.depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...this.u, uWide: wideS }, vertexShader: PARS + 'void main(){ strand(uv.y); vec4 q=ribbon(uv.x,uv.y,0.); q.z-=1.5; gl_Position=projectionMatrix*q; }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
