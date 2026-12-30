@@ -93,9 +93,9 @@ export class UI {
     v.cells = [...v.hud.querySelectorAll('#kit6 div')]; v.cells.forEach((e, i) => { const o = info(kit, i), r = i > 1 && v.me?.rar[kit.s[i - 2]] || 0; e.className = o.k + (o.chg ? ' chg' : ''); e.style.borderColor = r ? RARITY[r].c : ''; e.querySelector('kbd').textContent = cap[i]; e.querySelector('b').textContent = o.c || o.n; }); if (B.contains('paused')) this.mine();
   }
   slots(f, time, v) {
-    const out = this.G.trainers.trade(f) ? this.G.trainers.outOf(f) : -9; v.cells?.forEach((e, i) => e.classList.toggle('out', i - 2 === out));
+    const T = this.G.trainers, ask = T.asks(f), out = T.trade(f) ? T.outOf(f) : -9; v.cells?.forEach((e, i) => { e.classList.toggle('out', !ask && i - 2 === out); e.classList.toggle('ask', ask && i > 1); });
     const k = f.kit; v.cells?.forEach((e, i) => { const id = i === 0 ? k.l : i === 1 ? k.h : k.s[i - 2], o = info(k, i), cd = f.scd[id] || 0; e.firstChild.style.height = (o.cd ? Math.min(1, cd / o.cd) * 100 : 0) + '%'; e.classList.toggle('low', f.ki < (o.cost || 0)); e.classList.toggle('on', !!id && f.act?.n === id); });
-    const h = f.hp <= 0 ? '' : f.web > 0 ? `WEBBED!  HOLD ${v.hud.classList.contains('usepad') ? 'RT' : 'SHIFT'} TO TEAR FREE` : f.veil > 0 ? 'INVISIBLE  ' + f.veil.toFixed(1) : '', e = v.hud.querySelector('#hint'); if (e.textContent !== h) e.textContent = h;
+    const h = f.hp <= 0 ? '' : ask ? `SWAP ONE OUT:  PRESS ${[0, 1, 2, 3].map(i => this.cap(i, v)).join(' / ')}` : f.web > 0 ? `WEBBED!  HOLD ${v.hud.classList.contains('usepad') ? 'RT' : 'SHIFT'} TO TEAR FREE` : f.veil > 0 ? 'INVISIBLE  ' + f.veil.toFixed(1) : '', e = v.hud.querySelector('#hint'); if (e.textContent !== h) e.textContent = h;
   }
   // ---- the planet map: from the title, from the pause menu, or straight out of a fight (quick), which goes back to it on closing
   openMap(quick) {
