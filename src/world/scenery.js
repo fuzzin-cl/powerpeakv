@@ -1,7 +1,7 @@
 // Terrain, ocean, lava, sky, clouds, trees, grass materials + objects
 import * as THREE from 'three';
 import { toon, fx, U, GLSL, TURF, MIRROR } from './toon.js';
-import { R0, LAVA_R, CORE_R, CITY_R, BLOCK, STREET, ARENA, ARENA_D, APRON, arenaDist, faceDir, ss, noise } from './heightfield.js';
+import { R0, LAVA_R, CORE_R, CITY_R, BLOCK, STREET, ARENA, ARENA_D, APRON, PAD, PADS, arenaDist, faceDir, ss, noise } from './heightfield.js';
 
 export function cityFrames(cities) { // local axes: columns east, north, up
   return cities.map(c => { const u = new THREE.Vector3(...c), e = new THREE.Vector3(0, 1, 0).cross(u).normalize(), n = u.clone().cross(e); return { u, e, n, m: new THREE.Matrix3().set(e.x, e.y, e.z, n.x, n.y, n.z, u.x, u.y, u.z) }; });
@@ -10,9 +10,9 @@ export function terrainMaterial(planet, frames, broken) { // broken: chunks ride
   const fix = c => broken ? 'vec3 PW=vL; UGR=length(vL);' + c.replace(/\bvW\b/g, 'PW').replace(/distance\(PW,/g, 'distance(vW,').replace('uDamage*.12', '.045').replace('dot(N,dir)', 'dot(normalize(vLN),dir)').replace('if(h0<0.&&', 'if(dep<4.&&h0<0.&&') : c;
   U.uHeight.value = planet.heightTex; U.uDry.value = planet.dryTex;
   return toon({
-    uniforms: { uCity: { value: frames.map(f => f.m) }, uArena: { value: (({ u, e, n }) => new THREE.Matrix3().set(e.x, e.y, e.z, n.x, n.y, n.z, u.x, u.y, u.z))(planet.arena) } },
+    uniforms: { uCity: { value: frames.map(f => f.m) }, uArena: { value: (({ u, e, n }) => new THREE.Matrix3().set(e.x, e.y, e.z, n.x, n.y, n.z, u.x, u.y, u.z))(planet.arena) }, uPad: { value: planet.pads.map(p => new THREE.Vector4(p.u.x, p.u.y, p.u.z, p.D)) } },
     fpars: TURF + MIRROR + /*glsl*/`
-uniform samplerCube uHeight,uDry; uniform mat3 uCity[5],uArena; uniform vec4 uHot[12]; uniform float uHeat[12]; uniform vec4 uRing[4];
+uniform samplerCube uHeight,uDry; uniform mat3 uCity[5],uArena; uniform vec4 uPad[${PADS}]; uniform vec4 uHot[12]; uniform float uHeat[12]; uniform vec4 uRing[4];
 vec2 cells(vec3 p){vec3 i=floor(p),f=fract(p);float a=9.,b=9.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z);vec3 q=i+g;vec3 o=vec3(h13(q),h13(q+17.3),h13(q+41.7));vec3 r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return vec2(sqrt(a),sqrt(b));}
 vec3 street(vec2 q,vec3 base,float n,out float paved){
   vec2 g=abs(fract(q/${BLOCK}.+.5)-.5)*${BLOCK}.; float st=min(g.x,g.y), o=max(g.x,g.y); paved=1.;
@@ -59,6 +59,12 @@ if(dep<2.6+n2.r){
     bool ew=abs(p.x)>abs(p.y); float al=ew?p.y:p.x,j=min((.5-abs(fract(al/18.)-.5))*18.,abs(abs(p.x)-abs(p.y))*.7); float t=h13(vec3(floor(al/18.),ew?1.:2.,step(0.,ew?p.x:p.y)));
     col=mix(vec3(.40,.50,.76),vec3(.52,.53,.56),uNight)*(1.+.12*(t-.5))*(1.-.05*step(.55,n3.b)); col=mix(col,vec3(.22,.27,.47),(1.-smoothstep(.10,.16+px,j))*fade*.85); N=au; RO=mix(.34,.5,wear); }
   else if(m>${ARENA}.+.2||dep>2.){ col=mix(vec3(.46,.51,.70),vec3(.44,.44,.47),uNight); N=relief(vW*.12,N,.5,0.); } else if(dot(N,au)>.96){ N=au; RO=mix(.22,.36,wear); /*MIRROR*/ } } } }
+for(int i=0;i<${PADS};i++){ vec3 pu=uPad[i].xyz; float q=dot(pu,dir); if(q>.97&&dep<9.){ // the small arenas: the same tiles, a ring in the middle and a band round the edge
+  vec3 pe=normalize(cross(vec3(0.,1.,0.),pu)); vec2 p=vec2(dot(pe,dir),dot(cross(pu,pe),dir))/q*uPad[i].w; float m=max(abs(p.x),abs(p.y)); if(m<${PAD}.+5.){
+    float px=distance(vW,cameraPosition)*.003,rr=length(p),rim=${PAD}.-m; vec2 g=(.5-abs(fract(p/11.)-.5))*11.,k=floor(p/11.); vec3 navy=vec3(.27,.30,.50),gold=vec3(.90,.70,.40);
+    col=vec3(.80,.815,.85)*(1.+.07*(h13(vec3(k,5.))-.5)-.055*mod(k.x+k.y,2.))*(1.-.05*step(.55,n3.b)); if(rr<16.&&rr>13.5||rim<6.&&rim>3.)col=navy; else if(abs(rr-18.)<.5||rr<3.||rim<2.4&&rim>1.6)col=gold;
+    col=mix(col,vec3(.47,.49,.60),(1.-smoothstep(.09,.14+px,min(g.x,g.y)))/(1.+px*1.5)*.85); glow=0.; hdr=0.; edge=.05; N=normalize(vN); RO=.4;
+    if(rim<-.2||dep>2.){ col=mix(vec3(.46,.51,.70),vec3(.44,.44,.47),uNight); N=relief(vW*.12,N,.5,0.); } else if(dot(N,pu)>.96)N=pu; } } }
 if(uDamage>0.&&r>${LAVA_R}.){ vec2 c=cells(dir*11.+(n1.rgb-.5)*.7); float e=(c.y-c.x)-(n2.g-.5)*.05, w=uDamage*.12*mix(1.,.6,smoothstep(300.,1500.,distance(vW,cameraPosition))); float a=smoothstep(w,w*.7,e)*step(.02,uDamage); vec3 lv=mix(vec3(1.,.30,.16),vec3(1.,.88,.42),smoothstep(w*.6,w*.4,e)); col=mix(col,lv,a); glow=max(glow,a); hdr=max(hdr,a*.6); }
 float mt=0.,soot=0.; for(int i=0;i<12;i++){ if(uHeat[i]<=0.)continue; float d=distance(vW,uHot[i].xyz)/uHot[i].w; if(d<1.5&&dep>1.)mt=max(mt,min(1.3,(1.5-d)*1.5)*uHeat[i]); else if(d<1.7&&dep<3.)soot=max(soot,smoothstep(1.62,.95,d+(n2.g-.5)*.55+(n3.r-.5)*.25)*.72); }
 col=mix(col,vec3(.30,.24,.34),soot); if(soot>0.){ RF.a*=1.-soot; RO=mix(RO,.9,soot); }
@@ -192,7 +198,7 @@ if(vF>.90&&vU.y>.78&&fract(vU.x*4.5)<.4)col=vF>.965?vec3(1.,.62,.76):vF>.93?vec3
     const H = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
     for (let j = -n; j <= n && c < this.cap; j++) for (let i = -n; i <= n && c < this.cap; i++) {
       const r2 = i * i + j * j; if (r2 > n * n) continue; const gi = Math.round(cu * 10 / ST) + i, gj = Math.round(cv * 10 / ST) + j, h = H(gi, gj); if (h < .12 + .45 * r2 / (n * n)) continue;
-      if (this.thin && gi + gj & 1) continue; d[u] = (gi + H(gj, gi) * .9) * ST / R0; d[v] = (gj + H(gi + 9, gj) * .9) * ST / R0; d[w] = sg; d.normalize(); const h0 = this.p.h0(d.x, d.y, d.z); if (h0 < 5 || h0 > 62 || arenaDist(d.x, d.y, d.z, this.p.arenaA) < ARENA + APRON + 5 || this.p.biome(d.x, d.y, d.z) < .4) continue;
+      if (this.thin && gi + gj & 1) continue; d[u] = (gi + H(gj, gi) * .9) * ST / R0; d[v] = (gj + H(gi + 9, gj) * .9) * ST / R0; d[w] = sg; d.normalize(); const h0 = this.p.h0(d.x, d.y, d.z); if (h0 < 5 || h0 > 62 || arenaDist(d.x, d.y, d.z, this.p.arenaA) < ARENA + APRON + 5 || this.p.padGap(d.x, d.y, d.z) < 5 || this.p.biome(d.x, d.y, d.z) < .4) continue;
       if (Math.abs(this.p.h0(d.x + .004, d.y, d.z + .002) - h0) + Math.abs(this.p.h0(d.x, d.y + .004, d.z - .002) - h0) > 4.2) continue; let city = false; for (const f of this.fr) if (d.dot(f.u) > Math.cos((CITY_R + 14) / R0)) { city = true; break; } if (city) continue;
       const r = R0 + h0, sv = this.p.sample(d.x * r, d.y * r, d.z * r); if (sv < -1.6 || sv > 2.5) continue; const s = .8 + H(gi + 3, gj + 5) * .9; q.setFromUnitVectors(Y, d).multiply(q2.setFromAxisAngle(Y, h * 40)); m.compose(d.multiplyScalar(r + sv * .8), q, sc.set(s, s, s)); m.toArray(this.mesh.instanceMatrix.array, c++ * 16);
     }

@@ -54,7 +54,7 @@ The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot.
 `B` makes every opponent's ki glow for seven seconds, then rests for three. In plain sight it rings them; hidden by rock, buildings, after images or invisibility it sways around the true spot; off screen it waits at the edge on the side to turn to. Bigger means stronger, faster beats mean nearer. Without pressing anything you also feel an opponent off screen, within 160 m, who is powering up or firing a big attack at you. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).
 
 ## Maps
-A round minimap sits in the corner of the fight, turned so that up is where you look. It zooms out the higher and faster you go, until the whole planet fits, and shows streets, every standing building and the craters. `M` (VIEW on a controller), or MAP in the title and pause menus, opens the whole planet: drag to turn it, scroll to zoom, or pick a place from the list, with how much of each city still stands. Friends always show. Opponents show only while you could see them or sense their ki; out of sight, the last place you saw them fades within 2.5 seconds (`spots` in `main.js`). Settings > Minimap turns the small one off. `src/game/map.js`.
+A round minimap sits in the corner of the fight, turned so that up is where you look. It zooms out the higher and faster you go, until the whole planet fits, and shows streets, every standing building and the craters. `M` (VIEW on a controller), or MAP in the title and pause menus, opens the whole planet: drag to turn it, scroll to zoom, or pick a place from the list, with how much of each city still stands. Friends always show. Opponents show only while you could see them or sense their ki, within the reach your form gives; out of sight, the last place you saw them fades within 2.5 seconds (`spots` in `main.js`). Settings > Minimap turns the small one off. `src/game/map.js`.
 
 ![Minimap and planet map](screenshots/s15-1-maps.jpg)
 
@@ -62,6 +62,13 @@ A round minimap sits in the corner of the fight, turned so that up is where you 
 From the second form on you can fly to both. They have fixed places over the starting arena; signposts show the way once you are in space, and dashing roughly towards one takes you there. The moon is a tiny green world, 46 units in radius, with gravity all round, a road, houses, trees and a car. It can be cratered or blown away on its own, and it outlives the planet. The sun burns anyone closer than 55 m and throws back whoever touches it, so knock opponents into it. Opponents follow you out there.
 
 `src/world/gravity.js` says where they are and which way is up: use `upAt(p)` rather than normalising a position, and `height(p)` for the height above the nearest ground. `src/world/orbs.js` builds how they look. The moon's ground is one extra voxel chunk (`Planet.makeMoon`), so all attacks and online play treat it like the planet.
+
+## Battle royale
+Eight fighters start in Base at random places on the planet, with only their two basic attacks. Last one standing wins. Solo, with split screen, or online with the computer filling up to eight.
+
+- **Trainers** (`src/game/trainers.js`): 24 of them, each under a beam of light and each knowing one technique. Stand close for a moment to learn it. Common (10), rare (7), epic (5) and legendary (2) versions differ in damage (x1, 1.25, 1.5, 1.9) and in energy and cooldown (100, 85, 70, 50%): the `RARITY` table. The best ones stand on eight small tiled arenas (`Planet.pickPads`). With four techniques, a rarer one replaces your weakest.
+- **Knockouts** are the only way to change form: each takes you one form higher. There is no pink bar.
+- Sense ki (`B`) reaches further with every form, in all modes: 150 m, 300 m, 500 m, 750 m, 1100 m, everywhere (`RANGE` in `main.js`).
 
 ## Split screen and controllers
 Split screen on the title menu: two players side by side, each on keyboard and mouse or a controller (at least one controller). Versus, together, two on two, free-for-all. Swap sides with the button there or in the pause menu, `F2`, or View on a controller; it is remembered. The planet breaking up, transformations in versus, and clashes between the two players take the whole screen for a moment.
@@ -82,7 +89,7 @@ On the published page, press Play online > Host a room and send the link or the 
 Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 
 ## Map
-- `src/fighter/hair.js` strand hair: guide curves per style (`STYLES`), thousands of instanced ribbons, wind and motion lag in the vertex shader, fewer strands with distance.
+- `src/fighter/hair.js` strand hair: two sets of styles, Original (default) and Free-flowing (Settings > Hair), guide curves per style (`STYLES`), thousands of instanced ribbons, wind and motion lag in the vertex shader, fewer strands with distance.
 - `src/world/heightfield.js` planet shape, constants (shared with workers). `worker.js` surface-nets meshing. `planet.js` voxels, carving, queries.
 - `toon.js` shared cel lighting; `scenery.js` terrain/ocean/sky/trees/clouds/grass; `city.js` slicing, toppling, debris.
 - `fighter/model.js` rig, poses, face, forms; `game/fighter.js` movement + attacks (`TIERS` = destruction per form).

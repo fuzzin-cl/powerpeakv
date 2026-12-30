@@ -35,6 +35,7 @@ const flow = ({ end: e, lift: l, flick: f, crest, wind, under }) => locks((lock,
     both(s => to(s * 78, 22, [s * .07, 0, .03], [s * .20, 1.56, .06], [s * .20, 1.20, .14], 1.6));
   }
 });
+const cache = {};
 const STYLES = {
   // wind-swept to one side, long bangs
   hairA: { n: 16000, locks: 170, w: .0014, ink: .8, push: .15, make: () => [
@@ -57,8 +58,21 @@ const STYLES = {
     both(s => to(s * 80, 14, [s * .05, -.05, .02], [s * .17, 1.52, .05], [s * .15, 1.24, .11], 1.4)); }) },
   // free-flowing to the thighs under a crest of rising spikes, coloured under-layer
   hairC: { n: 32000, locks: 280, w: .00115, ink: .8, push: .24, clean: 1, flow: 1, make: () => flow({ end: .80, lift: .05, flick: .10, crest: 1, under: 1 }) },
+  // crown and comet: tall swept crest, forelock, and a layered mane of broad locks that fall, then flick out, over a coloured under-layer
+  oldC: { n: 32000, w: .00115, ink: .8, push: .24, clean: 1, old: 1, make: () => locks((lock, both) => {
+    // crest, swept towards +x with uneven spikes
+    lock(4, 64, [.00, .21, .02], [.06, .42, -.12], [.17, .56, -.42], 3.0); lock(-42, 60, [-.09, .16, .01], [-.12, .31, -.10], [-.05, .45, -.34], 2.6); lock(46, 58, [.10, .14, 0], [.24, .24, -.10], [.38, .31, -.32], 2.6);
+    lock(180, 76, [.01, .20, -.13], [.06, .33, -.36], [.16, .38, -.70], 3.0); lock(-88, 52, [-.14, .09, -.03], [-.26, .17, -.16], [-.27, .30, -.40], 2.6); lock(92, 48, [.15, .06, -.04], [.31, .08, -.18], [.47, .11, -.44], 2.6);
+    lock(-136, 52, [-.12, .08, -.16], [-.23, .11, -.40], [-.23, .23, -.72], 3.0); lock(138, 50, [.12, .08, -.16], [.27, .06, -.38], [.42, .07, -.68], 3.0); lock(-102, 24, [-.13, .00, -.07], [-.24, -.07, -.21], [-.36, .00, -.44], 2.6); lock(104, 20, [.14, -.02, -.07], [.25, -.16, -.20], [.41, -.17, -.42], 2.6);
+    // mane: upper layer, then the longer coloured one below. The upper locks overlap into one sheet that splits at the ends
+    lock(176, 32, [0, .06, -.24], [.03, -.36, -.40], [.12, -.60, -.78], 7); lock(-150, 28, [-.09, .05, -.21], [-.16, -.40, -.34], [-.19, -.70, -.64], 6.5); lock(148, 26, [.10, .04, -.20], [.21, -.34, -.33], [.38, -.50, -.66], 6.5);
+    lock(-126, 14, [-.13, .00, -.12], [-.25, -.40, -.20], [-.35, -.58, -.46], 5); lock(126, 12, [.13, 0, -.12], [.27, -.38, -.20], [.46, -.52, -.44], 5);
+    lock(180, -6, [0, -.06, -.18], [.02, -.72, -.24], [.12, -1.04, -.66], 7, 1); lock(-154, -4, [-.07, -.05, -.17], [-.14, -.72, -.20], [-.12, -1.10, -.54], 6.5); lock(154, -4, [.07, -.05, -.17], [.17, -.64, -.20], [.35, -.90, -.54], 6.5); both(s => lock(s * 124, -6, [s * .10, -.05, -.09], [s * .20, -.48, -.12], [s * .30 + .05, -.76, -.34], 4.5, 1));
+    // fringe swept to one side, side locks
+    lock(-14, 48, [.05, .09, .10], [.16, .02, .15], [.17, -.13, .08], 1.7); lock(14, 46, [.07, .07, .09], [.17, 0, .12], [.21, -.13, .03], 1.7); lock(40, 42, [.09, .05, .06], [.18, -.01, .07], [.21, -.16, -.02], 1.6);
+    lock(-34, 46, [-.05, .08, .08], [-.12, .01, .13], [-.10, -.17, .08], 1.7); lock(-56, 38, [-.08, .05, .05], [-.15, -.03, .07], [-.15, -.22, .03], 1.6); lock(3, 42, [0, .04, .06], [.03, -.03, .09], [.00, -.13, .05], 1.2, 1, 1);
+    both(s => lock(s * 82, 10, [s * .05, -.07, .02], [s * .06, -.22, .05], [s * .10, -.38, .09], 1.3, 0, 1)); }) },
 };
-
 
 export const HALO_F = `uniform vec3 uOC; uniform float uVeil,uMx,uTime; varying vec3 vO;
 float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -88,20 +102,24 @@ function split(big, count, r, rv, body = 1.5) {
   return out;
 }
 STYLES.hairF = { ...STYLES.hairB, n: 18000, locks: 190 }; // the same flame, split finer
-const cache = {};
+STYLES.oldA = { ...STYLES.hairA, old: 1 }; STYLES.oldB = { ...STYLES.hairB, n: 18000, old: 1 };
+// Settings > Hair. 0: original, the guides themselves are the locks (`old`), 1: free-flowing, split into many small locks
+export const HAIRS = ['Original', 'Free-flowing']; const ORIG = { hairA: 'oldA', hairB: 'oldB', hairF: 'oldB', hairD: 'oldB', hairC: 'oldC' }; let kind = 0;
+const pick = n => kind ? n : ORIG[n], ready = () => { for (const k in ORIG) build(pick(k)); }; // built up front, so transforming mid-fight never stalls
+export function setHair(k, fighters = []) { if (k === kind) return; kind = k; if (Object.keys(cache).length) ready(); for (const f of fighters) f.model.hair.style(f.model.hair.name); }
 function build(name) {
   if (cache[name]) return cache[name]; const S = STYLES[name], big = S.make(), r = rng(97), rows = [], q = new V(), rv = () => new V(r() - .5, r() - .5, r() - .5).multiplyScalar(2);
   for (const g of big) { g.base = scalp(g.root); g.c1 = g.base.clone().addScaledVector(g.d, g.len / 3); g.c2 = g.base.clone().addScaledVector(g.d, g.len * 2 / 3).addScaledVector(g.curl, g.len / 3); g.tip = g.base.clone().addScaledVector(g.d, g.len).addScaledVector(g.curl, g.len); if (g.pts) [g.c1, g.c2, g.tip].forEach((p, k) => p.copy(g.base).add(g.pts[k])); }
-  const G = split(big.filter(g => !g.solo), S.locks, r, rv, S.body).concat(big.filter(g => g.solo)); G.forEach((g, i) => { g.sh = hash(i + 3); g.sub = [...Array(g.tufts)].map((_, k) => ({ at: rv().multiplyScalar(.02), off: rv().multiplyScalar(k ? .06 * g.len : 0), k: k ? .74 + r() * .2 : 1 })); });
+  const O = S.old, G = O ? big : split(big.filter(g => !g.solo), S.locks, r, rv, S.body).concat(big.filter(g => g.solo)); G.forEach((g, i) => { g.sh = hash(i + 3); g.sub = [...Array(g.tufts)].map((_, k) => ({ at: rv().multiplyScalar(O ? .035 : .02), off: rv().multiplyScalar(k ? (O ? .10 : .06) * g.len : 0), k: k ? O ? .68 + r() * .26 : .74 + r() * .2 : 1 })); });
   const clear = (p, k) => { q.copy(p).sub(C).divide(R); const l = q.length(); if (l < k) p.copy(q.multiplyScalar(k / l).multiply(R).add(C)); };
   for (let i = 0; rows.length < S.n && i < S.n * 6; i++) {
     const y = 1 - 2 * ((i * .7548776662) % 1), a = i * 2.39996323, d = new V(Math.sin(a) * Math.sqrt(1 - y * y), y, Math.cos(a) * Math.sqrt(1 - y * y)), az = Math.atan2(d.x, d.z) / RAD, el = Math.asin(y) / RAD;
     if (el < hairline(az) + (r() - .3) * 5) continue;
-    let g = null, bd = 9; for (const c of G) { const e = 1 - d.dot(c.root) + r() * .0025 - (c.solo ? .004 : 0); if (e < bd) { bd = e; g = c; } }
+    let g = null, bd = 9; for (const c of G) { const e = 1 - d.dot(c.root) + r() * (O ? .012 : .0025) - (c.solo ? .004 : 0); if (e < bd) { bd = e; g = c; } }
     const p0 = scalp(d), off = p0.clone().sub(g.base); let s = g.sub[0]; bd = 9; for (const c of g.sub) { const e = c.at.distanceTo(off) + r() * .008; if (e < bd) { bd = e; s = c; } }
     const stray = !g.solo && r() < (S.clean ? .0015 : .035), k = s.k * (S.clean ? 1 - (g.solo ? .08 : S.flow ? .24 : .34) * r() ** 2.2 : .93 + r() * .07) * (stray ? .8 : 1), loose = rv().multiplyScalar(stray ? g.len * .07 : g.len * .005);
     const at = (p, w, o) => p0.clone().lerp(p.clone().addScaledVector(off, w).addScaledVector(s.off, o), k);
-    const p1 = at(g.c1, .95, .1), p2 = at(g.c2, S.clean ? .74 * g.fat : .7, .55).addScaledVector(loose, 1.5), p3 = at(g.tip, S.clean ? .03 : .015, 1).add(loose); p1.addScaledVector(d, .012); clear(p1, 1.19); clear(p2, 1.20); clear(p3, 1.15);
+    const p1 = at(g.c1, O ? .95 * Math.max(1, (g.fat || 1) * .32) : .95, .1), p2 = at(g.c2, S.clean ? .74 * (g.fat || 1) : O ? .46 : .7, .55).addScaledVector(loose, 1.5), p3 = at(g.tip, S.clean ? .03 : .015, 1).add(loose); p1.addScaledVector(d, .012); clear(p1, 1.19); clear(p2, 1.20); clear(p3, 1.15);
     const n = off.clone().addScaledVector(g.d, -off.dot(g.d)).normalize().multiplyScalar(.9).add(d).normalize(), kind = g.streak ? 1 : 0;
     rows.push([p0, S.w * (.7 + r() * .6), p1, p2, p3, n, r(), kind, g.sh, g.len]);
   }
@@ -111,7 +129,7 @@ function build(name) {
   const m = uv.length / 2; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(m * 3).fill(1), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   const put = (k, n, f) => g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(rows.flatMap(f)), n));
   put('aP0', 4, x => [...x[0].toArray(), x[1]]); put('aP1', 3, x => x[2].toArray()); put('aP2', 3, x => x[3].toArray()); put('aP3', 3, x => x[4].toArray()); put('aN', 4, x => [...x[5].toArray(), x[6]]); put('aK', 3, x => [x[7], x[8], x[9]]);
-  g.instanceCount = rows.length; g.userData.n = rows.length; Object.assign(g.userData, { ink: S.ink || 1, push: S.push || .10, clean: S.clean || 0, flow: S.flow || 0 });
+  g.instanceCount = rows.length; g.userData.n = rows.length; Object.assign(g.userData, { ink: S.ink || 1, push: S.push || .10, clean: S.clean || 0, flow: S.flow || 0, old: O || 0 });
   const t = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(idx); t.instanceCount = Math.ceil(rows.length * .1); g.userData.thin = t; return cache[name] = g; // thin: a tenth of the strands, plenty for the outline aura
 }
 let capGeo = null;
@@ -139,7 +157,7 @@ vec4 ribbon(float side,float t,float k){ vec4 q=modelViewMatrix*vec4(hP,1.); flo
 export class Hair {
   // bone: head bone, uni: the model's palette / flash / glow uniforms
   constructor(bone, uni) {
-    this.bone = bone; this.u = { uLag: { value: new V() }, uFlut: { value: .006 }, uHT: { value: 0 }, uFlow: { value: 0 } }; const inkW = { value: 1 }, push = { value: .1 }, clean = { value: 0 }, wide = { value: 1 }, wideS = { value: 1 }, uniforms = { ...uni, ...this.u, uWide: wide, uInkW: inkW, uPush: push, uClean: clean }, FP = 'varying vec4 vH; varying vec3 vT; uniform vec3 uPal[12]; uniform float uFlash,uGlow,uClean,uVeil;';
+    this.bone = bone; this.u = { uLag: { value: new V() }, uFlut: { value: .006 }, uHT: { value: 0 }, uFlow: { value: 0 }, uOld: { value: 0 } }; const inkW = { value: 1 }, push = { value: .1 }, clean = { value: 0 }, wide = { value: 1 }, wideS = { value: 1 }, uniforms = { ...uni, ...this.u, uWide: wide, uInkW: inkW, uPush: push, uClean: clean }, FP = 'varying vec4 vH; varying vec3 vT; uniform vec3 uPal[12]; uniform float uFlash,uGlow,uClean,uVeil;';
     this.mat = toon({
       side: THREE.DoubleSide, uniforms, vpars: PARS + 'varying vec4 vH; varying vec3 vT;', fpars: FP,
       vmain: `strand(uv.y); { vec4 q=ribbon(uv.x,uv.y,0.); mat3 m=mat3(modelViewMatrix); float s2=dot(m[0],m[0]); transformed=(q.xyz-modelViewMatrix[3].xyz)*m/s2; transformedNormal=normalize(m*hN); vH=vec4(uv.y,aN.w,aK.x,aK.y); vT=normalize(mat3(modelMatrix)*hT); }`,
@@ -147,20 +165,20 @@ export class Hair {
 col*=mix(vec3(.50,.46,.62),vec3(1.),smoothstep(-.05,.42,t+sd*.12)); col*=.90+.18*vH.w; float f=fract(sd*7.); col*=f<.16?vec3(.60,.56,.72):f<.40?vec3(.84,.82,.90):vec3(1.); if(f>.86)col=min(col*1.16+.03,vec3(1.)); if(uClean>.5)col=mix(base*mix(vec3(.62,.58,.76),vec3(1.),smoothstep(0.,.22,t)),col,uClean<.9?.22:.38);
 vec3 H=normalize(uSun+V); float th=dot(T,H), sp=sqrt(max(0.,1.-th*th)); float hi=step(.968+.018*fract(sd*13.)+.016*ab*ab,sp)*step(.05,dot(N,H))*smoothstep(.12,.2,t); hi=mix(hi,smoothstep(.90,.915,dot(N,H)+(mix(vH.w,sd,step(.9,uClean))-.5)*.05),uClean); if(uClean<.9&&uClean>.5)hi*=.45; col=mix(col,min(col*1.35+.17,vec3(1.)),hi*.85);
 glow=uGlow*.45; hdr=uGlow*.28*hi; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); } if(uVeil>0.){ if(fract(sd*53.)>.22)discard; col=vec3(.66,.93,1.); glow=1.; edge=0.; hdr=.15; }` });
-    this.ink = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...uniforms, uStyle: U.uStyle }, vertexShader: PARS + 'varying float vS,vE; uniform float uInkW,uPush; void main(){ vS=aK.x; vE=uv.y; strand(uv.y); float z=-(modelViewMatrix*vec4(hP,1.)).z, k=clamp(z*.0016,.010,.09)*uInkW; vec4 q=ribbon(uv.x,uv.y,k*(1.-smoothstep(.25,.9,uv.y))); q.xyz+=normalize(q.xyz)*(uPush+k); gl_Position=projectionMatrix*q; }', fragmentShader: 'varying float vS,vE; uniform vec3 uPal[12]; uniform float uVeil,uStyle; void main(){ if(uVeil>0.||uStyle>1.5&&uStyle<2.5)discard; vec3 c=uPal[vS>.5?11:10]; gl_FragColor=vec4(mix((c*vec3(.20,.15,.26)+vec3(.06,.03,.09))*(uStyle>.5?.4:1.),c*vec3(.66,.64,.78),smoothstep(.3,.7,vE)),0.); }' });
+    this.ink = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...uniforms, uStyle: U.uStyle }, vertexShader: PARS + 'varying float vS,vE; uniform float uInkW,uPush,uOld; void main(){ vS=aK.x; vE=uv.y*(1.-uOld); strand(uv.y); float z=-(modelViewMatrix*vec4(hP,1.)).z, k=clamp(z*.0016,.010,.09)*uInkW; vec4 q=ribbon(uv.x,uv.y,k*mix(1.-smoothstep(.25,.9,uv.y),1.-.85*uv.y*uv.y,uOld)); q.xyz+=normalize(q.xyz)*(uPush+k); gl_Position=projectionMatrix*q; }', fragmentShader: 'varying float vS,vE; uniform vec3 uPal[12]; uniform float uVeil,uStyle; void main(){ if(uVeil>0.||uStyle>1.5&&uStyle<2.5)discard; vec3 c=uPal[vS>.5?11:10]; gl_FragColor=vec4(mix((c*vec3(.20,.15,.26)+vec3(.06,.03,.09))*(uStyle>.5?.4:1.),c*vec3(.66,.64,.78),smoothstep(.3,.7,vE)),0.); }' });
     const halo = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms, vertexShader: PARS + `varying vec3 vO; uniform float uOut,uOW,uTime,uMx; void main(){ strand(uv.y); float z=-(modelViewMatrix*vec4(hP,1.)).z, k=max(uOW,z*.0045)*uOut*(.85+.30*sin(hP.y*13.-uTime*8.+hP.x*8.)+.20*sin(hP.y*29.-uTime*14.-hP.z*17.))*(1.-(uFlow>0.?1.:.8)*uv.y*uv.y)*(1.+uMx*(.8+.2*sin(uTime*7.))); vec4 q=ribbon(uv.x,uv.y,k); vO=q.xyz-modelViewMatrix[3].xyz; { float d=length(q.xyz); q.xyz*=max(d+.46,length(modelViewMatrix[3].xyz)+.6)/d; } gl_Position=projectionMatrix*q; }`, fragmentShader: HALO_F });
     // shadows: fewer, wider strands, pushed away from the light so hair does not speckle itself
     this.depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...this.u, uWide: wideS }, vertexShader: PARS + 'void main(){ strand(uv.y); vec4 q=ribbon(uv.x,uv.y,0.); q.z-=1.5; gl_Position=projectionMatrix*q; }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
     this.capMat = toon({ side: THREE.DoubleSide, uniforms: uni, fpars: 'uniform vec3 uPal[12]; uniform float uFlash,uGlow,uVeil;', color: 'if(uVeil>0.)discard; col=uPal[10]*vec3(.46,.42,.58); edge=0.; glow=uGlow*.45; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }' });
     this.group = new THREE.Group(); this.group.scale.setScalar(FIT); this.group.position.copy(ORIGIN).multiplyScalar(-FIT); bone.add(this.group);
-    for (const k in STYLES) build(k); // all up front, so transforming mid-fight never stalls
-    const g = build('hairA'), wp = new V(), lod = (_, __, cam) => { const G = this.a.geometry, d = this.bone.getWorldPosition(wp).distanceTo(cam.position) * Math.tan(cam.fov * RAD / 2), k = Math.min(1, Math.max(.12, 5 / d)); G.instanceCount = Math.ceil(G.userData.n * k); wide.value = 1 / Math.sqrt(k); inkW.value = G.userData.ink; push.value = G.userData.push; clean.value = G.userData.clean; };
+    ready();
+    const g = build(pick('hairA')), wp = new V(), lod = (_, __, cam) => { const G = this.a.geometry, d = this.bone.getWorldPosition(wp).distanceTo(cam.position) * Math.tan(cam.fov * RAD / 2), k = Math.min(1, Math.max(.12, 5 / d)); G.instanceCount = Math.ceil(G.userData.n * k); wide.value = 1 / Math.sqrt(k); inkW.value = G.userData.ink; push.value = G.userData.push; clean.value = G.userData.clean; };
     this.a = new THREE.Mesh(g, this.mat); this.o = new THREE.Mesh(g, this.ink); this.cap = new THREE.Mesh(cap(), this.capMat); for (const m of [this.a, this.o, this.cap]) { m.frustumCulled = false; this.group.add(m); }
     this.rim = new THREE.Mesh(g.userData.thin, halo); this.rim.frustumCulled = false; this.group.add(this.rim);
     this.a.onBeforeRender = this.o.onBeforeRender = lod; this.a.castShadow = this.a.receiveShadow = this.cap.receiveShadow = true; this.a.customDepthMaterial = this.depth; this.a.onBeforeShadow = () => { const G = this.a.geometry; G.instanceCount = Math.ceil(G.userData.n * .3); wideS.value = 1.9; };
     this.L = new V(); this.S = new V(); this.last = null; this.rise = 0;
   }
-  style(n) { this.a.geometry = this.o.geometry = build(n); this.rim.geometry = build(n).userData.thin; this.u.uFlow.value = build(n).userData.flow; }
+  style(n) { this.name = n; const g = build(pick(n)); this.a.geometry = this.o.geometry = g; this.rim.geometry = g.userData.thin; this.u.uFlow.value = g.userData.flow; this.u.uOld.value = g.userData.old; }
   // damped spring in world space: hair trails the motion of the crown, overshoots, settles
   update(dt, t, up, charge) {
     const p = this.bone.localToWorld(_p.set(0, .28, 0)), h = Math.min(dt, .033); if (!this.last || this.last.distanceTo(p) > 60) { this.last = p.clone(); this.L.set(0, 0, 0); this.S.set(0, 0, 0); } if (h <= 0) return;

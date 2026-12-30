@@ -8,6 +8,7 @@ import { sfx } from './audio.js';
 import { TECH, NAMES, normKit, isBeam } from './tech.js';
 import { castLight, castHeavy, castSpell, stepCast, wardMesh, wardHit, resetMagic, swat, swatLine, unseen } from './magic.js';
 import { plans } from './mirage.js';
+import { RARITY } from './trainers.js';
 import { GRAB, reach } from './grab.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _w = new V(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _m = new THREE.Matrix4(), YN = new V(0, 1, 0);
 // what each form can do: Base is stuck on the ground (fly / dash = run / sprint), Awakened flies, Legendary also cruises and drills through ground and buildings. Then how hard it hits the world
@@ -26,7 +27,7 @@ const PACE = [.7, .74, .88, .92, .96, 1], QUICK = ['punch', 'smash', 'blast', 'z
 const ORDER = ['self', 'nova', 'beam', 'mouth', 'orb', 'guide', 'rain', 'finger', 'volley', 'disc', 'swarm', 'snare', 'mine', 'after', 'blast']; // when several keys are down
 export class Fighter {
   constructor(G, skin, team = 0) {
-    this.team = team; this.skin = skin; this.pow = this.tough = 1; this.total = this.best = 0; this.hp = this.hpS = HP; this.stun = 0; this.launch = 0; this.inv = 0; this.byTier = 0; this.target = null; this.locked = false; this.hits = 0; this.rage = 0; this.hitT = 0; this.hid = 0;
+    this.team = team; this.skin = skin; this.pow = this.tough = this.mul = 1; this.rar = {}; /* technique: rarity, in the battle royale */ this.total = this.best = 0; this.hp = this.hpS = HP; this.stun = 0; this.launch = 0; this.inv = 0; this.byTier = 0; this.target = null; this.locked = false; this.hits = 0; this.rage = 0; this.hitT = 0; this.hid = 0;
     this.G = G; this.model = new Model(skin); this.root = this.model.root; G.scene.add(this.root); this.p = new V(); this.v = new V(); this.f = new V(0, 0, 1); this.up = new V(0, 1, 0); this.q = new THREE.Quaternion(); this.tier = 0; this.aim = new V(0, 0, 1);
     this.in = { move: new V(), dash: false, charge: false, guard: false, vanish: false, sv: 0, punch: false, smash: false }; for (const t of NAMES) this.in[t] = false; this.kit = normKit(); this.mask = 0; resetMagic(this); this.shown = true; this.wm = wardMesh(); G.scene.add(this.wm); this.cd = 0; this.act = null; this.dashT = 0; this.cruise = 0; this.side = 1; this.runT = 0; this.lean = 0; this.combo = 0; this.ki = 100;
     this.aura = auraMesh(); G.scene.add(this.aura); this.auraK = 0; this.auraS = 1; this.outK = 0; this.maxK = 0; this.low = 100; this.beam = beamMesh(); G.scene.add(this.beam, this.beam.vis); G.fx.beams.push(this.beam); this.orb = orbMesh(C.cya, C.mag, true); this.orb.visible = false; G.scene.add(this.orb); this.hd = discMesh(); this.hd.visible = false; this.hd.frustumCulled = false; G.scene.add(this.hd); this.setTier(0, true);
@@ -52,8 +53,8 @@ export class Fighter {
     const G = this.G, i = this.tier; if (Math.random() < dt * (14 + i * 12)) this.zap(this.p, new V().randomDirection(), 1.5, 5 + i * 4.5 * (.5 + Math.random()), .1 + i * .05); if (Math.random() < dt * (10 + i * 14)) this.lift(); if (!this.waves || (this.waveT -= dt) > 0) return;
     this.waveT = .15; const n = i + 1 - this.waves--, r = (22 + i * 14) * (1 + n * .45); G.fx.ring(this.p, r, this.up, n & 1 ? this.pb : this.pa, .55); G.fx.shell(this.p, r * .8, n & 1 ? this.pa : this.pb, .5); this.shk(.25 + i * .08); sfx('boom', .15 + i * .12); const g = G.planet.raycast(this.p, _a.copy(this.up).negate(), 40, 2); if (g >= 0) { const q = this.p.clone().addScaledVector(this.up, .5 - g); G.fx.groundRing(q, r * 1.6, .8); G.fx.rubble(q, this.up, 4 + i * 3, 5 + i * 4, 26 + i * 10); }
   }
-  gain(n) { if (this.hp > 0 && this.tier < TIERS.length - 1) this.rage = Math.min(100, this.rage + n); }
-  transform(wind) { const G = this.G; if (this.tier >= TIERS.length - 1 || G.cine || G.clash || G.phase !== 'fight' || !wind && (this.rage < 100 && !this.free || this.stun > 0 || this.hp <= 0)) return false; G.startCine(this, wind); return true; }
+  gain(n) { if (this.G.mode !== 'royale' && this.hp > 0 && this.tier < TIERS.length - 1) this.rage = Math.min(100, this.rage + n); }
+  transform(wind) { const G = this.G; if (G.mode === 'royale' || this.tier >= TIERS.length - 1 || G.cine || G.clash || G.phase !== 'fight' || !wind && (this.rage < 100 && !this.free || this.stun > 0 || this.hp <= 0)) return false; G.startCine(this, wind); return true; }
   hide() { this.root.visible = this.aura.visible = this.beam.visible = this.orb.visible = this.hd.visible = this.wm.visible = false; resetMagic(this); }
   near(k = 90) { return Math.min(1, k / Math.max(1, this.G.near(this.p))); }
   shk(k, soft) { if (this.G.split) this.G.shake(k, soft, this.p, 90); else this.G.shake(k * this.near(), soft); }
@@ -63,7 +64,7 @@ export class Fighter {
   }
   // returns 0 missed, 1 guarded, 2 hit
   hurt(by, dmg, dir, { launch = 0, stun = .3, light = false, at = null, quiet = false, pierce = false, soft = false } = {}) {
-    if (this.hp <= 0 || this.inv > 0) return 0; this.hurtBy = by; if (this.ward > 0) { wardHit(this, by, dir, quiet); return 1; } const G = this.G, m = Math.pow(1.4, by.tier - this.tier); dmg *= m * by.pow * this.tough * [1, 1, .9, .8, .69, .58][this.tier]; if (!quiet && !light && !soft && !this.immortal && this.jug >= 10) { this.breakout(by); return 0; } at = (at || this.chest(new V())).clone();
+    if (this.hp <= 0 || this.inv > 0) return 0; this.hurtBy = by; this.hurtAt = this.G.time; if (this.ward > 0) { wardHit(this, by, dir, quiet); return 1; } const G = this.G, m = Math.pow(1.4, by.tier - this.tier); dmg *= m * by.pow * by.mul * this.tough * [1, 1, .9, .8, .69, .58][this.tier]; if (!quiet && !light && !soft && !this.immortal && this.jug >= 10) { this.breakout(by); return 0; } at = (at || this.chest(new V())).clone();
     if (this.guarding && !pierce && dir.dot(this.f) < .35) {
       this.hp -= dmg * .12; this.ki -= dmg * .11; if (!quiet) { G.fx.ring(at, 4, _b.copy(dir).negate(), C.cya, .22); G.fx.spark(at, 7, 26, C.cya, .22); sfx('guard', 0, at || this.p); } this.v.addScaledVector(dir, 6 + launch * .18);
       this.gain(dmg * .05); if (this.ki <= 0) { this.ki = 0; this.guarding = false; this.gb = 1; this.stun = 1.1; this.act = null; G.fx.shell(this.p, 14, C.cya, .4); G.fx.star(at, 7, C.cya, .35); this.shk(.5); sfx('boom', .2, this.p); } if (this.hp <= 0) this.ko(by, dir); return 1;
@@ -90,7 +91,7 @@ export class Fighter {
   chest(o) { return o.copy(this.p).addScaledVector(this.up, 1.1); }
   unveil() { if (!(this.veil > 0)) return; this.veil = 0; this.puff(this.p); this.G.fx.shell(this.p, 7, this.pa, .3); sfx('veil', 0, this.p); }
   // what others get to see: gone while veiled, a ghostly outline to friends
-  dress() { const v = this.veil > 0, no = v && unseen(this, this.G.me); this.root.visible = this.shown && !no; this.model.uni.uVeil.value = v ? 1 : 0; if (v) this.aura.visible = false; const w = this.ward > 0, W = this.wm; W.visible = w; if (w) { W.position.copy(this.p).addScaledVector(this.up, .3); W.quaternion.copy(this.q); W.scale.setScalar(3.5 * Math.min(1, .3 + (.9 - this.ward) * 9, this.ward * 8)); } }
+  dress() { const v = this.veil > 0, far = this.G.mode === 'royale' && this.G.near(this.p) > 1100, no = far || v && unseen(this, this.G.me); this.root.visible = this.shown && !no; if (far) this.aura.visible = false; this.model.uni.uVeil.value = v ? 1 : 0; if (v) this.aura.visible = false; const w = this.ward > 0, W = this.wm; W.visible = w; if (w) { W.position.copy(this.p).addScaledVector(this.up, .3); W.quaternion.copy(this.q); W.scale.setScalar(3.5 * Math.min(1, .3 + (.9 - this.ward) * 9, this.ward * 8)); } }
   start(n, l, d = {}) { this.reveal(); this.unveil(); this.act = { n, t: 0, l, ...d }; this.f.copy(this.aim); }
   update(dt) {
     const G = this.G, P = G.planet, I = this.in, T = this.T, up = _b.copy(this.up) && standUp(this.p, this.up, this.f, dt); this.cd -= dt;
@@ -98,10 +99,11 @@ export class Fighter {
     if (this.p.length() < R0 - 150) this.lost = true; else if (this.lost && (!T.ground || this.p.length() > R0 - 75 && (this.grounded || this.alt > 8))) this.lost = false;
     const fly = this.flies; if (!fly) { const m = I.move, l = Math.min(1, m.length()), q = this.level(m).length(); if (q > .15) m.multiplyScalar(l / q); else m.set(0, 0, 0); }
     this.stun = Math.max(0, this.stun - dt); this.launch = this.stun > 0 ? Math.max(0, this.launch - dt) : 0; this.inv -= dt; this.vcd = (this.vcd || 0) - dt; this.hid -= dt; this.shown = this.hid <= 0; this.ward = Math.max(0, this.ward - dt); this.web = Math.max(0, this.web - dt); for (const k in this.scd) this.scd[k] = Math.max(0, this.scd[k] - dt); if (this.veil > 0 && this.veil <= dt) this.unveil(); else this.veil = Math.max(0, this.veil - dt); this.hpS += (this.hp - this.hpS) * Math.min(1, dt * 2.5); if (!this.stun) { this.gb = 0; if (this.wasL) { this.inv = Math.max(this.inv, .3); this.wasL = false; } this.jt = (this.jt || 0) + dt; if (this.jt > .8) this.jug = 0; } else { this.jt = 0; if (this.launch > 0) this.wasL = true; }
+    if (this.due > 0 && (this.dueT -= dt) <= 0 && this.hp > 0 && !G.cine && !G.clash && G.phase === 'fight') { this.due--; this.dueT = 1.5; if (this.tier < TIERS.length - 1) { G.startCine(this); return; } } // battle royale: a knockout pays out one form
     if (this.mask && G.time > this.mask) this.reveal(); if (this.free) this.ki = 100; if (G.phase === 'fight') this.gain(dt * .5); if (this.wind > 0 && (this.wind -= dt) <= 0) { this.wind = 0.01; if (this.transform(true)) { this.wind = 0; return; } } if (this.hp > 0) this.ki = Math.min(100, this.ki + dt * (isBeam(this.act) ? 0 : 4)); if (I.vanish) { I.vanish = false; this.vanish(false); }
     if (this.stun > 0) { this.act = null; for (const k of ['move']) I[k].set(0, 0, 0); I.dash = I.charge = I.jump = false; } this.guarding = !!I.guard && !this.act && this.stun <= 0 && this.ki > 0; if (this.guarding) { I.charge = I.dash = false; if (this.foe()) this.f.lerp(_a.copy(this.aim), Math.min(1, dt * 12)); }
     if (this.bound > 0) { this.bound -= dt; if (this.stun <= 0 || this.launch > 0 || this.hp <= 0) this.bound = 0; else if ((this.bt = (this.bt || 0) - dt) <= 0) { this.bt = .13; for (const y of [-.9, .7]) G.fx.ring(this.p.clone().addScaledVector(up, y), 3, up, y > 0 ? C.whi : C.cya, .2); } }
-    this.attacks(dt); const busy = this.act && this.act.root;
+    this.arts(dt); const busy = this.act && this.act.root;
     // ---- movement
     const mv = _a.copy(I.move), moving = mv.lengthSq() > .01; if (I.dash && moving && !busy) this.dashT += dt; else this.dashT = 0;
     const cw = this.dashT > .7 && T.cruise > T.dash ? 1 : 0; const was = this.cruise; this.cruise += (cw - this.cruise) * Math.min(1, dt * (cw ? .9 : 3)); if (cw && !this.cr) { this.cr = true; sfx('fire'); G.fx.shell(this.p, 22, C.whi, .5); G.fx.ring(this.p, 20, _b.copy(mv).normalize(), this.col, .5); this.shk(.35); } if (!cw) this.cr = false;
@@ -216,6 +218,10 @@ export class Fighter {
   selfDestruct() {
     const G = this.G, dmg = 480 + this.hp * .5, r = this.selfR; this.act = null; for (const s of [1, -1]) G.fx.column(this.p, this.up.clone().multiplyScalar(s), r * .2, r * 5, this.pa, this.pb, .9); G.li = -9; this.nova(r, dmg, { pierce: true, stun: 1.2 }); this.shk(1.5);
     if (this.immortal) { this.hp = HP; this.stun = 1; return; } this.rage = 0; this.ko(this, this.up.clone()); this.v.copy(this.up).multiplyScalar(30); // no second wind for the one who did it
+  }
+  arts(dt) { // attacks, with whatever a rarer technique adds: more damage, less energy, sooner ready
+    const S = this.kit.s, R = this.rar, n = this.act?.n, ki = this.ki, was = S.map(t => this.scd[t] || 0); this.mul = RARITY[R[n] || 0].pow; this.attacks(dt); this.mul = 1; if (this.G.mode !== 'royale') return;
+    let u = this.act?.n in R ? this.act.n : n; S.forEach((t, i) => { if (this.scd[t] > was[i] + .05) { this.scd[t] *= RARITY[R[t]].use; if (!(u in R)) u = t; } }); const r = RARITY[R[u] || 0]; if (this.ki < ki) this.ki += (ki - this.ki) * (1 - r.use); for (const o of this.G.shots) if (o.own === this && o.mul === undefined) o.mul = r.pow;
   }
   attacks(dt) {
     const G = this.G, I = this.in, T = this.T, a = this.act, K = this.kit; for (const t of K.s) if (!I[t]) this.rel[t] = true; if (a) { a.t += QUICK.includes(a.n) ? dt * this.pace : dt; stepCast(this, a, dt); }
