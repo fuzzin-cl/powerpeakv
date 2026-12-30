@@ -24,7 +24,7 @@ export const TECH = {
   mouth: { n: 'MOUTH BLAST', k: 'ki', h: 'mouth blast', d: 'Hold to charge, release to fire a short, very wide beam. Can clash with another beam.', clash: 1, cost: 10, hold: 1, chg: 1.2 },
   nova: { n: 'FULL NOVA', k: 'ki', h: 'full nova', d: 'Hold to charge, release to blast all around you. Clears shots.', cost: 24, hold: 1, chg: 1.8 },
   finger: { n: 'PRECISION FINGER BLAST', c: 'FINGER BLAST', k: 'ki', h: 'finger blast', d: 'Hold to charge, release for an instant ray. Full charge ignores guard.', cost: 9, hold: 1, chg: 1.3 },
-  grab: { n: 'GRAB & SLAM', c: 'GRAB', k: 'ki', h: 'hold: grab, steer, let go to throw', cost: 12, cd: 6, d: 'Seize someone close, guard or not, and hold the key. You fly them where you look, SHIFT for full speed, into walls and through the ground. Let go to hurl them on. They mash to break free: win that and you keep them longer.' },
+  grab: { n: 'GRAB', k: 'ki', h: 'grab, steer, press again to throw', cost: 12, cd: 6, d: 'Seize someone close, guard or not. You fly them where you look, SHIFT for full speed, into walls and through the ground. Press again to hurl them on. They mash to break free: win that and you keep them longer.' },
   after: { n: 'AFTER IMAGES', k: 'ki', h: 'after images', d: 'Copies of you scatter and break locks. Attacking gives you away.', cost: 22, hold: 1, chg: 1.2 },
   self: { n: 'SELF DESTRUCT', k: 'ki', h: 'self destruct', d: 'Hold to burn your ki, then your health, which counts for far more. Release to blow up. Ignores guard. Give all your health and you go down with it.', cost: 20, hold: 1, chg: 1.3 },
   blink: { n: 'TELEPORT', k: 'spell', h: 'teleport', cost: 14, cd: 1.4, d: 'Teleport where you look or move. Locked on: behind them.' },

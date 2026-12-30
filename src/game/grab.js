@@ -24,7 +24,7 @@ export class Grab extends Clash {
   get wide() { return false; } // no shared side-on camera
   begin() { for (const f of [this.a, this.b]) f.tow ||= f.v; /* online guest: the speed comes in with the fighters */ this.was = this.G.views.map(v => this.has(v.me) && v.me.locked ? v.me : null); for (const f of this.was) if (f) f.locked = false; this.note(); } // looking around has to steer, so nobody stays locked on
   note() {
-    const G = this.G, B = document.body.classList, key = B.contains('touch') ? 'TAP FAST' : 'MASH  ' + (B.contains('pad') ? 'X' : 'CLICK'); G.each(() => { if (!this.has(G.me)) return; const e = G.hud.querySelector('#push'), a = this.a === G.me; e.classList.toggle('calm', !this.L); e.firstChild.data = this.L ? a ? `${key}  TO KEEP HOLD !` : `${key}  TO BREAK FREE !` : a ? 'LOOK TO STEER.  LET GO TO THROW' : 'HELD !'; });
+    const G = this.G, B = document.body.classList, key = B.contains('touch') ? 'TAP FAST' : 'MASH  ' + (B.contains('pad') ? 'X' : 'CLICK'); G.each(() => { if (!this.has(G.me)) return; const e = G.hud.querySelector('#push'), a = this.a === G.me; e.classList.toggle('calm', !this.L); e.firstChild.data = this.L ? a ? `${key}  TO KEEP HOLD !` : `${key}  TO BREAK FREE !` : a ? 'LOOK TO STEER.  PRESS AGAIN TO THROW' : 'HELD !'; });
   }
   place() {
     const { a, b } = this, gap = Math.min(1.1, .7 + this.t * 2); for (const f of [a, b]) { f.v.set(0, 0, 0); f.tow.copy(this.dir).multiplyScalar(this.sp); if (f.act) { f.act.t = 1; f.act.rush = true; } f.inv = .1; }
@@ -33,6 +33,7 @@ export class Grab extends Clash {
   harm(n) { const { a, b } = this, m = a.mul; n *= Math.max(.25, 1 - this.dealt / 450); this.dealt += n; b.inv = 0; b.guarding = false; a.mul = this.pow; b.hurt(a, n, this.dir, { soft: true }); a.mul = m; b.inv = .1; b.model.uni.uFlash.value = Math.max(b.model.uni.uFlash.value, .4); } // the longer the ride, the less each knock adds
   update(dt) {
     const { G, a, b } = this, P = G.planet; if (a.hp <= 0 || b.hp <= 0 || a.stun > 0 || !a.act || !b.act) { this.end(); return true; }
+    if (!G.ais.some(x => x.f === a)) { if (!a.in.grab) this.up1 = true; else if (this.up1) this.drop = true; } // a second press lets go
     this.t += dt; a.ki = Math.max(0, a.ki - DRAIN * dt); if (this.meter(dt)) return true;
     // steering
     const ai = G.ais.find(x => x.f === a), u = upAt(this.at).clone(), want = ai ? this.pilot(ai, u) : _b.copy(a.eye?.look || a.aim).clone(), I = a.in, top = SPEED[a.tier] * (this.dug > 0 ? .62 : 1), brake = !ai && I.move.dot(want) < -.3;
@@ -49,7 +50,7 @@ export class Grab extends Clash {
     if (this.scrape) { this.scrape = false; if (this.sp > 40) { this.harm(26 * dt); if (Math.random() < dt * 25) { G.fx.spark(b.p, 4, 34, C.yel, .25, u); G.fx.dust(this.at, 2, 2, u); } } }
     const w = this.dug <= 0 && this.wallT <= 0 && this.sp > 34 && G.cities.hit(this.at, 2); if (w) { this.wallT = .1; this.harm(14 + this.sp * .1); const s = G.cities.take(w); if (s) G.cities.shatter(Object.assign(s, { gen: 1 }), s.parts, 8, _c.copy(this.at).addScaledVector(this.dir, -6).clone(), 26 + a.tier * 9); G.fx.star(this.at, 5, C.whi, .2); G.fx.rubble(this.at, this.dir, 5, 12, 36); G.shake(.4, false, this.at, 160); sfx('boom', .3, this.at); this.sp *= .88; }
     if (sunGap(this.at) < 100) this.harm(90 * dt); if (b.hp <= 0 || !a.act || !b.act) { this.end(); return true; }
-    this.place(); if (a.ki <= 0 || sunGap(this.at) < 8 || this.t > .4 && (ai ? this.drop : !I.grab)) { this.toss(); return true; } return false;
+    this.place(); if (a.ki <= 0 || sunGap(this.at) < 8 || this.t > .4 && this.drop) { this.toss(); return true; } return false;
   }
   meter(dt) { // free steering, then a round of mashing, and again
     const { G, a, b } = this; this.left -= dt; if (!this.L) { a.mash = b.mash = 0; if (this.left <= 0) { this.L = 1; this.left = ROUND; this.k = 0; this.round++; this.note(); sfx('clash', 0, b.p); } return false; }

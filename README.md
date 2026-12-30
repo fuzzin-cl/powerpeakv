@@ -48,7 +48,7 @@ The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot.
 ![A slow web](screenshots/s10-2-slow-web.jpg)
 
 ## Grab
-Grab & Slam is a technique like any other (12 energy, plus 12 a second while holding; 6 seconds before the next). Hold its key close to somebody, guard or not, and you fly them where you look: `SHIFT` for full speed, `S` to brake. Every wall, building and stretch of rock hurts them, each a little less than the last. Let go and they fly on with all that speed, unable to move, into the ground and through it. Higher forms are faster, so they go further and take more.
+Grab is a technique like any other (12 energy, plus 12 a second while holding; 6 seconds before the next). Press its key close to somebody, guard or not, and you fly them where you look: `SHIFT` for full speed, `S` to brake. Every wall, building and stretch of rock hurts them, each a little less than the last. Press it again to let go, and they fly on with all that speed, unable to move, into the ground and through it. Higher forms are faster, so they go further and take more.
 
 The one held can do nothing for 1.5 seconds. Then both mash (click, `SPACE`, or `E`): the held one wins and breaks free, leaving the other open, or the holder wins and has 2.3 more seconds until the next round, which is harder to win. `src/game/grab.js`; it runs in place of a clash (`G.clash`), and the flight after a throw is `slam` in `fighter.js`.
 
