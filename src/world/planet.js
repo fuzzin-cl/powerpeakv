@@ -1,6 +1,7 @@
 // Voxel planet: storage, carving, queries, async meshing.
 import * as THREE from 'three';
 import { reseed, R0, HN, VOX, CS, S, CW, NC, ORG, Q, CORE_R, LAVA_R, CITY_R, rawHeight, sampleMap, faceDir, dirFace, ss, cell, cellAt } from './heightfield.js';
+import { moon, MOON_R } from './gravity.js';
 const S2 = S * S, HALF = S * VOX * .8661, mod = (a, n) => ((a % n) + n) % n;
 export const DRY_N = 128;
 const _dv = new THREE.Vector3(), _dq = new THREE.Quaternion();
@@ -58,13 +59,24 @@ export class Planet {
     }
     await Promise.all(jobs);
   }
+  // the moon is one more chunk, far out, with its own place in space
+  async makeMoon(material) {
+    const c = this.moon = { moon: true, i: -1, kind: 2, d: new Int8Array(S * S * S), mesh: null, ver: 0, fly: false, mat: material, lost: 0 }; c.o = moon.c.clone().addScalar(-CW / 2); c.c = moon.c.clone();
+    for (let z = 0, i = 0; z < S; z++) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++, i++) { const v = (MOON_R - Math.hypot((x - 1) * VOX - CW / 2, (y - 1) * VOX - CW / 2, (z - 1) * VOX - CW / 2)) * Q; c.d[i] = v > 127 ? 127 : v < -127 ? -127 : v | 0 || -1; if (v > 0) c.lost--; }
+    c.all = -c.lost; c.lost = 0; this.setMesh(c, (await this.pool.run({ t: 'mesh', d: c.d.slice() })).mesh);
+  }
+  get moonHealth() { return this.moon ? Math.max(0, 1 - this.moon.lost / this.moon.all) : 1; }
+  onMoon(x, y, z) { // the ground, plus the solid things standing on it. null: not near it
+    const c = this.moon; if (!c) return null; const a = x - c.o.x, b = y - c.o.y, e = z - c.o.z; if (!(a >= 0 && b >= 0 && e >= 0 && a < CW && b < CW && e < CW)) return null;
+    let v = this.tri(c.d, a / VOX + 1, b / VOX + 1, e / VOX + 1); for (const q of moon.props) if (q.alive && q.r) { const w = q.r - Math.hypot(x - q.p.x, y - q.p.y, z - q.p.z); if (w > v) v = Math.min(8, w); } return v;
+  }
   cube(imgs, fmt, type) { const t = new THREE.CubeTexture(imgs); t.format = fmt; t.type = type; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
   setMesh(c, m) {
     if (!m) { if (c.mesh) { this.group.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh = null; } return; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 4, true)); g.setIndex(new THREE.BufferAttribute(m.idx, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(CW / 2, CW / 2, CW / 2), HALF);
     if (c.mesh) { c.mesh.geometry.dispose(); c.mesh.geometry = g; }
-    else { c.mesh = new THREE.Mesh(g, this.material); c.mesh.position.copy(c.o); c.mesh.matrixAutoUpdate = false; c.mesh.updateMatrix(); c.mesh.updateMatrixWorld(true); c.mesh.castShadow = c.mesh.receiveShadow = true; this.group.add(c.mesh); }
+    else { c.mesh = new THREE.Mesh(g, c.mat || this.material); c.mesh.position.copy(c.o); c.mesh.matrixAutoUpdate = false; c.mesh.updateMatrix(); c.mesh.updateMatrixWorld(true); c.mesh.castShadow = c.mesh.receiveShadow = true; this.group.add(c.mesh); }
   }
   // ---- break-up
   setParts(c, r) {
@@ -82,6 +94,7 @@ export class Planet {
   split() { this.broken = true; this.locked = false; this.age = 0; for (const f of this.frags) { f.w = f.i === 10 ? .05 : .02 + this.rnd() * .05; f.v.copy(f.s).normalize().multiplyScalar(f.i === 10 ? 0 : 270 + this.rnd() * 90); } }
   drift(dt) { this.age += dt; for (const f of this.frags) { const k = Math.exp(-dt * .5), sp = f.v.length(); if (sp > 2) f.v.multiplyScalar(k); f.off.addScaledVector(f.v, dt); f.q.premultiply(_dq.setFromAxisAngle(f.ax, f.w * dt * (.25 + Math.exp(-this.age * .3)))); f.qi.copy(f.q).invert(); f.c.copy(f.s).add(f.off); f.g.quaternion.copy(f.q); f.g.position.copy(f.c).sub(_dv.copy(f.s).applyQuaternion(f.q)); } }
   sample(x, y, z) {
+    const m = this.onMoon(x, y, z); if (m !== null) return m;
     if (!this.broken) return this.raw(x, y, z); let b = -8; for (const f of this.frags) { _dv.set(x - f.c.x, y - f.c.y, z - f.c.z); if (_dv.lengthSq() > f.R * f.R) continue; _dv.applyQuaternion(f.qi).add(f.s); const v = this.raw(_dv.x, _dv.y, _dv.z); if (v > b && cellAt(_dv.x, _dv.y, _dv.z, this.sf) === f.i) { b = v; if (v > 7) break; } } return b;
   }
   cull(cam) { // hide chunks beyond the horizon
@@ -94,7 +107,10 @@ export class Planet {
     const gx = (x - ORG) / CW, gy = (y - ORG) / CW, gz = (z - ORG) / CW, cx = Math.floor(gx), cy = Math.floor(gy), cz = Math.floor(gz);
     if (cx < 0 || cy < 0 || cz < 0 || cx >= NC || cy >= NC || cz >= NC) return -8;
     const c = this.chunks[cx + cy * NC + cz * NC * NC]; if (c.kind === 0) return -8; if (c.kind === 1) return 8;
-    const a = (gx - cx) * CS + 1, b = (gy - cy) * CS + 1, e = (gz - cz) * CS + 1, i = a | 0, j = b | 0, k = e | 0, s = a - i, t = b - j, w = e - k, o = i + j * S + k * S2, d = c.d;
+    return this.tri(c.d, (gx - cx) * CS + 1, (gy - cy) * CS + 1, (gz - cz) * CS + 1);
+  }
+  tri(d, a, b, e) {
+    const i = a | 0, j = b | 0, k = e | 0, s = a - i, t = b - j, w = e - k, o = i + j * S + k * S2;
     const f = (o) => (d[o] * (1 - s) + d[o + 1] * s) * (1 - t) + (d[o + S] * (1 - s) + d[o + S + 1] * s) * t;
     return (f(o) * (1 - w) + f(o + S2) * w) / Q;
   }
@@ -123,6 +139,7 @@ export class Planet {
 
   // ---- carving
   carve(op) {
+    const m = this.moon; if (m) { const s = op.sd(m.c.x, m.c.y, m.c.z); if (s < MOON_R * 1.8 + op.R * .5) { this.queue.push(m, op, s); if (!op.b) return; } }
     if (this.locked) return; if (this.broken) { // same cut, expressed in each fragment's own frame
       for (const f of this.frags) { const m = op.b ? op.a.clone().add(op.b).multiplyScalar(.5) : op.a, ex = op.b ? op.a.distanceTo(op.b) / 2 : 0; if (m.distanceTo(f.c) > f.R + op.R + ex) continue; const lc = p => p.clone().sub(f.c).applyQuaternion(f.qi).add(f.s), e = new THREE.Matrix4().compose(f.c, f.q, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(-f.s.x, -f.s.y, -f.s.z)).elements; this.dig({ ...op, a: lc(op.a), b: op.b && lc(op.b), rim: 0, sd: (x, y, z) => op.sd(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]), own: f.i }); if (f.i < 10 && op.R > 20) f.v.addScaledVector(_dv.copy(f.c).sub(m).normalize(), op.R * .06); } return;
     }
@@ -175,7 +192,7 @@ export class Planet {
   }
   apply(c, op, s0) {
     const deep = c.c.length() < CORE_R + 230;
-    if (!deep && op.own === undefined && s0 < -HALF - op.R * .22) { if (c.kind) { this.count(c); c.kind = 0; c.d = null; this.dirty.add(c); } return; }
+    if (!deep && !c.moon && op.own === undefined && s0 < -HALF - op.R * .22) { if (c.kind) { this.count(c); c.kind = 0; c.d = null; this.dirty.add(c); } return; }
     if (c.kind === 0) return;
     if (c.kind === 1) { c.d = new Int8Array(S * S * S).fill(127); c.kind = 2; }
     const d = c.d, ox = c.o.x - VOX, oy = c.o.y - VOX, oz = c.o.z - VOX, sd = op.sd, rim = op.rim, R = op.R; let rem = 0, hit = false;
@@ -187,10 +204,10 @@ export class Planet {
         continue;
       }
       if (deep) { const r = Math.sqrt(X * X + Y * Y + Z * Z); if (r < CORE_R + 25) q += R * (r < CORE_R ? .62 : .62 * (1 - (r - CORE_R) / 25)); }
-      if (op.own !== undefined && cellAt(X, Y, Z, this.sf) !== op.own) continue; let n = q * Q; n = n > 127 ? 127 : n < -127 ? -127 : n | 0; if (n === 0) n = -1;
+      if (op.own !== undefined && !c.moon && cellAt(X, Y, Z, this.sf) !== op.own) continue; let n = q * Q; n = n > 127 ? 127 : n < -127 ? -127 : n | 0; if (n === 0) n = -1;
       if (n < v) { d[i] = n; hit = true; if (v > 0 && n <= 0 && x > 0 && y > 0 && z > 0 && x <= CS && y <= CS && z <= CS) rem++; }
     }
-    this.removed += rem; if (hit) { c.ver++; this.dirty.add(c); }
+    if (c.moon) c.lost += rem; else this.removed += rem; if (hit) { c.ver++; this.dirty.add(c); }
   }
   count(c) { if (c.kind === 1) { this.removed += CS ** 3; return; } let n = 0; for (let z = 1; z <= CS; z++) for (let y = 1; y <= CS; y++) for (let x = 1; x <= CS; x++) if (c.d[x + y * S + z * S2] > 0) n++; this.removed += n; }
   update(focus) {
@@ -202,7 +219,7 @@ export class Planet {
     let room = this.pool.w.length * 2 - this.pool.busy;
     for (const c of lst) {
       if (c.kind !== 2) { if (!c.fly) { this.setMesh(c, null); this.dirty.delete(c); } continue; }
-      if (room <= 0) break; if (c.fly) continue; room--; c.fly = true; this.dirty.delete(c); const cp = c.d.slice(); if (this.broken) { this.pool.run({ t: 'shard', d: cp, o: c.o.toArray(), gap: 0 }, [cp.buffer]).then(r => { c.fly = false; this.setParts(c, r); }); continue; }
+      if (room <= 0) break; if (c.fly) continue; room--; c.fly = true; this.dirty.delete(c); const cp = c.d.slice(); if (this.broken && !c.moon) { this.pool.run({ t: 'shard', d: cp, o: c.o.toArray(), gap: 0 }, [cp.buffer]).then(r => { c.fly = false; this.setParts(c, r); }); continue; }
       this.pool.run({ t: 'mesh', d: cp }, [cp.buffer]).then(r => { c.fly = false; if (c.kind === 2) this.setMesh(c, r.mesh); });
     }
   }

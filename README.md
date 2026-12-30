@@ -47,8 +47,16 @@ The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot.
 
 ![A slow web](screenshots/s10-2-slow-web.jpg)
 
+## Grab
+`T` reaches for whoever is close, guard or not (10 energy, 6 seconds before the next). The one holding rams the other into the ground, along under it and out again. The one being held mashes `E`, `SPACE` or click to break free, which leaves the holder open. `src/game/grab.js`; it runs in place of a clash (`G.clash`).
+
 ## Sense ki
 `B` makes every opponent's ki glow for seven seconds, then rests for three. In plain sight it rings them; hidden by rock, buildings, after images or invisibility it sways around the true spot; off screen it waits at the edge on the side to turn to. Bigger means stronger, faster beats mean nearer. Without pressing anything you also feel an opponent off screen, within 160 m, who is powering up or firing a big attack at you. Free, always available, and only on your own screen (`sense`, `sensing` in `main.js`).
+
+## Moon and sun
+From the second form on you can fly to both. They have fixed places over the starting arena; signposts show the way once you are in space, and dashing roughly towards one takes you there. The moon is a tiny green world, 46 units in radius, with gravity all round, a road, houses, trees and a car. It can be cratered or blown away on its own, and it outlives the planet. The sun burns anyone closer than 55 m and throws back whoever touches it, so knock opponents into it. Opponents follow you out there.
+
+`src/world/gravity.js` says where they are and which way is up: use `upAt(p)` rather than normalising a position, and `height(p)` for the height above the nearest ground. `src/world/orbs.js` builds how they look. The moon's ground is one extra voxel chunk (`Planet.makeMoon`), so all attacks and online play treat it like the planet.
 
 ## Online
 On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).

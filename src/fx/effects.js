@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fx, toon, U } from '../world/toon.js';
+import { upAt } from '../world/gravity.js';
 const V = THREE.Vector3, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new V(), _s = new V(), _u = new V(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 export const C = { mag: new THREE.Color(1, .25, .62), ora: new THREE.Color(1, .58, .18), cya: new THREE.Color(.28, .90, 1), yel: new THREE.Color(1, .92, .45), whi: new THREE.Color(1, 1, 1) };
 const rv = (s = 1) => new V(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(s);
@@ -53,7 +54,7 @@ float k=max(0.,dot(N,V))*.75+vB*.25+(n-.5)*.7-uL*.85+.18; vec3 c=mix(vec3(.85,.1
   groundRing(p, r, l = 1) { Object.assign(this.rings[this.ri = (this.ri + 1) % 4], { p: p.clone(), r, l, t: 0 }); }
   heat(p, r, h = 1) { Object.assign(this.hot[this.hi = (this.hi + 1) % 12], { p: p.clone(), r, h }); }
   explode(p, r, col = C.mag) {
-    const up = p.clone().normalize(), n = Math.min(22, 5 + r * .25 | 0); this.fireball(p, r * 1.15, .6 + Math.min(1.5, r * .012)); for (let i = 0; i < (r > 14 ? 4 : 1); i++)this.fireball(p.clone().add(rv(r * .6)).addScaledVector(up, r * .4), r * (.4 + Math.random() * .4), .8 + Math.min(1.7, r * .014) * Math.random());
+    const up = upAt(p), n = Math.min(22, 5 + r * .25 | 0); this.fireball(p, r * 1.15, .6 + Math.min(1.5, r * .012)); for (let i = 0; i < (r > 14 ? 4 : 1); i++)this.fireball(p.clone().add(rv(r * .6)).addScaledVector(up, r * .4), r * (.4 + Math.random() * .4), .8 + Math.min(1.7, r * .014) * Math.random());
     this.shell(p, r * 2.7, C.cya, .45 + r * .004); if (r > 8) { this.shell(p, r * 4.2, col, .8 + r * .005); this.ring(p, r * 4, up, C.whi, .5 + r * .003); this.groundRing(p, r * (r > 40 ? 5.5 : 4), .7 + r * .006); }
     this.dust(p, r * 1.15, n, up); this.rubble(p, up, r * .8, n * 2, 16 + r * .75); this.spark(p, 14, 40 + r * 1.6, C.yel, .3 + r * .025); this.flash(p, r * 5 + 15, C.ora, .35 + r * .004); this.heat(p, r);
   }
@@ -61,7 +62,7 @@ float k=max(0.,dot(N,V))*.75+vB*.25+(n-.5)*.7-uL*.85+.18; vec3 c=mix(vec3(.85,.1
   gap(p, cam) { if (!this.focus) return 1e9; const d = _v.copy(this.focus).sub(cam.position), L = d.length(), k = _u.copy(p).sub(cam.position).dot(d) / (L * L); if (k < 0 || k > 1.1) return 1e9; return Math.max(0, _u.addScaledVector(d, -k).length() - 1.8 * k); }
   update(dt, cam) {
     this.puffs.update(dt, (o, dt, m) => { o.p.addScaledVector(o.v, dt); o.v.multiplyScalar(1 - Math.min(1, 1.9 * dt)); const k = o.t / o.l, s = Math.min(o.s * Math.min(1, k * 7) * (1 + k * .8) * Math.sqrt(1 - k), Math.max(0, o.p.distanceTo(cam.position) * .55 - 2), this.gap(o.p, cam)); m.compose(o.p, _q.identity(), _s.set(s, s, s)); });
-    this.rocks.update(dt, (o, dt, m) => { _u.copy(o.p).normalize(); o.v.addScaledVector(_u, -42 * dt); o.p.addScaledVector(o.v, dt); if (this.planet.solid(o.p) > 0) { const n = o.v.dot(_u); if (n < 0) { o.v.addScaledVector(_u, -1.35 * n).multiplyScalar(.55); o.w *= .5; o.p.addScaledVector(_u, .4); } } _q.setFromAxisAngle(o.a, o.w * dt); o.q.premultiply(_q); let s = o.s * Math.min(1, (o.l - o.t) * 2.5); if (o.s > 1) s = Math.min(s, this.gap(o.p, cam)); m.compose(o.p, o.q, _s.set(s, s, s)); });
+    this.rocks.update(dt, (o, dt, m) => { upAt(o.p, _u); o.v.addScaledVector(_u, -42 * dt); o.p.addScaledVector(o.v, dt); if (this.planet.solid(o.p) > 0) { const n = o.v.dot(_u); if (n < 0) { o.v.addScaledVector(_u, -1.35 * n).multiplyScalar(.55); o.w *= .5; o.p.addScaledVector(_u, .4); } } _q.setFromAxisAngle(o.a, o.w * dt); o.q.premultiply(_q); let s = o.s * Math.min(1, (o.l - o.t) * 2.5); if (o.s > 1) s = Math.min(s, this.gap(o.p, cam)); m.compose(o.p, o.q, _s.set(s, s, s)); });
     this.sparks.update(dt, (o, dt, m) => { o.p.addScaledVector(o.v, dt); const L = o.v.length(), k = 1 - o.t / o.l; _q.setFromUnitVectors(_u.set(0, 1, 0), _v.copy(o.v).divideScalar(L || 1)); m.compose(o.p, _q, _s.set(o.s * k, o.s * k + L * .035 * k, o.s * k)); o.v.multiplyScalar(1 - 1.5 * dt); });
     const pl = (P, f) => { for (const o of P) { if (o.t >= o.l) { o.m.visible = false; continue; } o.t += dt; const k = Math.min(1, o.t / o.l); o.m.material.uniforms.uL.value = k; f(o, k); } };
     pl(this.fires, (o, k) => { const s = o.r * 1.12 * (1 - Math.pow(1 - k, 5)); o.m.scale.setScalar(s); o.m.visible = o.m.position.distanceTo(cam.position) > s * 1.15 + 2; }); const e = k => 1 - (1 - k) ** 2.4; pl(this.shells, (o, k) => o.m.scale.setScalar(o.r * e(k))); pl(this.discs, (o, k) => o.m.scale.setScalar(o.r * e(k)));
