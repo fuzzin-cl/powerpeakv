@@ -1,5 +1,5 @@
 // Everything that can sit on a button. A kit is { l: left click, h: right click, s: [Q, E, F, R] }: keys of LIGHT, HEAVY and TECH.
-// `cost` energy to start, `cd` seconds before it can be used again, `hold` = keep the key down, `h` text in the key list, `c` short name for the bar in a fight.
+// `cost` energy to start, `cd` seconds before it can be used again, `hold` = keep the key down, `chg` = seconds to pour a full bar of energy into it (the more energy, the stronger), `h` text in the key list, `c` short name for the bar in a fight.
 export const SLOTS = ['KeyQ', 'KeyE', 'KeyF', 'KeyR'];
 export const LIGHT = {
   fist: { n: 'FISTS', k: 'body', h: 'punch combo, chases', d: 'Four-hit punch combo that closes in and chases. Hits hardest, but only up close.' },
@@ -13,19 +13,19 @@ export const HEAVY = {
 export const TECH = {
   blast: { n: 'KI BLASTS', k: 'ki', h: 'ki blasts', d: 'Hold for quick homing shots. Cheap, weak, never stop.', cost: 2.2 },
   beam: { n: 'BEAM', k: 'ki', h: 'beam', d: 'Hold to keep firing. Long two-handed beam that carves whatever it touches. Can clash.', cost: 10, hold: 1 },
-  disc: { n: 'CUTTING DISC', k: 'ki', h: 'cutting disc', d: 'Hold to grow, release to throw. Spinning blade that slices buildings and splits the ground.', cost: 12, hold: 1 },
-  orb: { n: 'CHARGED SPHERE', k: 'ki', h: 'charged sphere', d: 'Hold to grow, release to throw. Slow and enormous. Drags people into the ground with it.', cost: 22, hold: 1 },
-  volley: { n: 'SCATTER SHOT', k: 'ki', h: 'scatter shot', d: 'Hold to charge, release. A cone of up to 14 blasts at once. Brutal up close.', cost: 14, hold: 1 },
+  disc: { n: 'CUTTING DISC', k: 'ki', h: 'cutting disc', d: 'Hold to grow, release to throw. Spinning blade that slices buildings and splits the ground.', cost: 12, hold: 1, chg: 2 },
+  orb: { n: 'CHARGED SPHERE', k: 'ki', h: 'charged sphere', d: 'Hold to grow, release to throw. Slow and enormous. Drags people into the ground with it.', cost: 22, hold: 1, chg: 2.6 },
+  volley: { n: 'SCATTER SHOT', k: 'ki', h: 'scatter shot', d: 'Hold to charge, release. A cone of up to 14 blasts at once. Brutal up close.', cost: 14, hold: 1, chg: 1.2 },
   swarm: { n: 'SEEKER SWARM', k: 'ki', h: 'seeker swarm', d: 'Shots fan out sideways, then curve in and chase one rival. Weak alone, hard to shake.', cost: 18 },
   guide: { n: 'GUIDED SPHERE', k: 'ki', h: 'steer a sphere', d: 'Hold to steer it with your eyes while you keep moving, release to blow it up. Drains energy.', cost: 16, cd: 1.5, hold: 1 },
   rain: { n: 'SKY RAIN', k: 'ki', h: 'sky rain', d: 'Blasts pour down from the sky around your aim. Stops if you are hit.', cost: 24 },
   mine: { n: 'KI MINES', k: 'ki', h: 'leave a ki mine', d: 'Leaves a floating charge that bursts when a rival comes near. Up to six at a time.', cost: 10 },
   snare: { n: 'BINDING RING', k: 'ki', h: 'binding ring', d: 'Barely hurts, but holds a rival still for a moment. Vanishing breaks it.', cost: 18 },
   mouth: { n: 'MOUTH BLAST', k: 'ki', h: 'mouth blast', d: 'Hold, up to 2 seconds. Short, very wide beam you can fly with. Blows up where it ends. Can clash.', cost: 10, hold: 1 },
-  nova: { n: 'FULL NOVA', k: 'ki', h: 'full nova', d: 'Hold to charge, release. Bursts out of you in every direction and wipes out incoming shots.', cost: 24, hold: 1 },
-  finger: { n: 'PRECISION FINGER BLAST', c: 'FINGER BLAST', k: 'ki', h: 'finger blast', d: 'Hold to charge, release. Instant thin ray that drills through rock and people. A full charge ignores guard.', cost: 9, hold: 1 },
+  nova: { n: 'FULL NOVA', k: 'ki', h: 'full nova', d: 'Hold to charge, release. Bursts out of you in every direction and wipes out incoming shots.', cost: 24, hold: 1, chg: 1.8 },
+  finger: { n: 'PRECISION FINGER BLAST', c: 'FINGER BLAST', k: 'ki', h: 'finger blast', d: 'Hold to charge, release. Instant thin ray that drills through rock and people. A full charge ignores guard.', cost: 9, hold: 1, chg: 1.3 },
   after: { n: 'AFTER IMAGES', k: 'ki', h: 'after images', d: 'Copies of you scatter and flee, and one turns back to throw harmless blows. Breaks every lock on you. Attacking gives you away.', cost: 22 },
-  self: { n: 'SELF DESTRUCT', k: 'ki', h: 'self destruct', d: 'Hold until it goes off. Hits harder the more health you have left. Ignores guard. You go down with it.', cost: 20, hold: 1 },
+  self: { n: 'SELF DESTRUCT', k: 'ki', h: 'self destruct', d: 'Hold until it goes off. Hits harder the more health you have left. Ignores guard. You go down with it.', cost: 20, hold: 1, chg: 2.4 },
   blink: { n: 'TELEPORT', k: 'spell', h: 'teleport', cost: 14, cd: 1.4, d: 'Jump far to where you look or move. With a target locked, arrive right behind them.' },
   tk: { n: 'TELEKINESIS', k: 'spell', h: 'lift and throw rubble', hold: 1, cost: 12, cd: 1.2, d: 'Hold to tear boulders from the ground and lift wreckage around you. Release to hurl it all.' },
   veil: { n: 'INVISIBILITY', k: 'spell', h: 'invisibility', cost: 26, cd: 9, d: 'Vanish from sight and break their lock for a few seconds. Attacking or getting hit ends it.' },
@@ -38,7 +38,7 @@ export const PRESETS = {
   blade: { n: 'SPELLBLADE', l: 'fist', h: 'slash', s: ['blink', 'veil', 'drain', 'disc'] }, storm: { n: 'STORMCALLER', l: 'zap', h: 'slash', s: ['blast', 'beam', 'web', 'tk'] },
 };
 export const NONE = { n: 'EMPTY', k: 'none', h: 'empty: find a trainer', d: '' }; // a slot nobody has taught you anything for yet
-export const NAMES = Object.keys(TECH), isBeam = a => a?.n === 'beam' || a?.n === 'mouth';
+export const NAMES = Object.keys(TECH), usesKi = a => TECH[a?.n]?.k === 'ki', isBeam = a => a?.n === 'beam' || a?.n === 'mouth';
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), R = Math.random;
 export function normKit(k) { // whatever came from storage or another player, made valid
   if (Array.isArray(k)) k = { s: k }; const d = PRESETS.body, s = []; for (let i = 0; i < 4; i++) { const t = k?.s?.[i]; s.push(has(TECH, t) && !s.includes(t) ? t : null); }

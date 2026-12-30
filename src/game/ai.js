@@ -98,7 +98,7 @@ export class AI {
     else if (P === 'rush') { I.move.copy(tan).multiplyScalar(d > 9 ? 1 : .2).addScaledVector(up, climb); I.dash = d > 40; if (d < 32 + f.tier * 12) { if (f.combo === 2 && this.fin && f.kit.h !== 'ward' && G.time - (f.lp || -9) < .45) { I.sv = R() < .3 + f.tier * .08 ? -1 : R() < .25 ? 1 : 0; I.smash = true; } else I.punch = true; if (t.launch > 0) { if (d > 25 && R() > .02) I.punch = false; if (this.t > .5) this.t = .5; } } }
     else if (P === 'back') { I.move.copy(tan).negate().addScaledVector(side, .5).addScaledVector(up, .3); I.dash = true; }
     else if (P === 'charge') { if (d < 24) this.t = 0; else I.charge = true; }
-    else { I.move.copy(side).multiplyScalar(.8).addScaledVector(tan, d > 130 ? .7 : d < 28 ? -.5 : .1).addScaledVector(up, climb * .8); if (TECH[P]) { I[P] = !TECH[P].hold || this.t > 0; if (P === 'blink') I.move.copy(tan); if (P === 'drain') I.move.copy(tan).multiplyScalar(d > 16 ? .7 : 0).addScaledVector(up, climb); } if (P === 'strafe' && d > 180) I.dash = true; }
+    else { I.move.copy(side).multiplyScalar(.8).addScaledVector(tan, d > 130 ? .7 : d < 28 ? -.5 : .1).addScaledVector(up, climb * .8); if (TECH[P]) { I[P] = !TECH[P].hold || this.t > 0 && !(TECH[P].chg && P !== 'self' && f.act?.n === P && f.act.top); if (P === 'blink') I.move.copy(tan); if (P === 'drain') I.move.copy(tan).multiplyScalar(d > 16 ? .7 : 0).addScaledVector(up, climb); } if (P === 'strafe' && d > 180) I.dash = true; }
     if (f.web > 0 && this.L.think < .6 + R() * .4) { I.dash = true; if (I.move.lengthSq() < .1) I.move.copy(side); }
     if (I.move.lengthSq() > 1) I.move.normalize(); this.hop(dt, d < 30 && to.dot(up) * d > 4);
   }

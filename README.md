@@ -22,7 +22,7 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 
 11. **Hearing and sensing** (done): every sound has a side, a distance and whatever stands in between, echoes in tunnels, craters and streets, other fighters' wind, charging and beams, and sense ki on `B`
 12. **Art style** (done): ink outlines and crisp drawn shadow edges in natural sunlight, on clean surfaces. Settings > Art style also has Original, Battle anime and Cinematic
-13. **More ki techniques** (done): scatter shot, seeker swarm, guided sphere, sky rain, ki mines, binding ring. Shots that behave differently carry `x` in `G.shots`
+13. **More ki techniques** (done): scatter shot, seeker swarm, guided sphere, sky rain, ki mines, binding ring. Shots that behave differently carry `x` in `G.shots`. Techniques marked CHARGES (disc, sphere, scatter shot, nova, finger blast, self destruct) keep drawing energy while held, up to all you have, and get stronger with it. Energy does not come back while a ki technique is charging or firing
 
 ![Before and after](screenshots/s6-1-before-after.jpg)
 ![Lighting, before and after](screenshots/s7-1-before-after.jpg)
