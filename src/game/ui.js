@@ -22,7 +22,7 @@ export const MODES = {
   duel: { n: 'ONE ON ONE', d: '', t: [0, 1] }, pair: { n: 'ONE AGAINST TWO', d: 'You take less damage.', t: [0, 1, 1] },
   team: { n: 'TWO ON TWO', d: 'You and a computer ally.', t: [0, 0, 1, 1] }, ffa: { n: 'FREE-FOR-ALL', d: 'Four fighters.', t: [0, 1, 2, 3] },
   royale: { n: 'SOLO', d: 'Eight fighters. Learn techniques from trainers. Each knockout gives you a form.', t: [0, 1, 2, 3, 4, 5, 6, 7] },
-  royale2: { n: 'DUOS', d: 'Four pairs. Each knockout gives you both a form. Hold a small arena to revive your ally, once.', t: [0, 0, 1, 1, 2, 2, 3, 3] }, sandbox: { n: 'SANDBOX', d: 'Passive opponent, endless energy, all forms.', t: [0, 1] },
+  royale2: { n: 'DUOS', d: 'Four pairs. Each knockout gives you both a form. Hold a small arena to revive your ally, once.', t: [0, 0, 1, 1, 2, 2, 3, 3] }, sandbox: { n: 'SANDBOX', d: 'Passive opponent, all forms.', t: [0, 1] },
 };
 export const NETMODES = { versus: ['PLAYERS ONLY', 'Players only.'], coop: ['TOGETHER', 'Players against the computer.'], team: ['TWO ON TWO', 'The computer fills empty places.'], ffa: ['FREE-FOR-ALL', 'The computer fills empty places.'], royale: ['SOLO', 'Eight fighters. Learn techniques from trainers. The computer fills empty places.'], royale2: ['DUOS', 'Four pairs, in the order players joined. The computer fills empty places.'] };
 const GROUPS = { vs: { n: 'VS', d: 'One on one, one against two, two on two, free-for-all' }, royale: { n: 'BATTLE ROYALE', d: 'Eight fighters: solo or duos' }, sandbox: { n: 'SANDBOX', d: MODES.sandbox.d } }, group = m => /^royale/.test(m) ? 'royale' : m === 'sandbox' ? m : 'vs'; const NAME = ['RENN', 'VOLKA', 'MIRU', 'TORREN'];
