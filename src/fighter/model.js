@@ -17,8 +17,8 @@ export const FORMS = [
   { name: 'BASE', hair: 'hairA', aura: ['#e8fbff', '#8fe4ff'], pow: ['#38e1ff', '#ff4fb0'] },
   { name: 'AWAKENED', hair: 'hairA', aura: ['#eaf6ff', '#4468e8'] },
   { name: 'LEGENDARY', hair: 'hairB', col: '#ffc21a', streak: '#fff2a6', eye: '#f0a010', aura: ['#fff3a8', '#ffc21a'] },
-  { name: 'RED', hair: 'hairB', col: '#e3202c', streak: '#ff9a6a', eye: '#e8283a', aura: ['#ff9a7a', '#e8121f'] },
-  { name: 'GOD', hair: 'hairB', col: '#19b8c9', streak: '#e9ffff', eye: '#12d3e6', aura: ['#7df3ff', '#2a8dff'] },
+  { name: 'RED', hair: 'hairF', col: '#e3202c', streak: '#ff9a6a', eye: '#e8283a', aura: ['#ff9a7a', '#e8121f'] },
+  { name: 'GOD', hair: 'hairD', col: '#19b8c9', streak: '#e9ffff', eye: '#12d3e6', aura: ['#7df3ff', '#2a8dff'] },
   { name: 'SUPERGOD', hair: 'hairC', col: '#fbf6ff', streak: '#7de9ff', eye: '#b44dff', aura: ['#7df3ff', '#c63dff'] },
 ];
 let src = null;
