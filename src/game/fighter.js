@@ -12,14 +12,15 @@ const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _w = new V(),
 const JUMP = 47, GRAV = 105; export const UNLOCK = ['', 'FLIGHT UNLOCKED', 'DRILLING AND CRUISE UNLOCKED', 'FASTER, STRONGER', 'DIVINE POWER', 'FULL POWER'];
 export const TIERS = [
   { ground: true, fly: 34, dash: 66, cruise: 66, punch: 0, smash: 5, blast: 4.5, beam: 2.6, drill: 14, reach: 260, disc: 12, orb: [7, 22] },
-  { fly: 52, dash: 140, cruise: 140, punch: 4, smash: 13, blast: 9, beam: 5, drill: 34, reach: 420, disc: 26, orb: [12, 48] },
-  { fly: 66, dash: 185, cruise: 520, punch: 8, smash: 28, blast: 16, beam: 10, drill: 90, reach: 700, disc: 48, orb: [22, 105] },
-  { fly: 77, dash: 220, cruise: 600, punch: 11, smash: 54, blast: 25, beam: 16, drill: 180, reach: 960, disc: 68, orb: [42, 150] },
-  { fly: 88, dash: 258, cruise: 690, punch: 15, smash: 92, blast: 36, beam: 26, drill: 350, reach: 1350, disc: 96, orb: [72, 208] },
+  { fly: 44, dash: 110, cruise: 110, punch: 4, smash: 13, blast: 9, beam: 5, drill: 34, reach: 420, disc: 26, orb: [12, 48] },
+  { fly: 72, dash: 205, cruise: 600, punch: 8, smash: 28, blast: 16, beam: 10, drill: 90, reach: 700, disc: 48, orb: [22, 105] },
+  { fly: 81, dash: 236, cruise: 660, punch: 11, smash: 54, blast: 25, beam: 16, drill: 180, reach: 960, disc: 68, orb: [42, 150] },
+  { fly: 90, dash: 268, cruise: 720, punch: 15, smash: 92, blast: 36, beam: 26, drill: 350, reach: 1350, disc: 96, orb: [72, 208] },
   { fly: 100, dash: 300, cruise: 780, punch: 20, smash: 140, blast: 50, beam: 40, drill: 620, reach: 1900, disc: 130, orb: [110, 270] },
 ];
 export const HP = 1000;
 const AURA = [1, 1, 1.25, 1.55, 1.95, 2.4]; // flame size per form, the same at rest and in action. Charging adds 15%, less than one form's step
+const PACE = [.7, .74, .88, .92, .96, 1], QUICK = ['punch', 'smash', 'blast', 'zap', 'slash']; // how fast each form gets through its basic attacks: Base is the slowest, Legendary the biggest step up, as it is for movement in TIERS
 const ORDER = ['self', 'nova', 'beam', 'mouth', 'orb', 'guide', 'rain', 'finger', 'volley', 'disc', 'swarm', 'snare', 'mine', 'after', 'blast']; // when several keys are down
 export class Fighter {
   constructor(G, skin, team = 0) {
@@ -30,6 +31,7 @@ export class Fighter {
   }
   get T() { return TIERS[this.tier]; }
   get flies() { return !this.T.ground || this.G.planet.broken || !!this.lost; } // no ground left to stand on, or fallen down a shaft: anyone floats
+  get pace() { return PACE[this.tier]; }
   get drills() { return this.tier > 1; }
   get alt() { const p = this.p, l = p.length() || 1; return l - R0 - Math.max(0, this.G.planet.h0(p.x / l, p.y / l, p.z / l)); }
   level(v) { return v.addScaledVector(this.up, -v.dot(this.up)); }
@@ -96,7 +98,7 @@ export class Fighter {
     // ---- movement
     const mv = _a.copy(I.move), moving = mv.lengthSq() > .01; if (I.dash && moving && !busy) this.dashT += dt; else this.dashT = 0;
     const cw = this.dashT > .7 && T.cruise > T.dash ? 1 : 0; const was = this.cruise; this.cruise += (cw - this.cruise) * Math.min(1, dt * (cw ? .9 : 3)); if (cw && !this.cr) { this.cr = true; sfx('fire'); G.fx.shell(this.p, 22, C.whi, .5); G.fx.ring(this.p, 20, _b.copy(mv).normalize(), this.col, .5); this.shk(.35); } if (!cw) this.cr = false;
-    let sp = I.dash ? T.dash : T.fly; sp += (T.cruise - T.dash) * this.cruise * (I.dash ? 1 : 0); if (this.grounded && !I.dash) sp = Math.min(sp, 34 + this.tier * 8); if (busy) sp *= this.act.slow ?? .12; if (I.charge) sp *= .15; if (this.guarding) sp *= .4;
+    let sp = I.dash ? T.dash : T.fly; sp += (T.cruise - T.dash) * this.cruise * (I.dash ? 1 : 0); if (this.grounded && !I.dash) sp = Math.min(sp, [34, 38, 56, 62, 68, 74][this.tier]); if (busy) sp *= this.act.slow ?? .12; if (I.charge) sp *= .15; if (this.guarding) sp *= .4;
     const want = this.drills && I.dash && moving && !busy && this.stun <= 0 ? _w.copy(mv).normalize() : null, wish = mv.multiplyScalar(sp); const ac = I.dash ? 5 : moving ? 6.5 : 4.5; if (this.stun > 0) { this.v.multiplyScalar(Math.exp(-(this.launch > 0 ? (this.hp > 0 ? .75 : .3) : 4.5) * dt)); if (this.launch > 0) this.v.addScaledVector(up, -(this.hp > 0 ? fly ? 12 : 60 : 46) * dt); } else if (fly) { if (!this.act?.rush) this.v.lerp(wish, 1 - Math.exp(-ac * dt)); } else if (!this.act?.rush) this.walk(wish, ac, dt); if (this.kick) { if (!fly) this.level(this.kick); this.v.add(this.kick); this.kick = null; }
     const jump = !fly && I.jump && !this.jh && this.touch > 0 && !busy && !this.guarding && !I.charge && this.stun <= 0, stick = !fly && this.grounded && !jump && !this.act?.rush && this.stun <= 0; this.jh = I.jump; this.touch = (this.touch || 0) - dt;
     if (jump) { this.touch = 0; this.level(this.v).addScaledVector(up, JUMP); if (!this.grounded) this.v.addScaledVector(this.level(_c.copy(this.gn)), 16); G.fx.dust(_c.copy(this.p).addScaledVector(up, -1.6), 1.6, 4, up); sfx('whoosh'); }
@@ -206,7 +208,7 @@ export class Fighter {
     if (this.immortal) { this.hp = HP; this.stun = 1; return; } this.rage = 0; this.ko(this, this.up.clone()); this.v.copy(this.up).multiplyScalar(30); // no second wind for the one who did it
   }
   attacks(dt) {
-    const G = this.G, I = this.in, T = this.T, a = this.act, K = this.kit; for (const t of K.s) if (!I[t]) this.rel[t] = true; if (a) { a.t += dt; stepCast(this, a, dt); }
+    const G = this.G, I = this.in, T = this.T, a = this.act, K = this.kit; for (const t of K.s) if (!I[t]) this.rel[t] = true; if (a) { a.t += QUICK.includes(a.n) ? dt * this.pace : dt; stepCast(this, a, dt); }
     if (a) switch (a.n) {
       case 'punch': case 'smash': if (!a.hit) { const t = this.foe(), d = t ? t.p.distanceTo(this.p) : 0; a.rush = false; if (t && d > 3.6 && d < a.rg && a.lt < .42) { a.lt += dt; a.t = Math.min(a.t, a.n === 'smash' ? .24 : .05); a.rush = true; _c.copy(t.p).sub(this.p).normalize(); this.aim.copy(_c); this.f.lerp(_c, .5); this.v.copy(_c).multiplyScalar(Math.min(Math.max(T.dash * 1.7, t.v.length() + 70), (d - 3) / Math.max(dt, .004))); if (!this.flies && _c.copy(t.p).sub(this.p).dot(this.up) > 14) this.level(this.v); break; } if (t && d <= 3.6) this.v.lerp(t.v, .6); }
       if (a.n === 'smash') { if (a.t > .26 && !a.hit) { a.hit = true; a.pose = 'smash'; a.sharp = 40; swat(G, this, this.p, 11); if (!this.strike(true)) { this.kick = _c.copy(this.aim).multiplyScalar(34).clone(); this.melee(T.smash, true); } } break; }

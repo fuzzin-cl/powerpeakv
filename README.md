@@ -41,6 +41,8 @@ Every match starts on foot in the arena: a flat white tile square, 240 m a side,
 
 Every form, Base included, gets an outline aura while transforming, charging or using ki. Its thickness follows the ki bar.
 
+Basic attacks are slowest in Base (70%) and speed up with each form to full speed at Supergod (`PACE`). Legendary is the biggest step up, in attack speed and in movement.
+
 The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot. Once the planet has broken apart, or deep down a shaft, everyone floats.
 
 ![A slow web](screenshots/s10-2-slow-web.jpg)
