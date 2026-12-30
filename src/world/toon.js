@@ -79,11 +79,12 @@ vec3 toon(vec3 al,vec3 N,vec3 w,float sh){
   if(uStyle>.5){ float gr=dot(al,vec3(.3,.59,.11));
    if(uStyle<1.5){ // battle anime: two hard tones, rich shade, a thin bright rim
     al=clamp(mix(vec3(gr),al,1.28),0.,1.); float t=step(.02,nl)*smoothstep(.45,.55,sh); vec3 dk=mix(al*al,al,.35)*mix(SH,vec3(.52,.42,.86),.5)*.82*uAmb+vec3(.02,.0,.06); { float hl=abs(fract((gl_FragCoord.x+gl_FragCoord.y)/7.)-.5); dk*=1.-.30*step(hl,.17)*smoothstep(-.15,-.55,nl)*step(.5,HT); } /* pen hatching in the deepest shade */ c=mix(dk,max(al*uKey*1.04+.015,dk),t); c=mix(c,min(c*1.22+.05,vec3(1.)),step(.80,nl)*t*.6); c+=step(.74,1.-nv)*step(-.1,nl)*.22*uKey*(.4+.6*sh)*step(HT,.99); }
-   else if(uStyle>2.5){ // mixed: drawn shadow edge, camera light
+   else if(uStyle>2.5){ // mixed: drawn shadow edge, camera light. Around sunset the tinted light of the original look takes over: pink where the sun lands, purple in the shade
+    vec3 c0=c; float gold=clamp((.74-uGlowC.b)/.30,0.,1.);
     float skin=step(HT,.45),t=smoothstep(-.01,.05,nl)*smoothstep(.35,.65,sh);
     al=pow(clamp(mix(vec3(gr),al,1.02),0.,1.),vec3(2.2))*.80*mix(vec3(1.),vec3(1.02,.84,.72),skin); vec3 k3=pow(uKey,vec3(2.2))*(1.-.45*uNight),sk=pow(mix(vec3(dot(skyAt(.55),vec3(.3,.59,.11))),skyAt(.55),.45),vec3(2.2));
     vec3 E=k3*vec3(1.62,1.44,1.18)*t*(.66+.34*max(nl,0.))+mix(vec3(.30,.22,.19)*k3,sk*vec3(.62,.60,.70)+.05,hu)*mix(uAmb,vec3(1.),.35)*(1.+skin*.7)+vec3(.10,.13,.27)*uNight*(1.+1.6*smoothstep(985.,920.,UGR>0.?UGR:length(w))); E+=vec3(.60,.17,.05)*k3*t*smoothstep(.34,.04,nl)*(.5+.5*skin); // light turns warm just before it falls into shade
-    vec3 x=al*E; c=pow(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2)); }
+    vec3 x=al*E; c=mix(pow(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2)),c0,gold); }
    else { // cinematic: light adds up as it does in a camera, then film response
     al=pow(clamp(mix(vec3(gr),al,.80),0.,1.),vec3(2.4))*.62; vec3 k3=pow(uKey,vec3(2.2)),sk=pow(mix(vec3(dot(skyAt(.55),vec3(.3,.59,.11))),skyAt(.55),.38),vec3(2.2)),gd=vec3(.20,.17,.13)*k3; vec3 E=k3*vec3(2.45,2.15,1.75)*max(nl,0.)*sh+mix(gd,sk*.62+.03,hu)*mix(uAmb,vec3(1.),.3); vec3 x=al*E; c=pow(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2)); }
    }
