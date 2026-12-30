@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, U } from '../world/toon.js';
+import { Hair } from './hair.js';
 const V = THREE.Vector3, D = Math.PI / 180;
 export const SCALE = 1.85, HIP = .95 * SCALE;
 const PAL = ['skin', 'face', 'shirt', 'jacket', 'trim', 'pants', 'sash', 'boot', 'wrap', 'scarf', 'hair', 'streak'];
@@ -14,9 +15,9 @@ export const SKINS = {
 // hair shape + colours per form. aura = [inner, outer]
 export const FORMS = [
   { name: 'EMBER', hair: 'hairA', aura: ['#e8fbff', '#8fe4ff'] },
-  { name: 'KINDLED', hair: 'hairA', col: '#d8542e', streak: '#ffd36b', eye: '#ff8a1f', aura: ['#ffd27a', '#ff7a2e'] },
-  { name: 'STORMCREST', hair: 'hairB', col: '#19b8c9', streak: '#e9ffff', eye: '#12d3e6', aura: ['#7df3ff', '#2a8dff'] },
+  { name: 'KINDLED', hair: 'hairA', col: '#ffc21a', streak: '#fff2a6', eye: '#f0a010', aura: ['#fff3a8', '#ffc21a'] },
   { name: 'HEARTFLARE', hair: 'hairB', col: '#ff4f94', streak: '#ffe08a', eye: '#ff2f86', aura: ['#ffb14d', '#ff2f86'] },
+  { name: 'STORMCREST', hair: 'hairB', col: '#19b8c9', streak: '#e9ffff', eye: '#12d3e6', aura: ['#7df3ff', '#2a8dff'] },
   { name: 'WORLDBREAKER', hair: 'hairC', col: '#fbf6ff', streak: '#7de9ff', eye: '#b44dff', aura: ['#7df3ff', '#c63dff'] },
 ];
 let src = null;
@@ -83,8 +84,8 @@ const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Quater
 export class Model {
   constructor(skin = 'hero') {
     this.skin = SKINS[skin]; this.root = new THREE.Group(); this.inner = new THREE.Group(); this.inner.scale.setScalar(SCALE); this.root.add(this.inner);
-    const sc = src.scene; sc.updateMatrixWorld(true); const groups = {}, names = ['body', 'fist', 'open', 'hairA', 'hairB', 'hairC']; let oldSk = null;
-    sc.traverse(o => { if (o.isSkinnedMesh) { oldSk ||= o.skeleton; let n = o; while (n && !names.includes(n.name.split('_')[0])) n = n.parent; (groups[n.name.split('_')[0]] ||= []).push(o); } });
+    const sc = src.scene; sc.updateMatrixWorld(true); const groups = {}, names = ['body', 'fist', 'open']; let oldSk = null;
+    sc.traverse(o => { if (o.isSkinnedMesh) { oldSk ||= o.skeleton; let n = o; while (n && !names.includes(n.name.split('_')[0])) n = n.parent; if (n) (groups[n.name.split('_')[0]] ||= []).push(o); } });
     // axis-aligned copy of the skeleton
     this.b = {}; const wp = {}; oldSk.bones.forEach(b => { wp[b.name] = b.getWorldPosition(new V()); const n = new THREE.Bone(); n.name = b.name; this.b[b.name] = n; });
     const bones = oldSk.bones.map(b => { const n = this.b[b.name], p = this.b[b.parent?.name]; n.position.copy(wp[b.name]); if (p) { n.position.sub(wp[b.parent.name]); p.add(n); } else this.inner.add(n); return n; });
@@ -94,7 +95,7 @@ export class Model {
     this.mat = toon({
       uniforms: this.uni, vpars: 'attribute float aPal; varying float vP;', vmain: 'vP=aPal;', fpars: 'varying float vP; uniform vec3 uPal[12]; uniform sampler2D uFace; uniform float uFlash,uGlow;',
       color: `int id=int(vP+.5); col=uPal[id]; edge=.35; if(id<2)SH=vec3(.86,.64,.74); if(id==1){ N=normalize(N+normalize(cameraPosition-vW)*.35+normalize(vW)*.25); vec4 t=texture2D(uFace,vU); col=mix(col,t.rgb/max(t.a,.01),t.a); glow=.12+t.a*.45; }
-vec3 V=normalize(cameraPosition-vW); if(id>=10){ float s=dot(N,normalize(uSun+V)); col=mix(col,min(col*1.25+.16,vec3(1.)),step(.86,s)); glow=uGlow*.45; }
+vec3 V=normalize(cameraPosition-vW);
 float rim=step(.66,1.-dot(N,V))*step(.0,dot(N,uSun)); if(id!=1)col=mix(col,min(col*1.2+.12,vec3(1.)),rim*.7); if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }` });
     this.ink = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.uni, vertexShader: `#include <common>
 #include <skinning_pars_vertex>
@@ -112,10 +113,11 @@ vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*
       const g = mergeGeometries(gs), mk = mat => { const s = new THREE.SkinnedMesh(g, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; this.inner.add(s); return s; };
       const a = mk(this.mat), o = mk(this.ink); a.castShadow = a.receiveShadow = true; this.mesh[n] = [a, o];
     }
+    this.hair = new Hair(this.b.head, wp.head, this.uni);
     this.cur = {}; for (const k in this.b) this.cur[k] = new THREE.Quaternion(); this.hipY = 0; this.scarf = null; this.expr = ''; this.blink = 2; this.setForm(0); this.setPose('stand'); this.open(false);
   }
   open(v) { if (this.isOpen === v) return; this.isOpen = v; for (const o of this.mesh.fist) o.visible = !v; for (const o of this.mesh.open) o.visible = v; }
-  setForm(i) { const f = FORMS[i]; this.form = i; for (const n of ['hairA', 'hairB', 'hairC']) for (const o of this.mesh[n]) o.visible = n === f.hair; this.pal[10].set(f.col || this.skin.hair); this.pal[11].set(f.streak || this.skin.streak); this.eye = f.eye || this.skin.eye; this.uni.uGlow.value = i ? .55 + i * .1 : 0; this.expr = ''; }
+  setForm(i) { const f = FORMS[i]; this.form = i; this.hair.style(f.hair); this.pal[10].set(f.col || this.skin.hair); this.pal[11].set(f.streak || this.skin.streak); this.eye = f.eye || this.skin.eye; this.uni.uGlow.value = i ? .55 + i * .1 : 0; this.expr = ''; }
   face(e) { const k = e + this.eye; if (k === this.expr) return; this.expr = k; drawFace(this.canvas, e, this.eye); this.faceTex.needsUpdate = true; }
   setPose(n) { this.pose = n; }
   update(dt, t, { sharp = 12, run = 0, runT = 0, sway = 1 } = {}) {
@@ -132,6 +134,7 @@ vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*
   }
   // cloth tail: verlet chain in world space
   cloth(dt, up, t) {
+    this.hair.update(dt, t, up, /harge/.test(this.pose));
     const B = [0, 1, 2, 3, 4].map(i => this.b['scarf' + i]), L = .155 * SCALE; B[0].parent.getWorldPosition(_a); this.root.updateMatrixWorld(true); const head = B[0].getWorldPosition(new V());
     if (!this.scarf || this.scarf[0].p.distanceTo(head) > 60) this.scarf = [0, 1, 2, 3, 4, 5].map(i => { const p = head.clone().addScaledVector(up, -i * L * .5); return { p, o: p.clone() }; });
     const S = this.scarf; S[0].p.copy(head); const back = _b.set(0, 0, -1).applyQuaternion(this.root.quaternion).clone(); const h = Math.min(dt, .033);

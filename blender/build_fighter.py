@@ -232,72 +232,7 @@ def ear(s, P, sx):
     loft('ear' + s, [(P(.108, .010, 1.632), .008, .010, HD), (P(.121, .014, 1.655), .010, .020, HD), (P(.130, .022, 1.690), .011, .027, HD), (P(.129, .028, 1.715), .006, .014, HD)], 'skin', seg=10, sub=3)
 both(ear)
 
-# ---------------------------------------------------------------- hair
-def spike(name, base, d, length, w, flat=.55, curl=V((0, 0, 0)), seg=8, n=6, mat_='hair'):
-    d = d.normalized(); keys = []
-    for i in range(n + 1):
-        t = i / n
-        c = base + d * (length * t) + curl * (length * t * t)
-        r = w * ((1 - t) ** .8) * (1 + .55 * math.sin(min(1, t * 2.2) * math.pi) * (1 - t)) + .0006
-        keys.append((c, r, r * flat, HD))
-    ax = d.cross(V((0, 0, 1)));  ax = ax if ax.length > .1 else V((1, 0, 0))
-    ob = loft(name, keys, mat_, seg=seg, sub=1, xaxis=ax.normalized()); ob.name = name; return ob
-def scalp(az, el, r=1.0):  # az 0 = front(-Y), +90 = +X ; ellipsoid of skull
-    a, e = math.radians(az), math.radians(el)
-    return V((.117 * r * math.sin(a) * math.cos(e), .002 - .124 * r * math.cos(a) * math.cos(e), 1.735 + .127 * r * math.sin(e)))
-def capmesh(tag, puff=1.0):
-    def cut(p, t, a):
-        return p
-    # skull cap: ring sweep over top/back, hairline lifted at the front
-    vs, fs = [], []; NA, NE = 36, 12
-    for j in range(NE + 1):
-        for i in range(NA):
-            az = 360 * i / NA; f = (1 + math.cos(math.radians(az))) / 2
-            lo = -38 + 76 * f ** .8
-            if 60 < az < 120 or 240 < az < 300: lo = max(lo, 8)
-            el = lo + (90 - lo) * j / NE
-            vs.append(scalp(az, el, 1.085 * puff - (.045 if j == 0 else 0)))
-    for j in range(NE):
-        for i in range(NA): i2 = (i + 1) % NA; fs.append((j * NA + i, j * NA + i2, (j + 1) * NA + i2, (j + 1) * NA + i))
-    make(tag + 'cap', vs, fs, [HD] * len(vs), 'hair').name = tag + 'cap'
-R = random.Random(11)
-# style A : wind-swept to one side (base form). asymmetric: long bang over the right eye, side crest to the left
-capmesh('HAIRA_')
-A_sp = [  # az, el, dir, len, w, curl
-    (-30, 34, (-.55, -.62, -.42), .150, .034, (.10, .05, -.55)), (-8, 38, (-.35, -.80, -.10), .165, .036, (-.15, .10, -.75)), (14, 38, (.30, -.80, .10), .135, .033, (.35, .05, -.60)), (34, 32, (.72, -.52, -.10), .135, .032, (.25, .10, -.70)),
-    (-52, 22, (-.80, -.32, -.50), .150, .032, (.05, .0, -.45)), (56, 20, (.85, -.25, -.45), .140, .032, (-.05, .0, -.40)), (-78, 8, (-.72, -.12, -.8), .120, .026, (.12, -.1, -.2)), (78, 8, (.72, -.12, -.8), .120, .026, (-.12, -.1, -.2)),
-    (-20, 40, (-.15, -.85, -.05), .150, .036, (-.10, .08, -.85)), (24, 26, (.45, -.72, -.10), .110, .026, (.10, .10, -.75)), (-42, 40, (-.75, -.45, .15), .175, .038, (-.10, .1, -.70)), (25, 66, (.65, -.35, .75), .24, .05, (.55, .30, -.25)), (-25, 72, (-.05, -.30, .95), .21, .05, (.65, .35, -.15)),
-    (0, 62, (.45, -.42, .80), .215, .048, (.70, .25, -.25)), (50, 55, (.95, -.15, .60), .230, .050, (.35, .30, -.25)), (-50, 55, (-.55, -.10, .85), .190, .046, (.55, .35, .0)), (0, 88, (.55, .15, .95), .260, .054, (.70, .40, -.20)),
-    (95, 45, (1.0, .25, .40), .240, .050, (.20, .40, -.25)), (-95, 42, (-.90, .30, .50), .200, .048, (.15, .45, -.1)), (140, 55, (.70, .75, .65), .260, .054, (.35, .35, -.25)), (-140, 55, (-.45, .85, .70), .240, .052, (.25, .45, -.2)),
-    (110, 12, (.95, .50, -.05), .200, .044, (.0, .35, -.30)), (-110, 12, (-.90, .55, -.05), .180, .042, (.05, .35, -.30)), (150, 18, (.50, .95, .05), .220, .050, (.15, .25, -.35)), (-150, 18, (-.40, .95, .0), .210, .050, (.05, .25, -.35)), (180, 38, (.15, 1, .40), .240, .054, (.2, .3, -.35)),
-    (180, -5, (.05, .9, -.45), .190, .048, (.05, -.15, -.30)), (140, -18, (.45, .65, -.65), .160, .040, (.0, -.2, -.2)), (-140, -18, (-.45, .65, -.65), .160, .040, (.0, -.2, -.2))]
-for i, (az, el, d, ln, w, cu) in enumerate(A_sp):
-    spike(f'HAIRA_{i}', scalp(az, el, .93), V(d), ln, w * 1.18, curl=V(cu), mat_='streak' if i in (2, 9) else 'hair')
-# style B : lifted flame, spikes rise and flare backwards
-capmesh('HAIRB_')
-def ringspikes(tag, defs):
-    k = 0
-    for (count, el, up, out, ln, w, jitter, front) in defs:
-        for i in range(count):
-            az = 360 * (i + .5 * (k % 2)) / count + R.uniform(-6, 6)
-            b = scalp(az, el, .92); o = V((b.x, b.y, 0)); o = o.normalized() if o.length > .01 else V((0, 1, 0))
-            isf = math.cos(math.radians(az)) > .75 and el < 45
-            if isf and not front: continue
-            L = ln * R.uniform(1 - jitter, 1 + jitter)
-            spike(f'{tag}{k}_{i}', b, o * out + V((0, .25, up)), L, w, curl=V((0, .28, .10 if up > 0 else -.25)) + o * -.18, mat_='streak' if R.random() < .16 else 'hair')
-        k += 1
-ringspikes('HAIRB_', [(1, 90, 1, 0, .38, .062, .05, True), (7, 62, 1.0, .42, .34, .056, .12, True), (11, 36, .85, .75, .26, .048, .15, True), (11, 10, .35, 1.0, .19, .040, .15, False), (6, -16, -.5, .8, .16, .038, .1, False)])
-for i, (x, l_) in enumerate(((-.05, .17), (.028, .13), (.07, .15))):
-    spike(f'HAIRB_b{i}', scalp(x * 700, 38, .95), V((x * 6, -.8, .25)), l_, .026, curl=V((x * 2, .05, -.95)))
-# style C : great mane for the final forms
-capmesh('HAIRC_')
-ringspikes('HAIRC_', [(1, 90, 1, 0, .46, .070, .05, True), (7, 62, .9, .60, .42, .064, .12, True), (10, 38, .7, .9, .32, .054, .15, True)])
-for i in range(17):
-    az = 95 + 170 * i / 16; row = i % 3
-    b = scalp(az, 14 - row * 14, .92); o = V((b.x, b.y, 0)).normalized()
-    spike(f'HAIRC_m{i}', b, o * .8 + V((0, .75, -.25 - .3 * row)), .62 - .10 * row + R.uniform(-.05, .05), .066, curl=V((-o.x * .25, .25, -.55)), n=8, mat_='streak' if i % 6 == 2 else 'hair')
-for i, (x, l_) in enumerate(((-.05, .20), (.06, .16))):
-    spike(f'HAIRC_b{i}', scalp(x * 700, 38, .95), V((x * 7, -.8, .35)), l_, .028, curl=V((x * 3, .05, -1.0)))
+# hair is grown at run time: src/fighter/hair.js
 
 # ---------------------------------------------------------------- join into groups, normals out, armature, export
 import bmesh
@@ -311,10 +246,10 @@ try:
     for o in objs:
         if o.name.startswith(('emblem',)):
             if o.data.polygons[0].normal.y < 0: o.data.flip_normals()
-    groups = {'body': [], 'fist': [], 'open': [], 'hairA': [], 'hairB': [], 'hairC': []}
+    groups = {'body': [], 'fist': [], 'open': []}
     for o in objs:
         n = o.name
-        g = 'fist' if n.startswith('FIST_') else 'open' if n.startswith('OPEN_') else 'hairA' if n.startswith('HAIRA_') else 'hairB' if n.startswith('HAIRB_') else 'hairC' if n.startswith('HAIRC_') else 'body'
+        g = 'fist' if n.startswith('FIST_') else 'open' if n.startswith('OPEN_') else 'body'
         groups[g].append(o)
     ad = bpy.data.armatures.new('rig'); arm_ob = bpy.data.objects.new('rig', ad); bpy.context.collection.objects.link(arm_ob)
     bpy.context.view_layer.objects.active = arm_ob; bpy.ops.object.mode_set(mode='EDIT')
