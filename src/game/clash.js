@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { orbMesh, C } from '../fx/effects.js';
 import { sfx } from './audio.js';
+import { isBeam } from './tech.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), POSE = ['punchR', 'punchL', 'punchR', 'kick'];
 export class Clash {
   constructor(G, a, b, type) {
@@ -22,7 +23,7 @@ export class Clash {
     const { G, a, b } = this; if (a.stun > 0 || b.stun > 0 || a.hp <= 0 || b.hp <= 0 || !a.act || !b.act) { this.end(); return true; }
     this.t += dt; const gain = 1 + this.t * .35; this.k += (this.push(a, dt) - this.push(b, dt)) * dt * gain; for (const f of [a, b]) { f.act.t = 1; f.v.set(0, 0, 0); f.inv = .1; } this.pt -= dt;
     if (this.type === 'beam') {
-      const pa = a.hand(1, _a).add(a.hand(-1, _b)).multiplyScalar(.5).clone(), pb = b.hand(1, _a).add(b.hand(-1, _b)).multiplyScalar(.5).clone(), d = pb.clone().sub(pa), L = d.length(); d.divideScalar(L); this.dir.copy(d); a.aim.copy(d); b.aim.copy(d).negate(); const q = THREE.MathUtils.clamp(.5 + this.k * .42, .05, .95), jit = 1 + .12 * Math.sin(G.time * 60);
+      const pa = a.muzzle(new V()), pb = b.muzzle(new V()), d = pb.clone().sub(pa), L = d.length(); d.divideScalar(L); this.dir.copy(d); a.aim.copy(d); b.aim.copy(d).negate(); const q = THREE.MathUtils.clamp(.5 + this.k * .42, .05, .95), jit = 1 + .12 * Math.sin(G.time * 60);
       this.mid.copy(pa).addScaledVector(d, L * q); const wa = Math.min(L * .055, a.T.beam) * (1.15 + this.k * .3), wb = Math.min(L * .055, b.T.beam) * (1.15 - this.k * .3); a.beam.visible = b.beam.visible = true; a.beam.set(pa, d, L * q, wa * jit); b.beam.set(pb, d.negate(), L * (1 - q), wb * jit); const s = Math.min(L * .13, Math.max(a.T.beam, b.T.beam) * .9 + 1.6) * (1 + this.t * .16) * jit; this.L = L; this.ball.position.copy(this.mid); this.ball.scale.setScalar(s);
       G.shake(.22 + this.tier * .06 + this.t * .04, true); G.fx.flash(this.mid, s * 10 + 25, Math.sin(G.time * 40) > 0 ? a.col : b.col, .1, .9); G.fx.spark(this.mid, 3, 50 + s * 5, Math.random() < .5 ? a.col : b.col, .3 + s * .04);
       if (Math.random() < dt * 24) { const f = Math.random() < .5 ? a : b; f.zap(this.mid, new V().randomDirection(), s * .95, s * 2.1, .12 + s * .025); }
@@ -40,5 +41,5 @@ export class Clash {
     else { l.hurt(w, 85, d.addScaledVector(l.up, w.tier > 1 ? -.05 : .15).normalize(), { launch: 130 + w.tier * 62, stun: 1.25 }); G.fx.star(l.p, 9, w.col, .35); G.fx.ring(l.p, 12 + w.tier * 6, d, C.whi, .35); G.impact(l.p, .16, 1 + (Math.random() * 3 | 0)); sfx('boom', .6); }
     w.gain(12);
   }
-  end() { if (this.ball) { this.G.scene.remove(this.ball); this.ball.material.dispose(); this.ball = null; } for (const f of [this.a, this.b]) { f.beam.visible = false; if (f.act?.n === 'clash' || f.act?.n === 'beam') f.act = null; } document.body.classList.remove('clash'); this.G.clashT = this.G.time; }
+  end() { if (this.ball) { this.G.scene.remove(this.ball); this.ball.material.dispose(); this.ball = null; } for (const f of [this.a, this.b]) { f.beam.visible = false; if (f.act?.n === 'clash' || isBeam(f.act)) f.act = null; } document.body.classList.remove('clash'); this.G.clashT = this.G.time; }
 }

@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, U } from '../world/toon.js';
 import { Hair } from './hair.js';
 const V = THREE.Vector3, D = Math.PI / 180;
-export const SCALE = 1.85, HIP = .95 * SCALE;
+export const SCALE = 1.85, HIP = 1.02 * SCALE;
 const PAL = ['skin', 'face', 'shirt', 'jacket', 'trim', 'pants', 'sash', 'boot', 'wrap', 'scarf', 'hair', 'streak'];
 export const SKINS = {
   hero: { skin: '#ffd9b8', shirt: '#3a3560', jacket: '#fff3dc', trim: '#ff7a3c', pants: '#3f55a8', sash: '#e8437f', boot: '#4a3b66', wrap: '#fff0e0', scarf: '#ef3f6e', hair: '#2c4a63', streak: '#ff8a5c', eye: '#1fa39a' },
@@ -27,7 +27,7 @@ function faceCanvas() { const c = document.createElement('canvas'); c.width = c.
 export function drawFace(c, expr, eye) {
   const g = c.getContext('2d'); g.clearRect(0, 0, 512, 512); g.lineCap = g.lineJoin = 'round'; const ink = '#2b1b33', fierce = expr !== 'calm', shout = expr === 'shout', hurt = expr === 'hurt';
   for (const s of [-1, 1]) {
-    g.save(); g.translate(256 + s * 94, 262); g.scale(s * 1.14, 1.16); // +x = outer side
+    g.save(); g.translate(256 + s * 94, 262); g.scale(s * 1.10, 1.02); // +x = outer side
     if (hurt) { g.strokeStyle = ink; g.lineWidth = 13; g.beginPath(); g.moveTo(44, -26); g.lineTo(-30, 4); g.lineTo(42, 30); g.stroke(); }
     else {
       const top = fierce ? -34 : -48, inn = fierce ? -8 : -38; // lid heights
@@ -58,7 +58,7 @@ const P = (o) => { const r = {}; for (const k in o) { if (k === 'armU' || k === 
 const CAST = o => { const r = { spine: o.sp || Z0, chest: o.ch || Z0, neck: (o.hd || Z0).map(v => v * .4), head: (o.hd || Z0).map(v => v * .6) }; for (const [S, s] of [['L', 1], ['R', -1]]) { const a = o['s' + S], h = o['h' + S]; r['armU_' + S] = [-a[0], s * a[1], s * a[2]]; r['armL_' + S] = [-o['e' + S], 0, 0]; r['hand_' + S] = [o.open?.includes(S) ? -62 : 0, 0, 0]; r['legU_' + S] = [-h[0], s * h[1], s * h[2]]; r['legL_' + S] = [o['k' + S], 0, 0]; r['foot_' + S] = [o['a' + S] || 0, 0, 0]; } if (o.open) r.open = 1; return r; }, Z0 = [0, 0, 0];
 const BEAM = CAST({ sL: [84, 0, -14], sR: [84, 0, -14], eL: 12, eR: 12, hL: [36, 4, 12], hR: [-16, 6, 14], kL: 62, kR: 24, aL: 20, aR: 36, ch: [8, 0, 0], sp: [6, 0, 0], hd: [-10, 0, 0], open: 'LR' });
 export const POSES = {
-  stand: P({ armU: [6, 0, 14], armL: [-22, 0, 0], legU: [-4, 0, 7], legL: [8, 0, 0], foot: [-4, 0, 0], chest: [-3, 0, 0] }),
+  stand: P({ _hips: -.026, armU: [6, 0, 14], armL: [-22, 0, 0], legU: [-4, 0, 7], legL: [8, 0, 0], foot: [-4, 0, 0], chest: [-3, 0, 0] }),
   idle: P({ hips: [6, -28, 0], chest: [8, 6, 0], head: [-8, 22, 0], armU_L: [-48, 0, 24], armL_L: [-88, 0, -10], armU_R: [-14, 0, -30], armL_R: [-112, 0, 10], legU_L: [-34, 0, 10], legL_L: [46, 0, 0], legU_R: [6, 0, -14], legL_R: [38, 0, 0], foot: [18, 0, 0] }),
   fly: P({ hips: [0, 0, 0], chest: [-10, 0, 0], neck: [-22, 0, 0], head: [-34, 0, 0], armU: [26, 0, 16], armL: [-14, 0, 0], legU_L: [4, 0, 4], legU_R: [-22, 0, -4], legL_L: [10, 0, 0], legL_R: [52, 0, 0], foot: [48, 0, 0] }),
   dash: P({ chest: [-6, 12, 0], neck: [-24, 0, 0], head: [-38, -8, 0], armU_R: [-172, 0, -8], armL_R: [-6, 0, 0], armU_L: [28, 0, 12], armL_L: [-40, 0, 0], legU_L: [6, 0, 3], legU_R: [2, 0, -3], legL_L: [6, 0, 0], legL_R: [22, 0, 0], foot: [58, 0, 0] }),
@@ -71,6 +71,12 @@ export const POSES = {
   discThrow: CAST({ sR: [60, 0, -30], sL: [-40, 0, 34], eR: 4, eL: 60, hL: [34, 4, 8], hR: [-18, 6, 10], kL: 50, kR: 18, aL: 24, aR: 36, ch: [14, 40, 0], sp: [6, 18, 0], hd: [-10, -40, 0], open: 'R' }),
   orbCharge: CAST({ sL: [168, 0, 16], sR: [168, 0, 16], eL: 10, eR: 10, hL: [18, 6, 10], hR: [-6, 6, 12], kL: 40, kR: 26, aL: 30, aR: 36, ch: [-12, 0, 0], sp: [-6, 0, 0], hd: [-20, 0, 0], open: 'LR' }),
   orbThrow: CAST({ sL: [58, 0, 10], sR: [62, 0, 8], eL: 6, eR: 6, hL: [30, 4, 8], hR: [-24, 6, 10], kL: 40, kR: 20, aL: 30, aR: 40, ch: [26, 0, 0], sp: [16, 0, 0], hd: [-24, 0, 0], open: 'LR' }),
+  mouthCharge: CAST({ sL: [-24, 0, 40], sR: [-24, 0, 40], eL: 72, eR: 72, hL: [34, 8, 16], hR: [-6, 8, 18], kL: 54, kR: 38, aL: 14, aR: 24, ch: [-16, 0, 0], sp: [-10, 0, 0], hd: [-24, 0, 0] }),
+  mouthFire: CAST({ sL: [-52, 0, 34], sR: [-52, 0, 34], eL: 20, eR: 20, hL: [36, 6, 14], hR: [-22, 6, 16], kL: 56, kR: 22, aL: 18, aR: 36, ch: [16, 0, 0], sp: [12, 0, 0], hd: [-22, 0, 0], open: 'LR' }),
+  novaCharge: CAST({ sL: [62, 0, -46], sR: [62, 0, -46], eL: 104, eR: 104, hL: [78, 6, 10], hR: [62, 6, 10], kL: 104, kR: 96, aL: 20, aR: 26, ch: [26, 0, 0], sp: [16, 0, 0], hd: [18, 0, 0] }), // curled up around it
+  novaFire: CAST({ sL: [14, 0, 92], sR: [14, 0, 92], eL: 6, eR: 6, hL: [6, 10, 26], hR: [-14, 10, 26], kL: 26, kR: 34, aL: 36, aR: 36, ch: [-20, 0, 0], sp: [-10, 0, 0], hd: [-22, 0, 0], open: 'LR' }),
+  fingerAim: Object.assign(CAST({ sL: [-18, 0, 34], sR: [90, 0, 4], eL: 84, eR: 2, hL: [14, 4, 8], hR: [-6, 6, 10], kL: 28, kR: 20, aL: 24, aR: 30, ch: [0, 26, 0], sp: [0, 14, 0], hd: [0, -36, 0] }), { point: 1 }),
+  fingerFire: Object.assign(CAST({ sL: [-26, 0, 38], sR: [104, 0, 8], eL: 84, eR: 14, hL: [18, 4, 8], hR: [-14, 6, 10], kL: 30, kR: 22, aL: 24, aR: 34, ch: [-8, 22, 0], sp: [-4, 12, 0], hd: [4, -32, 0] }), { point: 1 }),
   punchR: P({ hips: [12, 44, 0], chest: [8, 34, 0], head: [-10, -66, 0], armU_R: [-94, 24, 0], armL_R: [-2, 0, 0], armU_L: [22, 0, 26], armL_L: [-124, 0, 0], legU_L: [-46, 0, 8], legL_L: [44, 0, 0], legU_R: [28, 0, -8], legL_R: [20, 0, 0], foot: [14, 0, 0] }),
   punchL: P({ hips: [12, -44, 0], chest: [8, -34, 0], head: [-10, 66, 0], armU_L: [-94, -24, 0], armL_L: [-2, 0, 0], armU_R: [22, 0, -26], armL_R: [-124, 0, 0], legU_R: [-46, 0, -8], legL_R: [44, 0, 0], legU_L: [28, 0, 8], legL_L: [20, 0, 0], foot: [14, 0, 0] }),
   guard: P({ hips: [14, -16, 0], chest: [16, 0, 0], head: [6, 14, 0], armU: [-84, -26, 0], armL: [-108, 0, 0], legU: [-40, 0, 12], legL: [70, 0, 0], foot: [10, 0, 0] }),
@@ -82,7 +88,10 @@ export const POSES = {
   smash: P({ hips: [38, 0, 0], chest: [32, 0, 0], head: [-34, 0, 0], armU: [-58, 0, -12], armL: [-8, 0, 0], legU_L: [-60, 0, 12], legL_L: [60, 0, 0], legU_R: [10, 0, -14], legL_R: [40, 0, 0], foot: [20, 0, 0] }),
 };
 const FIX = { L: new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), -Math.PI / 4), R: new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), Math.PI / 4) }, FIXI = { L: FIX.L.clone().invert(), R: FIX.R.clone().invert() };
-const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _a = new V(), _b = new V(), Z3 = [0, 0, 0];
+const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _a = new V(), _b = new V(), _p3 = new V(), Z3 = [0, 0, 0];
+
+// light the face like a smooth egg, so nose and eye sockets do not break the cel shading into blotches
+function roundNormals(g, head) { const p = g.attributes.position, n = g.attributes.normal, c = _a.copy(head); c.y += .135; for (let i = 0; i < p.count; i++) { _b.fromBufferAttribute(p, i).sub(c); _b.y *= .7; _b.normalize().multiplyScalar(4).add(_p3.fromBufferAttribute(n, i)).normalize(); n.setXYZ(i, _b.x, _b.y, _b.z); } }
 
 export class Model {
   constructor(skin = 'hero') {
@@ -112,11 +121,14 @@ void main(){ vP=aPal;
 vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*(aPal>.5&&aPal<1.5?.7:1.); q.xyz+=normalize(normalMatrix*objectNormal)*k; gl_Position=projectionMatrix*q; }`, fragmentShader: 'varying float vP; uniform vec3 uPal[12]; void main(){ gl_FragColor=vec4(uPal[int(vP+.5)]*vec3(.20,.15,.26)+vec3(.06,.03,.09),0.); }' });
     const inv = bones.map(b => new THREE.Matrix4().makeTranslation(wp[b.name].clone().negate())); this.sk = new THREE.Skeleton(bones, inv); this.mesh = {};
     for (const n in groups) {
-      const gs = groups[n].map(o => { const g = o.geometry.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k); const id = PAL.indexOf(o.material.name.split('.')[0]); g.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1)); return g; });
+      const gs = groups[n].map(o => { const g = o.geometry.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k); const id = PAL.indexOf(o.material.name.split('.')[0]); if (id === 1) roundNormals(g, wp.head); g.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1)); return g; });
       const g = mergeGeometries(gs), mk = mat => { const s = new THREE.SkinnedMesh(g, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; this.inner.add(s); return s; };
       const a = mk(this.mat), o = mk(this.ink); a.castShadow = a.receiveShadow = true; this.mesh[n] = [a, o];
     }
-    this.hair = new Hair(this.b.head, wp.head, this.uni);
+    { // pointing finger, shown with the fist. The arm hangs 45 degrees out in the rest pose
+      const g = new THREE.CapsuleGeometry(.0125, .075, 4, 10).rotateZ(-Math.PI / 4).translate(-.105, -.090, .022); g.setAttribute('aPal', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+      this.finger = new THREE.Group(); this.finger.scale.setScalar(1.17); /* HAND in blender/build_fighter.py */ this.finger.visible = false; for (const mt of [this.mat, this.ink]) { const o = new THREE.Mesh(g, mt); o.frustumCulled = false; this.finger.add(o); } this.b.hand_R.add(this.finger); }
+    this.hair = new Hair(this.b.head, this.uni);
     this.cur = {}; for (const k in this.b) this.cur[k] = new THREE.Quaternion(); this.hipY = 0; this.scarf = null; this.expr = ''; this.blink = 2; this.setForm(0); this.setPose('stand'); this.open(false);
   }
   open(v) { if (this.isOpen === v) return; this.isOpen = v; for (const o of this.mesh.fist) o.visible = !v; for (const o of this.mesh.open) o.visible = v; }
@@ -124,7 +136,7 @@ vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*
   face(e) { const k = e + this.eye; if (k === this.expr) return; this.expr = k; drawFace(this.canvas, e, this.eye); this.faceTex.needsUpdate = true; }
   setPose(n) { this.pose = n; }
   update(dt, t, { sharp = 12, run = 0, runT = 0, sway = 1 } = {}) {
-    const ps = POSES[this.pose], k = 1 - Math.exp(-sharp * dt); this.open(!!ps.open);
+    const ps = POSES[this.pose], k = 1 - Math.exp(-sharp * dt); this.open(!!ps.open); this.finger.visible = !!ps.point;
     for (const n in this.b) {
       if (n.startsWith('scarf')) continue; let r = ps[n] || Z3, x = r[0], y = r[1], z = r[2];
       if (run) { const s = Math.sin(runT), c = Math.sin(runT + Math.PI); if (n === 'legU_L') x = -12 + s * -52; else if (n === 'legU_R') x = -12 + c * -52; else if (n === 'legL_L') x = 48 + Math.cos(runT) * -42; else if (n === 'legL_R') x = 48 + Math.cos(runT + Math.PI) * -42; else if (n === 'armU_L') { x = s * 46; z = 14; } else if (n === 'armU_R') { x = c * 46; z = -14; } else if (n.startsWith('armL')) x = -92; else if (n === 'hips') { x = 14; y = s * 9; } else if (n === 'chest') { x = 8; y = -s * 16; } else if (n === 'head') { x = -16; y = s * 7; } }
@@ -145,5 +157,6 @@ vec4 q=modelViewMatrix*vec4(transformed,1.); float k=clamp(-q.z*.0016,.012,.09)*
     for (let k = 0; k < 4; k++) for (let i = 1; i < 6; i++) { const a = S[i - 1].p, b = S[i].p, d = _a.copy(b).sub(a), l = d.length() || 1; b.copy(a).addScaledVector(d, L / l); }
     for (let i = 0; i < 5; i++) { B[i].parent.getWorldQuaternion(_p); const rest = _a.set(0, -.22, -.975).normalize().applyQuaternion(_p), dir = _b.copy(S[i + 1].p).sub(S[i].p).normalize(); _q.setFromUnitVectors(rest, dir).multiply(_p); B[i].quaternion.copy(_p.invert().multiply(_q)); B[i].updateMatrixWorld(true); }
   }
+  mouth(out) { return this.b.head.localToWorld(out.set(0, .0585, .135)); }
   bonePos(n, out) { return this.b[n].getWorldPosition(out); }
 }

@@ -16,6 +16,7 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 5. **Online** (done): rooms with a five-letter code, up to 4 players: versus, together against the computer, two on two, free-for-all
 6. **Looks**: light and nature (done): energy, lava and the sun glow, contact shadows, smooth ink lines, thick wind-blown grass, painted leafy trees
 7. **Lighting** (done): moving time of day with sun, dusk, moon and lit windows, three-step sun shadows, coloured light from beams, spheres and auras, reflections on water and glass, light shafts, physically based roughness, metal and relief for every surface. Settings > Time of day fixes the hour
+8. **Techniques** (done): pick four of nine before every match and put them on `Q` `E` `F` `R`. New: mouth blast, full nova, precision finger blast, after images, self destruct. The computer brings a random four
 
 ![Before and after](screenshots/s6-1-before-after.jpg)
 ![Lighting, before and after](screenshots/s7-1-before-after.jpg)
@@ -34,8 +35,10 @@ Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 - `src/world/heightfield.js` planet shape, constants (shared with workers). `worker.js` surface-nets meshing. `planet.js` voxels, carving, queries.
 - `toon.js` shared cel lighting; `scenery.js` terrain/ocean/sky/trees/clouds/grass; `city.js` slicing, toppling, debris.
 - `fighter/model.js` rig, poses, face, forms; `game/fighter.js` movement + attacks (`TIERS` = destruction per form).
+- `game/tech.js` list of techniques, costs, keys. A new one also needs a pose, `use()` and a case in `attacks()` in `fighter.js`.
 - `game/ai.js` opponent brain, `LEVELS` = difficulty.
 - `game/cine.js` transformation scene, `game/clash.js` clashes, `game/doom.js` planet decay + break-up cutaway (`Planet.crack/split/drift` do the real fracturing).
 - `world/light.js` time of day, the three shadow sizes and the eight brightest energy lights; the surface shading itself is `toon()` in `world/toon.js` (`RO` roughness, `ME` metal, `bump()`, `relief()`, `mirror()`).
 - `game/ui.js` menus, `MODES`, settings; `G.start(mode, difficulty)` in `main.js` sets up a match. `game/music.js` score sequencer.
+- `game/foley.js` renders the big sounds (hits, guard, booms, beam) in several takes, in a worker; `game/audio.js` plays them and synthesises the rest live. `/sounds.html` on the dev server compares old and new.
 - `game/post.js` ink outlines, speed lines, drawn impact frames. `public/dbg.js` console test helpers.
