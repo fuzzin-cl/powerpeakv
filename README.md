@@ -11,7 +11,7 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 1. **World, flight, destruction** (done)
 2. **Combat** (done): opponent + AI, lock-on, combo hits and knockback, guard, vanish, health / energy HUD, dummy mode (now the sandbox, or `?dummy`), AI level via `?ai=easy|normal|hard|brutal`
 3. **Escalation** (done): forms earned with the pink meter (`Z`), second wind, beam and fist clashes, spheres that drag people into the ground, fissures and eruptions, planet break-up into drifting fragments you keep fighting on
-4. **Modes and menus** (done): title menu, 1v1, 1v2, 2v2, free-for-all, sandbox, four difficulty levels, pause, settings, results, original synthesised music, a new random planet on request
+4. **Modes and menus** (done): title menu, 1v1, 1v2, 2v2, free-for-all, sandbox, four difficulty levels, pause, settings, results, music (five songs by the game's author), a new random planet on request
 
 5. **Online** (done): rooms with a five-letter code, up to 8 players (16 in battle royale for sixteen): versus, together against the computer, teams, free-for-all
 6. **Looks**: light and nature (done): energy, lava and the sun glow, contact shadows, smooth ink lines, thick wind-blown grass, painted leafy trees
@@ -125,6 +125,6 @@ Publish: `npm run build`, then push `dist` to the `gh-pages` branch.
 - `game/cine.js` transformation scene, `game/clash.js` clashes, `game/doom.js` planet decay + break-up cutaway (`Planet.crack/split/drift` do the real fracturing).
 - `world/light.js` time of day, the three shadow sizes and the eight brightest energy lights; the surface shading itself is `toon()` in `world/toon.js` (`RO` roughness, `ME` metal, `bump()`, `relief()`, `mirror()`).
 - `world/drift.js` petals, fireflies and embers. `G.quality(n)` in `main.js` sets what each graphics level draws.
-- `game/ui.js` menus, `MODES`, settings; `G.start(mode, difficulty)` in `main.js` sets up a match. `game/music.js` score sequencer.
+- `game/ui.js` menus, `MODES`, settings; `G.start(mode, difficulty)` in `main.js` sets up a match. `game/music.js` plays `public/music/1.mp3` to `5.mp3` in turn.
 - `game/foley.js` renders every effect in several takes, in two workers; `game/audio.js` plays them, with simple live versions until they are ready. `/sounds.html` on the dev server compares old and new. Sounds in the world need a place: `sfx(name, strength, position)`; without one they come from the fighter being updated (`from`), and `null` plays flat. `hear()` in `main.js` feeds it the camera and the surroundings. `$ears()` in the console shows what it hears.
 - `game/post.js` ink outlines, speed lines, drawn impact frames. `public/dbg.js` console test helpers.

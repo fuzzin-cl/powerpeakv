@@ -17,7 +17,7 @@ import { Clash } from './game/clash.js';
 import { Grab } from './game/grab.js';
 import { Doom } from './game/doom.js';
 import { Post } from './game/post.js';
-import { initAudio, sfx, loop, musicSet, from, listen, space } from './game/audio.js';
+import { initAudio, sfx, loop, from, listen, space } from './game/audio.js';
 import { BIG, K, wants } from './world/size.js';
 import { UI, MODES } from './game/ui.js';
 import { NAMES as TECHS, TECH, SLOTS, isBeam, normKit, randKit, ALL } from './game/tech.js';
@@ -38,7 +38,7 @@ const bar = (p, t) => { $('#load i').style.width = p * 100 + '%'; if (t) $('#loa
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; document.body.prepend(renderer.domElement);
 const newCam = () => new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .6, 14000); let cam = newCam(); const scene = new THREE.Scene(), light = new Light(scene), drift = new Drift(); scene.add(drift.mesh);
-const planet = new Planet(); let lavaM, post, fx, cities, clouds, grass, grass2, trees, skyG, sea, me, frames, slow = 1, slowT = 0, phT = 0; const fighters = [], pool = [], ais = [], dug = []; let luna, sol, ui, chart, muT = 0;
+const planet = new Planet(); let lavaM, post, fx, cities, clouds, grass, grass2, trees, skyG, sea, me, frames, slow = 1, slowT = 0, phT = 0; const fighters = [], pool = [], ais = [], dug = []; let luna, sol, ui, chart;
 const newCS = () => ({ yaw: 0, pitch: -.12, ref: new V(1, 0, 0), dist: 11, look: new V(0, 0, 1), bo: 0, shake: 0, up: new V(0, 1, 0) }), keys = {}, mouse = {}; let cs = newCS();
 // one View per person at this computer: their fighter, camera, lock-on and HUD. `me`, `cam`, `cs` and G.me, G.cam, G.cs always belong to the current one (vw).
 // Outside of on() and each() that is the first player. src: 'kb', 'pad0'..'pad3', or 'any' when you play alone
@@ -216,7 +216,7 @@ function hud(dt) {
   marker(); nameTags(); signs(); arrivals(); if (G.clash?.ui) { H('#push').style.visibility = G.clash.has(me) ? '' : 'hidden'; H('#push i').style.width = 50 + (G.clash.a === me ? 1 : -1) * G.clash.k * 50 + '%'; } const cb = H('#combo'), on = me.hits > 1 && time - me.hitT < 1.6; cb.style.opacity = on ? 1 : 0; if (on && cb.n !== me.hits) { cb.n = me.hits; cb.innerHTML = `${me.hits} <small>HITS</small><br><small>${Math.round(me.dealt)} DMG</small>`; cb.classList.remove('pop'); void cb.offsetWidth; cb.classList.add('pop'); }
   trail(); if ((vw.hudT -= dt) > 0) return; vw.hudT = .1; ui.slots(me, time, vw); const h = planet.health; H('#hp i').style.width = h * 100 + '%'; H('#hp').classList.toggle('low', h < .4); H('#hp b').textContent = planet.broken ? 'DESTROYED' : (h * 100).toFixed(h > .995 && h < 1 ? 2 : 1) + '%'; bars(me, '#p1'); const gr = me.tow && G.clash; bars(gr ? gr.a === me ? gr.b : gr.a : vf().locked && vf().target, '#p2'); /* you only read the energy of whoever you are locked on to */ H('#spd').textContent = Math.round((me.tow || me.v).length() * 1.8) + ' km/h' + (me.cruise > .3 ? '  CRUISE' : ''); H('#alt').textContent = 'ALT ' + Math.round(height(me.p) / 2) + ' m'; H('#city').textContent = 'BUILDINGS LOST ' + cities.lost + ' / ' + cities.total;
 }
-function results(d) { phT += d; if (G.phase === 'over' && phT > 1.6 && !document.body.classList.contains('results') && (!G.doom.state || G.doom.state === 'done')) { banner('', ''); ui.results(portrait); } if ((muT -= d) < 0) { muT = .5; if (G.phase === 'fight') musicSet('battle', Math.max(...fighters.map(f => f.tier))); } }
+function results(d) { phT += d; if (G.phase === 'over' && phT > 1.6 && !document.body.classList.contains('results') && (!G.doom.state || G.doom.state === 'done')) { banner('', ''); ui.results(portrait); } }
 // ---- what you hear from where the camera is: see audio.js. One ray a frame feels out how closed in the place is
 const EARS = [[0, 1], ...[0, 1, 2, 3].map(i => [i * Math.PI / 2 + .4, .7]), ...[0, 1, 2, 3, 4, 5].map(i => [i * Math.PI / 3, .12])], shut = EARS.map(() => 0), _h = new V(), _i = new V(), _j = new V(), _sq = new THREE.Quaternion(), CHARGE = TECHS.filter(t => TECH[t].chg); let earN = 0;
 space.block = (at, skip, ear = 0) => { // metres of rock, and a little for every building, between the camera and a sound

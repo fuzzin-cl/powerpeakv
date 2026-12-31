@@ -1,8 +1,8 @@
 // Everything is synthesised, no samples. foley.js renders them in several takes; S plays simple live versions for the first seconds, until those are ready.
 import { Music } from './music.js';
 import { SR, BOOK } from './foley.js';
-let ac, out, flat, near, amb, rev, cave, open, mus, music, nb, vol = [.7, .8], want = ['menu', 0]; const last = {};
-export function initAudio() { if (ac) { ac.resume(); return; } ac = new AudioContext(); render(); const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 6; out = flat = ac.createGain(); flat.connect(c); near = ac.createGain(); amb = ac.createBiquadFilter(); amb.frequency.value = 18000; amb.Q.value = .4; near.connect(amb).connect(c); rooms(); mus = ac.createGain(); mus.connect(c); c.connect(ac.destination); music = new Music(ac, mus); music.set(...want); setVol(...vol); setInterval(() => ac.state === 'running' && music.run(), 60); nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+let ac, out, flat, near, amb, rev, cave, open, mus, music, nb, vol = [.7, .8]; const last = {};
+export function initAudio() { if (ac) { ac.resume(); return; } ac = new AudioContext(); render(); const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 6; out = flat = ac.createGain(); flat.connect(c); near = ac.createGain(); amb = ac.createBiquadFilter(); amb.frequency.value = 18000; amb.Q.value = .4; near.connect(amb).connect(c); rooms(); mus = ac.createGain(); mus.connect(c); c.connect(ac.destination); music = new Music(ac, mus); setVol(...vol); setInterval(() => ac.state === 'running' && music.run(), 250); nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
 function noise(t, l, f0, f1, g, type = 'lowpass', q = 1) { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + l); const a = ac.createGain(); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + l); s.connect(f).connect(a).connect(out); s.start(t, Math.random()); s.stop(t + l); }
 function tone(t, l, f0, f1, g, type = 'sine') { const o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + l); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.001, t + l); o.connect(a).connect(out); o.start(t); o.stop(t + l); }
 const S = {
@@ -74,7 +74,6 @@ export function loop(n, g, pitch = 1, id = '', at = null) {
   l.a.gain.setTargetAtTime(l.made && n === 'charge' ? g * .7 : g, t, .06); if (l.made) return void l.s.playbackRate.setTargetAtTime(Math.min(2, pitch), t, .1); l.f.frequency.setTargetAtTime(DEF[n][1] * pitch, t, .08); l.o.frequency.setTargetAtTime((n === 'beam' ? 82 : 55) * pitch, t, .1);
 }
 
-export function setVol(m, s) { vol = [m, s]; if (!ac) return; mus.gain.setTargetAtTime(m * m * .9, ac.currentTime, .05); for (const b of [near, flat]) b.gain.setTargetAtTime(s * s * .8, ac.currentTime, .05); }
-export function musicSet(mode, level = 0) { want = [mode, level]; music?.set(mode, level); }
+export function setVol(m, s) { vol = [m, s]; if (!ac) return; music.on = m > 0; mus.gain.setTargetAtTime(m * m * .9, ac.currentTime, .05); for (const b of [near, flat]) b.gain.setTargetAtTime(s * s * .8, ac.currentTime, .05); }
 export function pauseAudio(on) { if (!ac) return; music.duck(on); for (const k in loops) loops[k].a.gain.setTargetAtTime(0, ac.currentTime, .05); }
 if (import.meta.env?.DEV) window.$ears = () => ({ space, ear, loops, voices, locate, ctx: ac, out: amb });
