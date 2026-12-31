@@ -34,8 +34,8 @@ export function rawHeight(x, y, z) {
 export const biomeAt = (x, y, z) => Math.min(1, Math.max(0, .5 + fbm(x * 2.6 + 50, y * 2.6, z * 2.6, 4) * 1.3));
 // how far (x, y, z) is from the middle of the arena, square-wise. A: its up, east, north as nine numbers
 export function arenaDist(x, y, z, A) { const q = x * A[0] + y * A[1] + z * A[2]; return q < .8 ? 1e9 : Math.max(Math.abs(x * A[3] + y * A[4] + z * A[5]), Math.abs(x * A[6] + y * A[7] + z * A[8])) * ARENA_D / q; }
-// the small arenas: up, east, north and the distance of the floor from the planet's centre, then how far the level ground goes on past the floor and how far below it that lies, as twelve numbers. Returns the square-wise distance to the middle of this one
-export function padDist(x, y, z, A) { const q = x * A[0] + y * A[1] + z * A[2]; return q < .97 ? 1e9 : Math.max(Math.abs(x * A[3] + y * A[4] + z * A[5]), Math.abs(x * A[6] + y * A[7] + z * A[8])) * A[9] / q; }
+// the small arenas: up, east, north and the distance of the floor from the planet's centre, then how far the level ground goes on past the floor and how far below it that lies, as twelve numbers. Returns the square-wise distance to the middle of this one. A thirteenth number marks an island, which is round with an uneven shore
+export function padDist(x, y, z, A) { const q = x * A[0] + y * A[1] + z * A[2]; if (A[12] && q >= .97) { const a = x * A[3] + y * A[4] + z * A[5], b = x * A[6] + y * A[7] + z * A[8], t = Math.atan2(b, a); return Math.hypot(a, b) * A[9] / q * (1 + .08 * Math.sin(t * 3 + 1) + .05 * Math.sin(t * 5)); } return q < .97 ? 1e9 : Math.max(Math.abs(x * A[3] + y * A[4] + z * A[5]), Math.abs(x * A[6] + y * A[7] + z * A[8])) * A[9] / q; }
 export function heightAt(x, y, z, cities, A, pads = []) {
   let h = rawHeight(x, y, z);
   for (const c of cities) {
@@ -44,7 +44,7 @@ export function heightAt(x, y, z, cities, A, pads = []) {
     if (a < CITY_R * 1.75) h += (CITY_H - h) * ss(CITY_R * 1.75, CITY_R * 1.06, a);
   }
   if (A) { const m = arenaDist(x, y, z, A), top = ARENA_D / (x * A[0] + y * A[1] + z * A[2]) - R0; if (m <= ARENA) return top; if (m <= ARENA + APRON) return top - APRON_H * Math.min(1, (m - ARENA) / 5); const low = APRON_H + 3 * Math.min(1, (m - ARENA - APRON) / 5); /* sloped, as the ground is too coarse for a clean upright edge */ if (m < ARENA + 170) h = top - low + (h - top + low) * ss(ARENA + APRON + 12, ARENA + 170, m); } // down over the step to the grass
-  for (const p of pads) { const m = padDist(x, y, z, p); const out = PAD_OUT + p[10]; if (m > PAD + out) continue; const top = p[9] / (x * p[0] + y * p[1] + z * p[2]) - R0; if (m <= PAD) return top; const low = top - p[11] * Math.min(1, (m - PAD) / 5); h = low + (h - low) * ss(PAD + p[10], PAD + out, m); }
+  for (const p of pads) { const m = padDist(x, y, z, p); const out = PAD_OUT + p[10]; if (m > PAD + out) continue; const top = p[9] / (x * p[0] + y * p[1] + z * p[2]) - R0; if (p[12]) { if (m < 34) return top; const sand = top - (top + 1.5) * ss(34, 72, m); h = sand + (h - sand) * ss(64, PAD + out, m); continue; } if (m <= PAD) return top; const low = top - p[11] * Math.min(1, (m - PAD) / 5); h = low + (h - low) * ss(PAD + p[10], PAD + out, m); }
   return h;
 }
 export function faceDir(f, u, v, o) {
