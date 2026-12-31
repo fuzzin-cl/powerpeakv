@@ -8,7 +8,7 @@ import { TIMES } from '../world/light.js';
 import { R0 } from '../world/heightfield.js';
 import { U, STYLES } from '../world/toon.js';
 import { HP } from './fighter.js';
-import { LIGHT, HEAVY, TECH, PRESETS, SLOTS, NONE, normKit, randKit, isBeam } from './tech.js';
+import { LIGHT, HEAVY, TECH, PRESETS, SLOTS, NONE, normKit, randKit, isBeam, slotOf } from './tech.js';
 import { CITIES } from './map.js';
 import { moon } from '../world/gravity.js';
 import { RARITY } from './trainers.js';
@@ -118,7 +118,7 @@ export class UI {
     }));
   }
   slots(f, time, v) {
-    const T = this.G.trainers, sw = v.swap, ask = T.asks(f) || !!sw, out = sw ? sw.a : T.trade(f) ? T.outOf(f) : -9; v.cells?.forEach((e, i) => { e.classList.toggle('pick', !!sw && i - 2 === out); e.classList.toggle('out', !ask && i - 2 === out); e.classList.toggle('ask', ask && i > 1); });
+    const T = this.G.trainers, sw = v.swap, ask = T.asks(f) || !!sw, art = T.art(f) && f.study.k >= 1 ? +(slotOf(f.study.of.tech) === 'h') : -1, out = sw ? sw.a : T.trade(f) ? T.outOf(f) : -9; v.cells?.forEach((e, i) => { e.classList.toggle('pick', !!sw && i - 2 === out); e.classList.toggle('out', !ask && i - 2 === out); e.classList.toggle('ask', ask && i > 1 || i === art); });
     const k = f.kit, inc = incoming(f, this.G); let vs = false; v.cells?.forEach((e, i) => { const id = i === 0 ? k.l : i === 1 ? k.h : k.s[i - 2], o = info(k, i), cd = f.scd[id] || 0; e.firstChild.style.height = (o.cd ? Math.min(1, cd / o.cd) * 100 : 0) + '%'; e.classList.toggle('low', f.ki < (o.cost || 0)); e.classList.toggle('on', !!id && f.act?.n === id); const now = inc && i > 1 && !!o.clash && (f.act ? f.act.n === id : f.ki >= o.cost); e.classList.toggle('now', now); if (now) vs ||= v.capOf[i]; });
     const h = f.hp <= 0 ? '' : f.act?.n === 'self' ? `SELF DESTRUCT   -${Math.round(f.act.paid / HP * 100)}% HEALTH   ${Math.round(f.act.dmg)} DAMAGE` : sw ? sw.a < 0 ? `MOVE WHICH ONE?  ${B.contains('touch') ? 'TAP' : 'PRESS'} ${[0, 1, 2, 3].map(i => this.cap(i, v)).join(' / ')}` : `MOVE ${info(k, sw.a + 2).c || info(k, sw.a + 2).n} TO:  ${[0, 1, 2, 3].filter(i => i !== sw.a).map(i => this.cap(i, v)).join(' / ')}` : ask ? `SWAP ONE OUT:  ${B.contains('touch') ? 'TAP' : 'PRESS'} ${[0, 1, 2, 3].map(i => this.cap(i, v)).join(' / ')}` : f.web > 0 ? `WEBBED!  ${B.contains('touch') ? 'PUSH THE STICK FAR' : `HOLD ${v.hud.classList.contains('usepad') ? 'RT' : 'SHIFT'}`} TO TEAR FREE` : vs ? (isBeam(f.act) ? f.act.go ? 'CLASH !' : `CLASH !  RELEASE ${vs}` : `CLASH !  FIRE BACK WITH ${vs}`) : f.veil > 0 ? 'INVISIBLE  ' + f.veil.toFixed(1) : '', e = v.hud.querySelector('#hint'); if (e.textContent !== h) e.textContent = h;
   }

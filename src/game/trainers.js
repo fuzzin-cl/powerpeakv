@@ -7,7 +7,7 @@ import { Model, puppet, HIP } from '../fighter/model.js';
 import { TECH, NAMES, START, known, free } from './tech.js';
 import { fx } from '../world/toon.js';
 import { sfx } from './audio.js';
-import { FIRST, add, stepLoot, take, useful as wants } from './loot.js';
+import { FIRST, add, stepLoot, take, contested, useful as wants } from './loot.js';
 import { stepStakes, mate } from './stakes.js';
 import { BIG } from '../world/size.js';
 import { R0, CITY_R, ARENA } from '../world/heightfield.js';
@@ -17,7 +17,7 @@ export const RARITY = [ // pow: damage. use: energy and cooldown
   { n: 'EPIC', c: '#b45cff', pow: 1.5, use: .7, time: 2.3, count: 5 }, { n: 'LEGENDARY', c: '#ffb020', pow: 1.9, use: .5, time: 3, count: 2 },
 ];
 export const REACH = 9;
-const ARTS = ['zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'fist', 'smash', 'fist', 'smash']; // everyone starts with fists and smash; the other basic attacks lie around, once each
+const ARTS = ['zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'fist', 'smash', 'fist', 'smash']; // everyone starts with fists and smash; the other basic attacks are at the trainers' places, once each
 const HAIR = [0, 0, 0, 4, 5];
 export const dice = s => { s = (s % 2147483646) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
 
@@ -32,14 +32,14 @@ export function wild(planet, rnd, taken, gap) {
 }
 
 export class Trainers {
-  constructor(G) { this.G = G; this.L = []; this.models = []; this.scanT = 0; this.spills = []; this.nextT = FIRST; this.beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, .5, 0); }
+  constructor(G) { this.G = G; this.L = []; this.models = []; this.scanT = 0; this.spills = []; this.bag = []; this.nextT = FIRST; this.beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, .5, 0); }
   start(seed) {
     const G = this.G, rnd = dice(seed), deal = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; }, at = (...k) => deal(G.planet.sites.filter(s => k.includes(s.kind))), sites = [...at('tourney'), ...at('arena'), ...at('hall', 'bonsai')], taken = [], deck = Array.from({ length: BIG ? 4 : 2 }, () => deal(NAMES)).flat(); this.stop();
     for (let lv = 4; lv > 0; lv--) for (let i = 0; i < RARITY[lv].count * (BIG ? 2 : 1); i++) { const s = sites.shift(); taken.push(s.spot); this.L.push(this.build(s.spot, lv, deck.splice(lv > 1 ? 0 : deck.findIndex(t => !START.includes(t)), 1)[0], s.n)); } // the best at the grandest places, and no common trainer for what everybody already has
-    for (const k of BIG ? [...ARTS, ...ARTS] : ARTS) { const u = wild(G.planet, rnd, taken, 300); taken.push(u); add(this, 'art', k, 0, u, 30); }
+    const places = deal(G.planet.sites); for (const k of BIG ? [...ARTS, ...ARTS] : ARTS) { const s = places.pop(); add(this, 'art', k, 0, s.spot.clone().multiplyScalar(R0).addScaledVector(s.e, 24), 30); } // basic attacks wait beside some of the trainers
     this.base = this.L.length; this.settle(true); return taken;
   }
-  stop() { for (const t of this.L) { this.G.scene.remove(t.m, t.ray); t.m.traverse(o => o.isSkinnedMesh && o.skeleton.dispose()); } this.L.length = this.spills.length = this.base = 0; this.nextT = FIRST; for (const f of this.G.fighters) { f.study = null; f.skip?.clear(); } }
+  stop() { for (const t of this.L) { this.G.scene.remove(t.m, t.ray); t.m.traverse(o => o.isSkinnedMesh && o.skeleton.dispose()); } this.L.length = this.bag.length = this.spills.length = this.base = 0; this.nextT = FIRST; for (const f of this.G.fighters) { f.study = null; f.skip?.clear(); } }
   build(u, lv, tech, front) {
     let M = this.models[lv]; if (!M) { M = this.models[lv] = new Model('trainer' + lv); M.setForm(HAIR[lv]); M.face('calm'); M.setPose('stand'); M.update(1, 0, { sharp: 99 }); M.root.updateMatrixWorld(true); }
     const m = cloneRig(M.root), h = M.hair, c = new THREE.Color(RARITY[lv].c); m.traverse(o => { if (o.isMesh) o.frustumCulled = false; if (o.geometry === h.a.geometry) { o.castShadow = false; o.onBeforeRender = h.a.onBeforeRender; } });
@@ -53,16 +53,19 @@ export class Trainers {
   // with four techniques, a new one has to take the place of another: a player must press the key of the one to give up, the computer gives up its weakest
   trade(f) { const t = f.study?.of; return !!t?.tech && t.kind !== 'art' && free(f) < 0 && !f.kit.s.includes(t.tech) && this.useful(f, t); }
   outOf(f) { const S = f.kit.s, r = f.rar; let i = 0; for (let k = 1; k < 4; k++) if (r[S[k]] < r[S[i]]) i = k; return f.study?.out ?? i; }
+  art(f) { const t = f.study?.of; return !f.bot && t?.kind === 'art' && this.useful(f, t); } // about to swap a basic attack: a player has to agree, by pressing the button it goes on
   asks(f) { return !f.bot && this.trade(f) && f.study.out === undefined; }
   // what the computer goes for before any trainer. Basic attacks only when they are on the way
   prize(f, max) { let b = null, bd = max; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (t.kind && d < bd && (t.kind !== 'art' || d < 220) && this.useful(f, t)) { bd = d; b = t; } } return b; }
+  capsule(f, max) { let b = null, bd = max; for (const t of this.L) { const d = t.reach ? t.p.distanceTo(f.p) : 1e9; if (d < bd && this.useful(f, t)) { bd = d; b = t; } } return b; }
   near(f, max = 1e9, want = true) { let b = null, bd = max; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (d < bd && t.on && (!want || this.useful(f, t))) { bd = d; b = t; } } return b; }
+  at(f) { let b = null, bd = 1e9; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (d < bd && d < (t.reach || REACH) && t.on && this.useful(f, t)) { bd = d; b = t; } } return b; } // what somebody is close enough to take
   step(dt) {
     const G = this.G; if (!this.L.length) return; if ((this.scanT -= dt) <= 0) { this.scanT = .8; this.settle(); }
     for (const t of this.L) { const d = G.near(t.p); t.m.visible = t.on && (d < 700 || t.fall > 0); t.ray.visible = t.on && (d < 1500 || t.tall > 100); if (t.rig && t.m.visible && d < 220) t.rig.update(dt, G.time + t.lv, { sharp: 12 }); }
     stepLoot(this, dt); stepStakes(G, dt); if (G.phase === 'fight') for (const f of G.fighters) {
-      const t = f.hp > 0 && !(f.stun > 0) && !f.act && this.near(f, REACH); if (!t || t.fall > 0) { f.study = null; continue; } if (f.study?.of !== t) f.study = { of: t, k: 0 }; f.study.k = Math.min(1, f.study.k + dt / (t.time || RARITY[t.lv].time));
-      if (f.study.k >= 1 && !this.asks(f) && !G.net?.guest) this.learn(f, t);
+      const t = f.hp > 0 && !(f.stun > 0) && !f.act && this.at(f); if (!t || t.fall > 0) { f.study = null; continue; } if (f.study?.of !== t) f.study = { of: t, k: 0 }; if (contested(G, t, f)) continue; f.study.k = Math.min(1, f.study.k + dt / (t.time || RARITY[t.lv].time));
+      if (f.study.k >= 1 && !this.asks(f) && !(this.art(f) && f.study.out === undefined) && !G.net?.guest) this.learn(f, t);
     }
   }
   learn(f, t, out = this.outOf(f)) {
