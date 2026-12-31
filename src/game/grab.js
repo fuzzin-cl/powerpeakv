@@ -7,6 +7,7 @@ import { C } from '../fx/effects.js';
 import { sfx } from './audio.js';
 import { Clash } from './clash.js';
 import { TECH } from './tech.js';
+import { HP } from './fighter.js';
 import { RARITY } from './trainers.js';
 import { CORE_R } from '../world/heightfield.js';
 import { upAt, height, sunGap, EDGE } from '../world/gravity.js';
@@ -36,7 +37,7 @@ export class Grab extends Clash {
     const { a, b } = this, gap = Math.min(1.1, .7 + this.t * 2); for (const f of [a, b]) { f.v.set(0, 0, 0); f.tow.copy(this.dir).multiplyScalar(this.sp); if (f.act) { f.act.t = 1; f.act.rush = true; } f.inv = .1; }
     a.p.copy(this.at).addScaledVector(this.dir, -gap); b.p.copy(this.at).addScaledVector(this.dir, gap); if (a.act) a.act.pose = this.sp > 34 ? 'grabRam' : 'grabHold'; if (b.act) b.act.pose = this.L && Math.sin(this.G.time * 17) > 0 ? 'tumble' : 'hurt'; this.mid.copy(this.at);
   }
-  harm(n) { const { a, b } = this, m = a.mul; n *= Math.max(.25, 1 - this.dealt / 450); this.dealt += n; b.inv = 0; b.guarding = false; a.mul = this.pow; b.hurt(a, n, this.dir, { soft: true }); a.mul = m; b.inv = .1; b.model.uni.uFlash.value = Math.max(b.model.uni.uFlash.value, .4); } // the longer the ride, the less each knock adds
+  harm(n) { const { a, b } = this, m = a.mul; n *= Math.max(.25, 1 - this.dealt / (HP * .45)); this.dealt += n; b.inv = 0; b.guarding = false; a.mul = this.pow; b.hurt(a, n, this.dir, { soft: true }); a.mul = m; b.inv = .1; b.model.uni.uFlash.value = Math.max(b.model.uni.uFlash.value, .4); } // the longer the ride, the less each knock adds
   update(dt) {
     const { G, a, b } = this, P = G.planet; if (a.hp <= 0 || b.hp <= 0 || a.stun > 0 || !a.act || !b.act) { this.end(); return true; }
     if (!G.ais.some(x => x.f === a)) { if (!a.in.grab) this.up1 = true; else if (this.up1) this.drop = true; } // a second press lets go

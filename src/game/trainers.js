@@ -7,7 +7,7 @@ import { Model, puppet, HIP } from '../fighter/model.js';
 import { TECH, NAMES } from './tech.js';
 import { fx } from '../world/toon.js';
 import { sfx } from './audio.js';
-import { FIRST, stepLoot, take, useful as wants } from './loot.js';
+import { FIRST, add, stepLoot, take, useful as wants } from './loot.js';
 import { stepStakes, mate } from './stakes.js';
 import { R0, CITY_R, ARENA } from '../world/heightfield.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _q = new THREE.Quaternion(), Y = new V(0, 1, 0);
@@ -16,6 +16,7 @@ export const RARITY = [ // pow: damage. use: energy and cooldown
   { n: 'EPIC', c: '#b45cff', pow: 1.5, use: .7, time: 2.3, count: 5 }, { n: 'LEGENDARY', c: '#ffb020', pow: 1.9, use: .5, time: 3, count: 2 },
 ];
 export const REACH = 9;
+const ARTS = ['zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'fist', 'smash', 'fist', 'smash']; // everyone starts with fists and smash; the other basic attacks lie around, once each
 const HAIR = [0, 0, 0, 4, 5];
 export const dice = s => { s = (s % 2147483646) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
 
@@ -34,6 +35,7 @@ export class Trainers {
   start(seed) {
     const G = this.G, rnd = dice(seed), deal = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; }, pads = deal(G.planet.pads.map(p => p.u)), taken = [], deck = [...deal(NAMES), ...deal(NAMES)]; this.stop();
     for (let lv = 4; lv > 0; lv--) for (let i = 0; i < RARITY[lv].count; i++) { const u = pads.length ? pads.pop().clone() : wild(G.planet, rnd, taken, 480); taken.push(u); this.L.push(this.build(u, lv, deck.shift(), rnd() * 6.28)); }
+    for (const k of ARTS) { const u = wild(G.planet, rnd, taken, 300); taken.push(u); add(this, 'art', k, 0, u, 90); }
     this.settle(true); return taken;
   }
   stop() { for (const t of this.L) { this.G.scene.remove(t.m, t.ray); t.m.traverse(o => o.isSkinnedMesh && o.skeleton.dispose()); } this.L.length = this.spills.length = 0; this.nextT = FIRST; for (const f of this.G.fighters) { f.study = null; f.skip?.clear(); } }
@@ -46,9 +48,9 @@ export class Trainers {
   settle(all, L = this.L) { // they come down with the ground, and are gone once there is none
     const P = this.G.planet; for (const t of L) { if (!all && !t.on) continue; const g = P.broken ? -1 : P.raycast(_a.copy(t.u).multiplyScalar(R0 + 160), _b.copy(t.u).negate(), 420); t.on = g >= 0; t.p.copy(t.u).multiplyScalar(R0 + 160 - Math.max(0, g) + HIP); t.m.position.copy(t.p); t.ray.position.copy(t.p).addScaledVector(t.u, -HIP - 1); }
   }
-  useful(f, t) { if (t.pad) return !!mate(f) && !(f.skip?.get(t) > this.G.time); if (!t.on || f.bot && f.skip?.get(t) > this.G.time) return false; if (t.kind && !t.tech) return wants(f, t); const S = f.kit.s, r = f.rar; if (S.includes(t.tech)) return r[t.tech] < t.lv; return S.length < 4 || !f.bot || S.some(k => r[k] < t.lv); } // a player may trade for anything, the computer only for something rarer
+  useful(f, t) { if (t.pad) return !!mate(f) && !(f.skip?.get(t) > this.G.time); if (!t.on || f.bot && f.skip?.get(t) > this.G.time) return false; if (t.kind === 'art' || t.kind && !t.tech) return wants(f, t); const S = f.kit.s, r = f.rar; if (S.includes(t.tech)) return r[t.tech] < t.lv; return S.length < 4 || !f.bot || S.some(k => r[k] < t.lv); } // a player may trade for anything, the computer only for something rarer
   // with four techniques, a new one has to take the place of another: a player must press the key of the one to give up, the computer gives up its weakest
-  trade(f) { const t = f.study?.of; return !!t?.tech && f.kit.s.length > 3 && !f.kit.s.includes(t.tech) && this.useful(f, t); }
+  trade(f) { const t = f.study?.of; return !!t?.tech && t.kind !== 'art' && f.kit.s.length > 3 && !f.kit.s.includes(t.tech) && this.useful(f, t); }
   outOf(f) { const S = f.kit.s, r = f.rar; let i = 0; for (let k = 1; k < 4; k++) if (r[S[k]] < r[S[i]]) i = k; return f.study?.out ?? i; }
   asks(f) { return !f.bot && this.trade(f) && f.study.out === undefined; }
   prize(f, max) { let b = null, bd = max; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (t.kind && d < bd && this.useful(f, t)) { bd = d; b = t; } } return b; }
@@ -63,7 +65,7 @@ export class Trainers {
   }
   learn(f, t, out = this.outOf(f)) {
     const G = this.G; if (!t?.on || t.tech && !this.useful(f, t)) return; f.study = null; const go = () => {
-      if (!t.tech) return take(this, f, t); if (t.kind) t.on = false; // a prize is there only once
+      if (!t.tech || t.kind === 'art') return take(this, f, t); if (t.kind) t.on = false; // a prize is there only once
       const S = f.kit.s, r = f.rar; let i = S.indexOf(t.tech); if (i < 0) { i = S.length; if (i > 3) { i = out; delete r[S[i]]; f.in[S[i]] = false; } S[i] = t.tech; }
       r[t.tech] = t.lv; f.scd[t.tech] = 0; f.rel[t.tech] = false; const c = new THREE.Color(RARITY[t.lv].c); G.fx.shell(f.p, 10 + t.lv * 5, c, .5); G.fx.ring(f.p, 12 + t.lv * 6, f.up, c, .5); G.fx.spark(f.p, 14 + t.lv * 10, 34 + t.lv * 8, c, .4); sfx('ready', 0, f.p);
       G.mine(f, () => { G.ui.keys(f.kit, G.views.find(v => v.me === f)); G.say(TECH[t.tech].n, `${RARITY[t.lv].n}  -  ON ${G.ui.cap(i, G.views.find(v => v.me === f))}`, 1500, RARITY[t.lv].c); });
