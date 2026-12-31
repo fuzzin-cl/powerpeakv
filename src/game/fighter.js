@@ -26,6 +26,7 @@ export const FULL = 120, LAST = 80; // the pink bar is ready at 100 and holds up
 export const HP = 700, RAGE = 110 / HP; // everyone's health, and how much of the pink bar a point of damage taken is worth (dealt: about two thirds). Tied together, so that a fight sees as many forms whatever the health
 const AURA = [1, 1, 1.25, 1.55, 1.95, 2.4]; // flame size per form, the same at rest and in action. Charging adds 15%, less than one form's step
 const PACE = [.7, .74, .88, .92, .96, 1], QUICK = ['punch', 'smash', 'blast', 'zap', 'slash']; // how fast each form gets through its basic attacks: Base is the slowest, Legendary the biggest step up, as it is for movement in TIERS
+const WIDE = 1.7; // self destruct hurts this much further out than it digs
 const ORDER = ['grab', 'self', 'nova', 'beam', 'mouth', 'orb', 'guide', 'rain', 'finger', 'volley', 'disc', 'swarm', 'snare', 'mine', 'after', 'blast']; // when several keys are down
 export class Fighter {
   constructor(G, skin, team = 0) {
@@ -192,9 +193,9 @@ export class Fighter {
   muzzle(o) { return this.act?.n === 'mouth' ? this.model.mouth(o).addScaledVector(this.aim, this.act.go ? .95 : .35) : this.hand(1, o).add(this.hand(-1, _w)).multiplyScalar(.5); }
   fingertip(o) { return this.hand(-1, o).addScaledVector(this.aim, .49); }
   novaR(k) { return THREE.MathUtils.lerp(this.T.orb[0] * 1.2 + 6, this.T.orb[1] * .8 + 10, k ** 1.2); }
-  get selfR() { return Math.min(340, this.T.orb[1] * 1.5 + 25); }
-  nova(r, dmg, o) { // every direction at once
-    const G = this.G, p = this.p.clone(); this.v.set(0, 0, 0); G.clearShots(p, r, this.team); G.explode(p, r, this.col); G.fx.shell(p, r * 1.3, C.whi, .35); G.fx.shell(p, r * 2, this.pa, .55); G.fx.ring(p, r * 2.6, this.up, this.pb, .6); for (let i = 0; i < 10; i++) this.zap(p, new V().randomDirection(), r * .5, r * 1.5, .15 + r * .012); sfx('nova', 0, p); G.area(p, r, dmg, this, o);
+  get selfR() { return Math.min(340, this.T.orb[1] * 1.5 + 25) * WIDE; }
+  nova(r, dmg, o, far = r) { // every direction at once. r: what it digs, far: how far out it hurts
+    const G = this.G, p = this.p.clone(); this.v.set(0, 0, 0); G.clearShots(p, far, this.team); G.explode(p, r, this.col); G.fx.shell(p, r * 1.3, C.whi, .35); G.fx.shell(p, r * 2, this.pa, .55); G.fx.ring(p, r * 2.6, this.up, this.pb, .6); for (let i = 0; i < 10; i++) this.zap(p, new V().randomDirection(), r * .5, r * 1.5, .15 + r * .012); sfx('nova', 0, p); G.area(p, far, dmg, this, o);
   }
   pierce(a) { // a ray no wider than a finger, there the instant it fires
     const G = this.G, T = this.T, k = a.k, o = a.o = this.fingertip(new V()), d = a.d = this.dir(o), far = T.reach * (1.5 + .5 * k), hit = G.planet.raycast(o, d, far), end = a.len = hit < 0 ? far : Math.min(far, hit + T.drill * (.4 + 1.6 * k)); a.w = .16 + k * .3 + this.tier * .12; const e = o.clone().addScaledVector(d, end); swatLine(G, this, o, d, end, a.w + 1.5);
@@ -222,7 +223,7 @@ export class Fighter {
   }
   reveal() { if (this.mask) { this.mask = 0; this.G.unghost(this.G.fighters.indexOf(this), -1); } }
   selfDestruct({ dmg, r }) {
-    const G = this.G, all = this.hp <= 1; this.act = null; for (const s of [1, -1]) G.fx.column(this.p, this.up.clone().multiplyScalar(s), r * .2, r * 5, this.pa, this.pb, .9); G.li = -9; this.nova(r, dmg, { pierce: true, stun: 1.2 }); this.shk(1.5); this.cd = .6;
+    const G = this.G, all = this.hp <= 1; this.act = null; for (const s of [1, -1]) G.fx.column(this.p, this.up.clone().multiplyScalar(s), r / WIDE * .2, r / WIDE * 5, this.pa, this.pb, .9); G.li = -9; this.nova(Math.min(374, r / WIDE), dmg, { pierce: true, stun: 1.2 }, r); G.fx.shell(this.p, r, this.pa, .7); G.fx.ring(this.p, r, this.up, C.whi, .8); this.shk(1.5); this.cd = .6;
     if (this.immortal) { this.hp = HP; if (all) this.stun = 1; return; } if (!all) return; // paid only part of it: still standing
     this.rage = 0; this.ko(this, this.up.clone()); this.v.copy(this.up).multiplyScalar(30); // no second wind for the one who did it
   }
@@ -244,7 +245,7 @@ export class Fighter {
       case 'blast': return this.start(n, .13, { pose: side, sharp: 34, aim: true, go: true, k });
     }
   }
-  selfPower(a) { const q = Math.min(1, (a.q || 0) / (100 - TECH.self.cost)), h = (a.paid || 0) / HP; return { dmg: 60 + 120 * q + .8 * (a.paid || 0), r: this.selfR * (.3 + .2 * q + .6 * h) }; }
+  selfPower(a) { const c = Math.min(100 - TECH.self.cost, a.q || 0) + 3 * (a.paid || 0); return { dmg: 60 + 1.5 * c, r: Math.min(1000, this.selfR * (.25 + .002 * c)) }; } // c: the charge, a point of health is worth three of ki. It sets damage and size alike
   pour(a, dt, from = 0) { // charging: energy flows in for as long as there is any. Returns how full it is, 1 = a whole bar went in
     const S = TECH[a.n], all = 100 - S.cost; if (a.t < from) return 0; const q = Math.min(this.ki, all / S.chg * dt); this.ki -= q; if (this.ki < .05) this.ki = 0; a.q = (a.q || 0) + q; const k = a.q / all; a.top = k > .985 || !this.ki; return k > .985 ? 1 : k;
   }
@@ -277,7 +278,7 @@ export class Fighter {
       case 'guide': this.scd.guide = TECH.guide.cd; /* counts down once the sphere is gone */ if (!a.s) { if (a.t > .12) { this.hand(-1, _a).addScaledVector(this.aim, 1.5); a.s = G.shoot('orb', this, _a, this.dir(_a), THREE.MathUtils.lerp(T.orb[0], T.orb[1], .15 + .6 * a.k), (1.1 + this.tier * .35) * (.8 + .8 * a.k), 0, { x: 'guide', free: true, dmg: 70 + 100 * a.k, life: 9, sp: 115 + this.tier * 55 }); sfx('fire'); G.fx.glint(_a, 4, this.pa, .2); } break; }
         if (!G.shots.includes(a.s)) { this.act = null; break; } a.s.d.lerp(G.aimPoint(this, _a).sub(a.s.m.position).normalize(), Math.min(1, dt * 4)).normalize(); if (!I.guide) a.up = true; if (I.guide && a.up || a.t > 3 + 3.5 * a.k + this.tier * .4) { a.s.t = 99; this.act = null; } break;
       case 'self': {
-        if (this.ki > 0) this.pour(a, dt); else { const q = Math.min(this.hp - 1, HP * .2 * dt); this.hp -= q; a.paid += q; } /* every last bit of ki first and fast, then health, slower */ const P = this.selfPower(a); a.dmg = P.dmg; a.k = Math.min(1, (P.dmg - 60) / 620); if (!I.self && a.t > .35 || this.hp <= 1) { this.selfDestruct(P); break; } const pu = Math.abs(Math.sin(a.t * (5 + a.k * 12))); this.model.uni.uFlash.value = Math.max(this.model.uni.uFlash.value, pu * a.k * .8); this.shk(.12 + a.k * .5, true); G.fx.flash(this.p, 20 + 60 * a.k, this.col, .1, .5 + pu * .5);
+        if (this.ki > 0) this.pour(a, dt); else { const q = Math.min(this.hp - 1, HP * .2 * dt); this.hp -= q; a.paid += q; } /* every last bit of ki first and fast, then health, slower */ const P = this.selfPower(a); a.dmg = P.dmg; a.k = Math.min(1, (P.dmg - 60) / 1800); if (!I.self && a.t > .35 || this.hp <= 1) { this.selfDestruct(P); break; } const pu = Math.abs(Math.sin(a.t * (5 + a.k * 12))); this.model.uni.uFlash.value = Math.max(this.model.uni.uFlash.value, pu * a.k * .8); this.shk(.12 + a.k * .5, true); G.fx.flash(this.p, 20 + 60 * a.k, this.col, .1, .5 + pu * .5);
         if (Math.random() < dt * (20 + 50 * a.k)) this.zap(this.p, new V().randomDirection(), 1.2, 4 + a.k * (6 + this.tier * 3), .08 + a.k * .12); if (Math.random() < dt * 60 * a.k) this.lift(); if ((a.pt = (a.pt || 0) - dt) <= 0) { a.pt = .42 - a.k * .28; G.fx.shell(this.p, 5 + a.k * 9, a.k > .6 ? C.whi : this.pb, .3); sfx('boom', .1 + a.k * .3); } break;
       }
     }
