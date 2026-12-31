@@ -95,9 +95,17 @@ Controllers also work alone, online and in the menus: sticks move and look, A up
 ![Split screen](screenshots/split-1-broken-planet.jpg)
 
 ## Online
-On the published page, press Play online > Host a room and send the link or the five-letter code. No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
+Play online opens the lobby: every public game, CREATE PUBLIC GAME (listed for everyone), CREATE PRIVATE GAME (only with the link or five-letter code) and a box for a code. The host can switch between public and private at any time. In every mode except Players only the host can start alone against the computer.
+
+While a public game is being fought, a light flashes at the top right of the title, pause and result screens. It opens the lobby, where you take over one of that fight's computer fighters. Once the planet starts breaking up nobody new gets in until the next fight. When a player leaves, the computer takes their fighter back.
+
+No game server: the host's browser runs the fight and guests connect straight to it (WebRTC). PeerJS's free public service introduces the browsers and relays only if a network blocks direct connections (`src/game/p2p.js`).
 
 `npm run online` is the alternative for a home network: it serves the game and its rooms on port 5180. Add `?p2p` to a local address to use direct connections there.
+
+`src/game/hall.js` is the public list. With our own server the server keeps it. On the published page a public host pins a small card (room code, mode, difficulty, who is a player or a computer) on two free public message boards (MQTT: broker.emqx.io and broker.hivemq.com). Anyone can read or write there, so cards hold nothing personal and are checked before use. Private rooms never connect to them.
+
+`src/game/sync.js` lets somebody in mid-fight: the host packs every changed chunk, building, tree and pickup, the newcomer unpacks it, then the usual events carry on. New world state that is not in chunks, `alive` flags or the fighters needs adding there. `f.slot` is the character, `f.seat` the player in it (-1: the computer).
 
 `server/rooms.js` holds the room rules for both. `src/game/net.js`: guests send keys, the host sends snapshots plus a list of every carve, effect and sound (`tap`), which guests replay (`play`) on their own copy of the same seeded planet. Anything new that changes the world must go through a tapped call.
 

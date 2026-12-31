@@ -206,7 +206,7 @@ export class Planet {
   }
   apply(c, op, s0) {
     const deep = c.c.length() < CORE_R + 230;
-    if (!deep && !c.moon && op.own === undefined && s0 < -HALF - op.R * .22) { if (c.kind) { this.count(c); c.kind = 0; c.d = null; this.dirty.add(c); } return; }
+    if (!deep && !c.moon && op.own === undefined && s0 < -HALF - op.R * .22) { if (c.kind) { this.count(c); c.cut = true; c.kind = 0; c.d = null; this.dirty.add(c); } return; }
     if (c.kind === 0) return;
     if (c.kind === 1) { c.d = new Int8Array(S * S * S).fill(127); c.kind = 2; }
     const d = c.d, ox = c.o.x - VOX, oy = c.o.y - VOX, oz = c.o.z - VOX, sd = op.sd, rim = op.rim, R = op.R; let rem = 0, hit = false;
@@ -221,9 +221,10 @@ export class Planet {
       if (op.own !== undefined && !c.moon && cellAt(X, Y, Z, this.sf) !== op.own) continue; let n = q * Q; n = n > 127 ? 127 : n < -127 ? -127 : n | 0; if (n === 0) n = -1;
       if (n < v) { d[i] = n; hit = true; if (v > 0 && n <= 0 && x > 0 && y > 0 && z > 0 && x <= CS && y <= CS && z <= CS) rem++; }
     }
-    if (c.moon) c.lost += rem; else this.removed += rem; if (hit) { c.ver++; this.dirty.add(c); }
+    if (c.moon) c.lost += rem; else this.removed += rem; if (hit) { c.cut = true; c.ver++; this.dirty.add(c); }
   }
   count(c) { if (c.kind === 1) { this.removed += CS ** 3; return; } let n = 0; for (let z = 1; z <= CS; z++) for (let y = 1; y <= CS; y++) for (let x = 1; x <= CS; x++) if (c.d[x + y * S + z * S2] > 0) n++; this.removed += n; }
+  drain() { for (; this.qh < this.queue.length; this.qh += 3) this.apply(this.queue[this.qh], this.queue[this.qh + 1], this.queue[this.qh + 2]); this.queue.length = 0; this.qh = 0; } // everything that is waiting, now
   update(focus) {
     const t0 = performance.now(), left = (this.queue.length - this.qh) / 3, budget = left > 400 ? 9 : 5;
     while (this.qh < this.queue.length && performance.now() - t0 < budget) { this.apply(this.queue[this.qh], this.queue[this.qh + 1], this.queue[this.qh + 2]); this.qh += 3; }
