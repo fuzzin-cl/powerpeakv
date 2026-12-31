@@ -91,7 +91,7 @@ export function castHeavy(f) { // ward or slash
 }
 export function castSpell(f) { // the first spell key that is down and ready
   const G = f.G; for (const t of f.kit.s) {
-    const S = TECH[t]; if (S.k !== 'spell' || !f.in[t] || !f.rel[t] || f.scd[t] > 0) continue;
+    const S = TECH[t]; if (S?.k !== 'spell' || !f.in[t] || !f.rel[t] || f.scd[t] > 0) continue;
     if (t === 'ghost' && G.shots.filter(o => o.k === 'ghost' && o.own === f && !o.dead).length > 3) continue; if (f.ki < S.cost) { f.dry = G.time; f.rel[t] = false; continue; }
     if (t === 'drain') { const x = f.foe(); if (!x || x.p.distanceTo(f.p) > drainRange(f)) { if (G.time - (f.far || -9) > .5) { f.far = G.time; G.fx.spark(f.hand(1, new V()), 5, 12, f.pb, .2); } continue; } }
     f.ki -= S.cost; f.rel[t] = false; f.scd[t] = S.cd;

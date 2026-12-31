@@ -7,7 +7,7 @@ import { orbMesh } from '../fx/effects.js';
 import { BIG } from '../world/size.js';
 import { R0 } from '../world/heightfield.js';
 import { HIP } from '../fighter/model.js';
-import { TECH, NAMES, ALL, slotOf } from './tech.js';
+import { TECH, NAMES, ALL, START, known, slotOf } from './tech.js';
 import { HP, TIERS } from './fighter.js';
 import { RARITY, wild } from './trainers.js';
 import { sfx } from './audio.js';
@@ -38,8 +38,8 @@ export function take(T, f, t) { // form and heal. On a guest the numbers themsel
   const c = new THREE.Color(t.css); G.fx.shell(f.p, 22, c, .5); G.fx.ring(f.p, 26, f.up, c, .5); G.fx.spark(f.p, 34, 50, c, .4); sfx('ready', 0, f.p); G.mine(f, () => { if (!art) return G.say(form ? 'NEXT FORM' : 'HEALED', '', 1000, t.css); const v = G.views.find(v => v.me === f); G.ui.keys(f.kit, v); G.say(ALL[t.tech].n, ALL[t.tech].h, 1500, t.css); });
 }
 
-// what a beaten fighter leaves: their rarest technique
-export function best(f) { const S = f.kit.s; return S.length ? S.reduce((a, k) => (f.rar[k] || 0) > (f.rar[a] || 0) ? k : a) : ''; }
+// what a beaten fighter leaves: their rarest technique, but never the two everybody starts with
+export function best(f) { const S = known(f).filter(t => !(START.includes(t) && f.rar[t] === 1)); return S.length ? S.reduce((a, k) => (f.rar[k] || 0) > (f.rar[a] || 0) ? k : a) : ''; }
 export function spill(T, f) { const b = best(f); if (b) T.spills.push([b, f.rar[b] || 1, f.p.clone().normalize()]); }
 
 export function stepLoot(T, dt) {

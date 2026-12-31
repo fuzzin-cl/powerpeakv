@@ -230,7 +230,7 @@ export class Fighter {
   }
   arts(dt) { // attacks, with whatever a rarer technique adds: more damage, less energy, sooner ready
     const S = this.kit.s, R = this.rar, n = this.act?.n, ki = this.ki, was = S.map(t => this.scd[t] || 0); this.mul = RARITY[R[n] || 0].pow; this.attacks(dt); this.mul = 1; if (this.G.mode !== 'royale') return;
-    let u = this.act?.n in R ? this.act.n : n; S.forEach((t, i) => { if (this.scd[t] > was[i] + .05) { this.scd[t] *= RARITY[R[t]].use; if (!(u in R)) u = t; } }); const r = RARITY[R[u] || 0]; if (this.ki < ki) this.ki += (ki - this.ki) * (1 - r.use); for (const o of this.G.shots) if (o.own === this && o.mul === undefined) o.mul = r.pow;
+    let u = this.act?.n in R ? this.act.n : n; S.forEach((t, i) => { if (t && this.scd[t] > was[i] + .05) { this.scd[t] *= RARITY[R[t]].use; if (!(u in R)) u = t; } }); const r = RARITY[R[u] || 0]; if (this.ki < ki) this.ki += (ki - this.ki) * (1 - r.use); for (const o of this.G.shots) if (o.own === this && o.mul === undefined) o.mul = r.pow;
   }
   // techniques that gather in the hand first, then go off all at once with k = how full they were
   gatherUp(a, dt) {

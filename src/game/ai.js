@@ -2,7 +2,7 @@
 import { mate, arena, marked } from './stakes.js';
 import * as THREE from 'three';
 import { HP, LAST } from './fighter.js';
-import { TECH, NAMES, isBeam, ready } from './tech.js';
+import { TECH, NAMES, isBeam, ready, known } from './tech.js';
 import { unseen, zapRange } from './magic.js';
 import { R0 } from '../world/heightfield.js';
 import { onMoon, height, away, sunGap, sun, moon, upAt } from '../world/gravity.js';
@@ -22,7 +22,7 @@ export class AI {
   constructor(f, level = 'normal') { this.f = f; this.L = LEVELS[level]; this.plan = 'strafe'; this.t = 1; this.g = 0; this.seen = null; this.side = 1; this.esc = 0; this.tierT = 0; this.eyeT = 0; this.hideT = 0; this.lost = 0; this.scan = 0; this.goalT = 0; this.last = new V(); this.goal = new V(); this.mark = null; f.locked = true; }
   // swap a planned attack for something this fighter actually brought
   fit(p, d) {
-    const f = this.f, K = f.kit.s, last = f.hp < HP * .22 && (f.tier > 4 || f.rage < LAST) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
+    const f = this.f, K = known(f), last = f.hp < HP * .22 && (f.tier > 4 || f.rage < LAST) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
     const cast = () => { const n = any(sp); return go(n, ({ tk: 1.1, drain: 2.6 }[n] || .35) * (.8 + R() * .5)); }, sp = K.filter(t => USE[t]?.(f, d) && ready(f, t)); if (sp.length && p !== 'charge' && R() < .34) return cast();
     if (p === 'rush' && f.ki > 40 && d < 90 && K.includes('grab') && ready(f, 'grab') && !f.G.clash && R() < (f.target.guarding ? .6 : .16 + .2 * this.L.smash)) return go('grab', 1.8);
     if (p === 'rush' && f.ki > 30) { if (last && K.includes('self') && R() < .3) return go('self', 7); if (K.includes('nova') && d < f.novaR(1) * .6 && R() < .14) return go('nova', .5 + R()); if (K.includes('volley') && d < 40 && R() < .16) return go('volley', .3 + R() * .8); if (K.includes('after') && !f.mask && d < 60 && R() < .08) return go('after', .3); } // the close-range ones
@@ -55,7 +55,7 @@ export class AI {
     const f = this.f, G = f.G, I = f.in, up = f.up; if (G.mode === 'royale' && (this.sniff = (this.sniff || 0) - dt) <= 0) { // spread over the whole planet they would never meet: everyone senses roughly where the nearest opponent is
       this.sniff = 4; let b = null, bd = 1e9; for (const o of G.fighters) if (o.team !== f.team && o.hp > 0) { const q = o.p.distanceTo(f.p) * (marked(G, o) ? .5 : 1); if (q < bd) { bd = q; b = o; } }
       const lead = G.duos && G.fighters.find(o => o.team === f.team && o.hp > 0), far = lead && lead !== f && lead.p.distanceTo(f.p); // duos: the second of a pair stays close to the first
-      this.tr = mate(f) ? arena(f) : far > 260 ? null : !far && G.trainers.prize(f, 1300) || G.trainers.near(f, far ? 260 : f.kit.s.length < 3 ? 1e9 : 500); if (far && !this.tr && (far > 60 || bd > 300)) { this.last.copy(lead.p); this.search(); return; } if (this.tr) this.last.copy(this.tr.p); else if (b && bd > 60) this.last.copy(b.p); if (this.tr || bd > 60) this.search(); } // techniques first, then a fight
+      this.tr = mate(f) ? arena(f) : far > 260 ? null : !far && G.trainers.prize(f, 1300) || G.trainers.near(f, far ? 260 : known(f).length < 4 ? 1e9 : 500); if (far && !this.tr && (far > 60 || bd > 300)) { this.last.copy(lead.p); this.search(); return; } if (this.tr) this.last.copy(this.tr.p); else if (b && bd > 60) this.last.copy(b.p); if (this.tr || bd > 60) this.search(); } // techniques first, then a fight
     if (this.tr) { // down a shaft it cannot find its way into: no nearer for 12 seconds, so forget that one for a minute
       const d = this.tr.p.distanceTo(f.p); if (this.tr !== this.trW) { this.trW = this.tr; this.trD = 1e9; this.trT = 0; } if (d < this.trD - 5) { this.trD = d; this.trT = 0; } else if (!(this.tr.pad && f.rk > 0) && (this.trT += dt) > 12) { (f.skip ||= new Map()).set(this.tr, G.time + 60); this.trW = null; }
     }
