@@ -34,7 +34,7 @@ export function wild(planet, rnd, taken, gap) {
 export class Trainers {
   constructor(G) { this.G = G; this.L = []; this.models = []; this.scanT = 0; this.spills = []; this.nextT = FIRST; this.beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, .5, 0); }
   start(seed) {
-    const G = this.G, rnd = dice(seed), deal = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; }, at = (...k) => deal(G.planet.sites.filter(s => k.includes(s.kind))), sites = [...at('tourney'), ...at('arena'), ...at('hall', 'bonsai')], taken = [], deck = Array.from({ length: BIG ? 4 : 2 }, () => deal(NAMES)).flat(); this.stop();
+    const G = this.G, rnd = dice(seed), deal = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; }, at = (...k) => deal(G.planet.sites.filter(s => k.includes(s.kind))), sites = [...at('tourney'), ...at('arena'), ...at('hall', 'cherry')], taken = [], deck = Array.from({ length: BIG ? 4 : 2 }, () => deal(NAMES)).flat(); this.stop();
     for (let lv = 4; lv > 0; lv--) for (let i = 0; i < RARITY[lv].count * (BIG ? 2 : 1); i++) { const s = sites.shift(); taken.push(s.spot); this.L.push(this.build(s.spot, lv, deck.splice(lv > 1 ? 0 : deck.findIndex(t => !START.includes(t)), 1)[0], s.n)); } // the best at the grandest places, and no common trainer for what everybody already has
     for (const k of BIG ? [...ARTS, ...ARTS] : ARTS) { const u = wild(G.planet, rnd, taken, 300); taken.push(u); add(this, 'art', k, 0, u, 30); }
     this.base = this.L.length; this.settle(true); return taken;
