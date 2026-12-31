@@ -16,6 +16,12 @@ export const SPEED = [70, 140, 230, 300, 380, 460]; // flat out, per form
 const TUNNEL = [4.6, 6.5, 9, 12.5, 17, 20], DRAG = [.04, .03, .018, .0118, .0082, .0062]; // tunnel radius; speed somebody thrown loses per meter of rock
 const human = f => !f.G.ais.some(x => x.f === f);
 const bore = (P, at, dir, r, ah) => { if (at.length() - ah < CORE_R + 25) r /= .38; P.capsule(at.clone(), _a.copy(at).addScaledVector(dir, ah).clone(), r); }; // the core only gives way to bigger cuts
+// Somebody hits the ground at q, n pointing out of it: the faster, the bigger the crater. A wide bowl rather than a pit, so that those who cannot fly get out
+export const craterR = sp => Math.min(140, 10 + sp * .24);
+export function crater(G, q, n, sp, by) {
+  const r = craterR(sp); q = q.clone(); n = n.clone(); G.planet.sphere(_a.copy(q).addScaledVector(n, r * .4), r); G.cities.blast(q, r * .8, r * 2); G.cities.wake(q, r * 1.4); G.nature(q, r * 1.25);
+  G.fx.groundRing(q, r * 4 + 14, .9); G.fx.dust(q, r * .5 + 3, 12, n); G.fx.rubble(q, n, r * .45 + 2, 20, 36 + r * .8); G.fx.shell(q, r * 1.8, by.col, .45); if (r > 40) G.fx.heat(q, r * .7); G.shake(Math.min(1.2, .5 + r * .008), false, q, 160 + r * 3); sfx('boom', Math.min(1, r / 80), q);
+}
 export class Grab extends Clash {
   constructor(G, a, b) {
     super(G, a, b, 'grab'); this.k = 0; this.L = 0; this.left = FREE; this.round = 0; this.sp = 12; this.dug = 0; this.cut = 0; this.crashT = 0; this.wallT = 0; this.dealt = 0; this.at = a.p.clone(); this.dir.copy(a.aim).normalize(); this.pow = RARITY[a.rar?.grab || 0].pow;
@@ -63,11 +69,10 @@ export class Grab extends Clash {
     if (!own) { const g = G.planet.raycast(this.at, this.dir, 60 + this.sp * .4); this.drop = g >= 0 && this.dir.dot(u) < -.5 && g < 8 + this.sp * .22 && this.t > up + .35; } else this.drop = this.deep > .8 && this.dug <= 0 || this.deep > 3; return w;
   }
   crash(n) { // into the ground
-    const G = this.G, a = this.a, r = 4 + this.sp * .06, q = this.at.clone(); this.crashT = .6; this.harm(22 + this.sp * .24); G.planet.sphere(q, r); G.cities.blast(q, r * .9, r * 2); G.nature(q, r * 1.3); this.sp *= .8;
-    G.fx.groundRing(q, r * 6 + 14, .8); G.fx.dust(q, r * .6 + 3, 10, n); G.fx.rubble(q, n, r * .5 + 2, 18, 34 + r); G.fx.shell(q, r * 2.5, a.col, .45); G.li = -9; G.impact(q, .1, 1 + (Math.random() * 3 | 0)); G.shake(.8, false, q, 200); sfx('boom', .4 + a.tier * .12, q);
+    const G = this.G, a = this.a, q = this.at.clone(); this.crashT = .6; this.harm(22 + this.sp * .24); crater(G, q, n, this.sp, a); this.sp *= .8; G.li = -9; G.impact(q, .1, 1 + (Math.random() * 3 | 0));
   }
   toss() { // let go: all the speed stays with them
-    const { G, a, b } = this, d = this.dir.clone(), sp = Math.max(this.sp, 36) * 1.25; this.end(); a.act = b.act = null; b.inv = 0; b.jug = b.lj = 0; a.inv = .3; a.v.copy(d).multiplyScalar(sp * .25); b.v.copy(d).multiplyScalar(sp); b.gsafe = G.time + 4; b.byTier = a.tier; b.stun = b.launch = .3; b.bore = null; b.guarding = false; b.slam = { by: a, t: 0, hit: 0, far: 0, wall: 0, pow: this.pow };
+    const { G, a, b } = this, d = this.dir.clone(), sp = Math.max(this.sp, 36) * 1.25; this.end(); a.act = b.act = null; b.inv = 0; b.jug = b.lj = 0; a.inv = .3; a.v.copy(d).multiplyScalar(sp * .25); b.v.copy(d).multiplyScalar(sp); b.gsafe = G.time + 4; b.byTier = a.tier; b.stun = b.launch = .3; b.bore = null; b.guarding = false; b.slam = { by: a, t: 0, hit: 0, far: 0, wall: 0, pow: this.pow, hole: this.dug > 0 };
     G.fx.star(b.p, 6, a.col, .25); G.fx.ring(b.p, 10 + a.tier * 5, d, C.whi, .35); G.shake(.3, false, b.p, 120); sfx('fire', 0, b.p); a.gain(6);
   }
   free() { // broke loose: the holder is thrown back and left open
