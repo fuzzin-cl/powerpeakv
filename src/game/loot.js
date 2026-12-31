@@ -21,7 +21,7 @@ export function add(T, kind, tech, lv, u, tall) {
   const G = T.G, cap = kind !== 'loot' && kind !== 'art', P = PRIZE[kind], css = P.c || RARITY[lv].c, c = new THREE.Color(css), m = cap ? pod(c) : orbMesh(c, WHI, true); u.normalize(); m.frustumCulled = false; if (!cap) m.scale.setScalar(1.1);
   const ray = new THREE.Mesh(T.beam, fx({ add: false, side: THREE.DoubleSide, uniforms: { uCol: { value: c }, uTall: { value: tall } }, fpars: 'uniform vec3 uCol; uniform float uTall;', frag: 'float k=pow(max(0.,1.-vU.y),1.2),q=.5+.5*sin(vL.y*uTall*.5-uTime*9.); o=vec4(mix(uCol,vec3(1.),.3*q),k*(.40+.22*q)*(1.-fr*.55)*smoothstep(3.,14.,vL.y*uTall)); hdr=.5*k;' }));
   const w = cap ? 2 : 1.2; ray.scale.set(w, tall, w); ray.frustumCulled = false; m.quaternion.setFromUnitVectors(Y, u); ray.quaternion.copy(m.quaternion); G.scene.add(m, ray);
-  const t = { u, lv, tech, m, ray, p: new V(), on: true, kind, css, time: P.time, tall, fall: cap ? FALL : 0 }; T.L.push(t); T.settle(true, [t]); // only this one: a prize that was taken stays gone
+  const t = { u, lv, tech, m, ray, p: new V(), chest(o) { return o.copy(this.p).addScaledVector(this.u, 1.1); }, on: true, kind, css, time: P.time, tall, fall: cap ? FALL : 0 }; T.L.push(t); T.settle(true, [t]); // only this one: a prize that was taken stays gone
   if (cap && t.on) { G.say('SUPPLY DROP', kind === 'tech' ? `${RARITY[lv].n} ${TECH[tech].n}` : P.n, 2200, css); sfx('sense', 0, null); } return t;
 }
 // the nearest spot that is not at the bottom of a crater or shaft
