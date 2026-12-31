@@ -68,7 +68,7 @@ From the second form on you can fly to both. They have fixed places over the sta
 Techniques can be moved between keys by dragging or clicking, on the arts screen and in the pause menu (`G.arrange`; online the host applies it for everyone).
 
 ## Battle royale
-Eight fighters start in Base with only fists and smash, either at random places on the planet or all together in a ring in the big arena (START in the menu, `G.hub`). Last one standing wins. Solo, with split screen, or online with the computer filling up to eight.
+Eight fighters start in Base with only fists and smash, at random places on the planet. Last one standing wins. Solo, with split screen, or online with the computer filling up to eight.
 
 - **Duos** (`royale2` in the menus; in play `G.mode` is `royale` with `G.duos` set): four pairs that start side by side. A knockout fills the bar of both, computer allies stay near their partner, and a pair's place is set when its second fighter falls.
 - **Trainers** (`src/game/trainers.js`): 24 of them, each under a 10 m beam of light and each knowing one technique. Stand close for a moment to learn it; the trainer then leaves, so each teaches only one fighter. Their signs, like fighters' names, only show within 80 m and in plain sight. Common (10), rare (7), epic (5) and legendary (2) versions differ in damage (x1, 1.25, 1.5, 1.9) and in energy and cooldown (100, 85, 70, 50%): the `RARITY` table. They only stand at landmarks (`src/world/landmarks.js`, picked by `Planet.pickPads`), so an empty one means its trainer is gone: in front of four tournament grounds (legendary and epic), on eight small arenas (epic and rare), and in front of six temple halls and six giant bonsai trees (rare and common). With four techniques, learning waits until you press the key of the one to swap out. Computer fighters give up their weakest, and only for something rarer.
@@ -80,7 +80,7 @@ Eight fighters start in Base with only fists and smash, either at random places 
 - Sense ki (`B`) reaches further with every form, in all modes: 150 m, 300 m, 500 m, 750 m, 1100 m, everywhere (`RANGE` in `main.js`).
 
 ## Menus
-The title has a page each for VS and Battle royale (`GROUPS` in `ui.js`), plus Sandbox. Split screen and online rooms show the same two as tabs. The pause menu has a Controls button listing what each player's keys or buttons do.
+The title has VS, Battle royale and Online, then Split screen, Sandbox and the map. VS and Battle royale (`GROUPS` in `ui.js`) each have a page. Split screen and online rooms use the same box of choices (`#opts` in `index.html`) with the two as tabs. A guest sees the host's choices there. The pause menu has a Controls button listing what each player's keys or buttons do.
 
 ## Phones and tablets
 On a touch screen the game shows its own controls, in any mode except split screen. The left thumb moves, and pushing it well past the ring sprints or dashes. Dragging anywhere else looks around, also while a button is held, so beams can be aimed. ATTACK, HEAVY and the four techniques sit round the right thumb, with GUARD, VANISH, LOCK, JUMP / UP / DOWN, CHARGE and SENSE KI beside them. TRANSFORM appears when the pink bar is full, and a tap on the minimap opens the planet map. Sideways is best; Android goes full screen by itself. Settings has the touch speed. Using a mouse, keyboard or controller hides the buttons again. The code is in `src/game/touch.js`, which sends the same key codes as the keyboard; the layout is the `.touch` rules in `index.html`.
@@ -95,7 +95,7 @@ Controllers also work alone, online and in the menus: sticks move and look, A up
 ![Split screen](screenshots/split-1-broken-planet.jpg)
 
 ## Online
-Play online opens the lobby: every public game, CREATE PUBLIC GAME (listed for everyone), CREATE PRIVATE GAME (only with the link or five-letter code) and a box for a code. The host can switch between public and private at any time. In every mode except Players only the host can start alone against the computer.
+Online opens the lobby: open games on the left; on the right, create a public game (listed for everyone) or a private one (only with the link or five-letter code), and a box for a code. The host can switch between public and private at any time. In every mode except Players only the host can start alone against the computer.
 
 While a public game is being fought, a light flashes at the top right of the title, pause and result screens. It opens the lobby, where you take over one of that fight's computer fighters. Once the planet starts breaking up nobody new gets in until the next fight. When a player leaves, the computer takes their fighter back.
 
