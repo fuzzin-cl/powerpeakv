@@ -2,7 +2,7 @@
 export const R0 = 1000, HN = 512, VOX = 4, CS = 32, S = 34, CW = CS * VOX, NC = 20, ORG = -NC * CW / 2, Q = 16;
 export const LAVA_R = 640, CORE_R = 330, CITY_R = 235, BLOCK = 52, STREET = 11, CITY_H = 7;
 export const ARENA = 240, ARENA_D = R0 + 10, APRON = 22, APRON_H = 3; // the starting arena: a truly flat square slab. Half its width, and how far its plane lies from the planet's centre. A lower stone step runs all the way round it: its width, and how far it lies below the floor
-export const PAD = 44, PAD_OUT = 90, PADS = 8; // small arenas around the planet, where the best trainers of the battle royale stand: half the width of the flat square, how far its edge blends into the land, and how many there are
+export const PAD = 44, PAD_OUT = 90, TILED = 12; // the places of the trainers (landmarks.js): half the width of the flat square, how far its edge blends into the land, and how many have a tiled floor
 
 const P = new Uint8Array(512);
 export function reseed(s) { const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1);[p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) P[i] = p[i & 255]; }
@@ -33,7 +33,7 @@ export function rawHeight(x, y, z) {
 export const biomeAt = (x, y, z) => Math.min(1, Math.max(0, .5 + fbm(x * 2.6 + 50, y * 2.6, z * 2.6, 4) * 1.3));
 // how far (x, y, z) is from the middle of the arena, square-wise. A: its up, east, north as nine numbers
 export function arenaDist(x, y, z, A) { const q = x * A[0] + y * A[1] + z * A[2]; return q < .8 ? 1e9 : Math.max(Math.abs(x * A[3] + y * A[4] + z * A[5]), Math.abs(x * A[6] + y * A[7] + z * A[8])) * ARENA_D / q; }
-// the small arenas: up, east, north and the distance of the floor from the planet's centre, as ten numbers. Returns the square-wise distance to the middle of this one
+// the small arenas: up, east, north and the distance of the floor from the planet's centre, then how far the level ground goes on past the floor and how far below it that lies, as twelve numbers. Returns the square-wise distance to the middle of this one
 export function padDist(x, y, z, A) { const q = x * A[0] + y * A[1] + z * A[2]; return q < .97 ? 1e9 : Math.max(Math.abs(x * A[3] + y * A[4] + z * A[5]), Math.abs(x * A[6] + y * A[7] + z * A[8])) * A[9] / q; }
 export function heightAt(x, y, z, cities, A, pads = []) {
   let h = rawHeight(x, y, z);
@@ -43,7 +43,7 @@ export function heightAt(x, y, z, cities, A, pads = []) {
     if (a < CITY_R * 1.75) h += (CITY_H - h) * ss(CITY_R * 1.75, CITY_R * 1.06, a);
   }
   if (A) { const m = arenaDist(x, y, z, A), top = ARENA_D / (x * A[0] + y * A[1] + z * A[2]) - R0; if (m <= ARENA) return top; if (m <= ARENA + APRON) return top - APRON_H * Math.min(1, (m - ARENA) / 5); const low = APRON_H + 3 * Math.min(1, (m - ARENA - APRON) / 5); /* sloped, as the ground is too coarse for a clean upright edge */ if (m < ARENA + 170) h = top - low + (h - top + low) * ss(ARENA + APRON + 12, ARENA + 170, m); } // down over the step to the grass
-  for (const p of pads) { const m = padDist(x, y, z, p); if (m > PAD + PAD_OUT) continue; const top = p[9] / (x * p[0] + y * p[1] + z * p[2]) - R0; if (m <= PAD) return top; const low = top - 2.5 * Math.min(1, (m - PAD) / 5); h = low + (h - low) * ss(PAD + 8, PAD + PAD_OUT, m); }
+  for (const p of pads) { const m = padDist(x, y, z, p); const out = PAD_OUT + p[10]; if (m > PAD + out) continue; const top = p[9] / (x * p[0] + y * p[1] + z * p[2]) - R0; if (m <= PAD) return top; const low = top - p[11] * Math.min(1, (m - PAD) / 5); h = low + (h - low) * ss(PAD + p[10], PAD + out, m); }
   return h;
 }
 export function faceDir(f, u, v, o) {

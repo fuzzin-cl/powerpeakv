@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { toon, MIRROR } from './toon.js';
 import { Field } from './scenery.js';
+import { MARKS, MARK_W, markGeos, furnish } from './landmarks.js';
 import { R0, CITY_R, BLOCK, STREET, CITY_H, ARENA, ARENA_D, APRON, APRON_H } from './heightfield.js';
 const V = THREE.Vector3, Y = new V(0, 1, 0);
 
@@ -16,6 +17,10 @@ else if(id==2)col=vec3(.99,.96,.90); else if(id==3){ vec2 g=vec2(fract(u/2.9),fr
 else if(id==4)col=vec3(.66,.46,.36); else if(id==5)col=fract(vL.x*.36)<.5?vec3(1.,.97,.92):roof; else if(id==6){ col=vec3(.86,.80,.80); vec2 g=vec2(fract(u/3.4+floor(y/1.7)*.5),fract(y/1.7)); if(g.x<.04||g.y<.08)col=vec3(.70,.64,.70); hgt=tri(vL*.16+vS,abs(ln)).g*.03*far; }
 else if(id==8){ col=mix(vec3(.60,.69,.92),vec3(.80,.88,1.),smoothstep(0.,22.,y)); RO=.24; RF=vec4(skyAt(dot(reflect(-normalize(cameraPosition-vW),N),normalize(vW))),.38*(1.-uSpace*.6)); } // polished stone
 else if(id==11){ col=vec3(.42,.58,.58); RO=.34; ME=.6; if(abs(fract(vL.x*.5)-.5)>.42)col*=.8; } else if(id==12){ col=vec3(.42,.44,.54); RO=.38; ME=.7; }
+else if(id==7){ col=mix(vec3(.24,.47,.27),vec3(.50,.73,.33),step(.5,wn+.22*ln.y)); col=mix(col,vec3(.17,.36,.25),step(ln.y,-.25)); RO=.95; hgt=tri(vL*.3,abs(ln)).g*.12*far; } // leaves
+else if(id==9){ col=vec3(.82,.20,.17)*(1.-.10*step(.55,wn)); RO=.38; } // red lacquer
+else if(id==10){ vec3 k=floor(vL/vec3(1.2,.75,1.)),f=fract(vL/vec3(1.2,.75,1.)); float h=h13(k+3.); col=mix(vec3(.80,.66,.66),pick(h13(k),vec3(.98,.42,.36),vec3(.98,.80,.34),vec3(.36,.62,.90),vec3(.98,.97,.92),vec3(.62,.46,.82)),step(.12,h)*mix(.6,1.,far)); if(f.x<.14||f.y<.12)col=mix(col,vec3(.32,.26,.42),.8*far); } // rows of coloured seats
+else if(id==13){ vec2 g=abs(fract(vec2(vL.x/1.5,y/1.25))-.5); col=max(g.x,g.y)>.42?vec3(.42,.27,.22):vec3(1.,.97,.88); if(max(g.x,g.y)<=.42){ glow=uNight*.8; hdr=uNight*.4; } } // paper screens
 else { float f=fract(y/6.); vec2 g=abs(fract(vL.xz/7.)-.5); col=f<.12?vec3(.58,.50,.56):(max(g.x,g.y)>.45?vec3(.93,.74,.58):mix(vec3(.70,.48,.44),vec3(.60,.40,.42),step(.5,wn))); if(abs(ln.y)>.75)col=max(g.x,g.y)>.45?vec3(.86,.70,.58):vec3(.62,.48,.50); hgt=tri(vL*.09,abs(ln)).g*.25*far; }
 vec3 GN=N; if(nr>0.&&glass<.5)N=bump(vW,N,hgt*nr);
 // panes: clear mirrors of the street and sky, each set at a slightly different angle. Lit rooms shine through at night
@@ -67,13 +72,13 @@ function spireGeo() {
     for (let i = 0; i < S; i++) { const j = b + i * 4, k = b + (i + 1) % S * 4; I.push(j, j + 1, k, k, j + 1, k + 1); if (i && i < S - 1) I.push(b + 2, j + 2, k + 2, b + 3, k + 3, j + 3); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); return g;
 }
-const TYPES = ['b_house1', 'b_house2', 'b_shop', 'b_apart', 'b_corner', 'b_tower', 'b_round', 'b_clock', 'spire'], HALFW = [9, 10, 8.5, 13, 12, 14, 14, 8, 4.2], SPIRE_T = 8;
+const TYPES = ['b_house1', 'b_house2', 'b_shop', 'b_apart', 'b_corner', 'b_tower', 'b_round', 'b_clock', 'spire', ...MARKS], HALFW = [9, 10, 8.5, 13, 12, 14, 14, 8, 4.2, ...MARK_W], SPIRE_T = 8;
 const _a = new V(), _b = new V(), _c = new V(), _d = new V(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 
 export class Cities {
   constructor(planet, frames, geos, fxs) {
     this.planet = planet; this.fx = fxs; this.group = new THREE.Group(); this.mat = buildingMaterial(); this.pieces = []; this.trees = []; let s = 99; const rnd = this.rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
-    geos.spire = spireGeo(); const lists = TYPES.map(() => []); this.h = TYPES.map(t => { geos[t].computeBoundingBox(); return geos[t].boundingBox.max.y; });
+    geos.spire = spireGeo(); markGeos(geos); const lists = TYPES.map(() => []); this.h = TYPES.map(t => { geos[t].computeBoundingBox(); return geos[t].boundingBox.max.y; });
     frames.forEach((f, ci) => {
       const n = Math.ceil(CITY_R / BLOCK), place = (x, y, t, rot) => {
         if (Math.hypot(x, y) > CITY_R - 8) return; const d = f.u.clone().multiplyScalar(R0).addScaledVector(f.e, x).addScaledVector(f.n, y).normalize(), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.e, d, _a.copy(f.n).negate())); q.setFromUnitVectors(Y, d);
@@ -89,12 +94,13 @@ export class Cities {
     });
     { const { u, e, n } = planet.arena, q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(e, u, new V().crossVectors(e, u))), c = ARENA + 4 + (APRON - 4) / 2; // on the lower step, in its corners
       for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = u.clone().multiplyScalar(ARENA_D - APRON_H).addScaledVector(e, a * c).addScaledVector(n, b * c), sc = new V(1, 1, 1); lists[SPIRE_T].push({ p, q: q.clone(), sc, m: new THREE.Matrix4().compose(p, q, sc), seed: [.5, .5, .5], t: SPIRE_T, up: u.clone(), spire: true, up0: p.clone().normalize(), H: SPIRE_H, W: HALFW[SPIRE_T] }); } }
-    this.parts = TYPES.map(t => toParts(geos[t])); this.spires = lists[SPIRE_T].length; this.total = lists.reduce((a, l) => a + l.length, 0) - this.spires; this.lost = 0;
+    furnish(planet.sites, (k, p, u, f, z, seed) => { const t = SPIRE_T + 1 + k, sc = new V(z, z, z), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V().crossVectors(u, f), u, f)); lists[t].push({ p, q, sc, m: new THREE.Matrix4().compose(p, q, sc), seed, t, up: u.clone(), H: this.h[t] * z, W: HALFW[t] * z }); });
+    this.parts = TYPES.map(t => toParts(geos[t])); this.spires = lists[SPIRE_T].length; this.total = lists.slice(0, SPIRE_T).reduce((a, l) => a + l.length, 0); this.lost = 0;
     this.items = lists.flat(); this.items.forEach((it, i) => it.id = i); this.fields = lists.map((l, i) => { const f = new Field(geos[TYPES[i]], null, this.mat, l, { farD: 3500, cap: l.length, top: 140, pad: 90 }); this.group.add(f.group); return f; });
   }
   each(p, r, cb) { for (const f of this.fields) f.near_(p, r, cb); }
   // building -> piece (local geometry baked with scale)
-  take(it) { if (!it.alive) return null; it.alive = false; if (it.t === SPIRE_T) this.spires--; else this.lost++; const parts = this.parts[it.t].map(p => p.map(f => ({ v: f.v.map(v => v.clone().multiply(it.sc)), m: f.m }))); return { parts, seed: it.seed, p: it.p.clone(), q: it.q.clone(), gen: 0, id: it.id }; }
+  take(it) { if (!it.alive) return null; it.alive = false; if (it.t === SPIRE_T) this.spires--; else if (it.t < SPIRE_T) this.lost++; const parts = this.parts[it.t].map(p => p.map(f => ({ v: f.v.map(v => v.clone().multiply(it.sc)), m: f.m }))); return { parts, seed: it.seed, p: it.p.clone(), q: it.q.clone(), gen: 0, id: it.id }; }
   add(parts, src, v = new V(), w = new V(), mode = 'free') {
     if (!parts.length) return null; if (this.pieces.length > 420) { const o = this.pieces.findIndex(x => x.mode === 'rest'); if (o >= 0) this.kill(o); else this.kill(0); }
     const g = partsGeo(parts, src.seed), c = g.boundingBox.getCenter(new V()); g.translate(-c.x, -c.y, -c.z); const off = c.clone().add(src.off || _a.set(0, 0, 0)), oa = g.attributes.aO.array; for (let i = 0; i < oa.length; i += 3) off.toArray(oa, i); g.computeBoundingBox(); g.computeBoundingSphere(); const pp = parts.map(p => p.map(f => ({ v: f.v.map(x => x.clone().sub(c)), m: f.m })));

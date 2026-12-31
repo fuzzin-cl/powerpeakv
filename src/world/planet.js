@@ -1,6 +1,7 @@
 // Voxel planet: storage, carving, queries, async meshing.
 import * as THREE from 'three';
-import { reseed, R0, HN, VOX, CS, S, CW, NC, ORG, Q, CORE_R, LAVA_R, CITY_R, rawHeight, sampleMap, faceDir, dirFace, ss, cell, cellAt, heightAt, padDist, ARENA, PAD, PADS } from './heightfield.js';
+import { reseed, R0, HN, VOX, CS, S, CW, NC, ORG, Q, CORE_R, LAVA_R, CITY_R, rawHeight, sampleMap, faceDir, dirFace, ss, cell, cellAt, heightAt, padDist, ARENA, PAD, TILED } from './heightfield.js';
+import { PLACES, LAWN } from './landmarks.js';
 import { moon, MOON_R } from './gravity.js';
 const S2 = S * S, HALF = S * VOX * .8661, mod = (a, n) => ((a % n) + n) % n;
 export const DRY_N = 128;
@@ -38,17 +39,18 @@ export class Planet {
     }
     const { u, e, n } = this.arena; this.arenaA = [u, e, n].flatMap(v => v.toArray());
   }
-  pickPads() { // small arenas for the best trainers of the battle royale, as far apart as dry land allows, clear of the cities and the big arena
-    const V = THREE.Vector3, cand = [], N = 2400, near = (d, o, r) => d.x * o[0] + d.y * o[1] + d.z * o[2] > Math.cos(r / R0); this.pads = [];
+  pickPads() { // places for the trainers of the battle royale (landmarks.js), as far apart as dry land allows, clear of the cities and the big arena
+    const V = THREE.Vector3, cand = [], N = 2400, near = (d, o, r) => d.x * o[0] + d.y * o[1] + d.z * o[2] > Math.cos(r / R0), kinds = PLACES.flatMap(([k, n]) => Array(n).fill(k)), S = this.sites = [];
     for (let i = 0; i < N; i++) {
       const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.399963, u = new V(r * Math.cos(a), y, r * Math.sin(a)); if (Math.abs(y) > .96 || this.cities.some(c => near(u, c, CITY_R + PAD * 1.5 + 60)) || near(u, this.arenaA, ARENA * 1.42 + PAD * 1.5 + 90)) continue;
       const e = new V(0, 1, 0).cross(u).normalize(), n = u.clone().cross(e); let lo = 1e9, hi = -1e9, sum = 0; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const q = u.clone().addScaledVector(e, j * .08).addScaledVector(n, k * .08).normalize(), h = heightAt(q.x, q.y, q.z, this.cities, this.arenaA); lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h / 9; }
       cand.push({ u, e, n, h: sum, bad: (hi - lo) * .012 + Math.max(0, 2 - lo) * .03 });
     }
-    while (this.pads.length < PADS) { let best = null, bs = -1e9; for (const c of cand) { let d = 1.6; for (const p of this.pads) d = Math.min(d, c.u.angleTo(p.u)); const s = d - c.bad; if (s > bs) { bs = s; best = c; } } this.pads.push({ ...best, D: R0 + Math.max(7, Math.min(40, best.h)) }); }
-    this.padsA = this.pads.map(p => [...[p.u, p.e, p.n].flatMap(v => v.toArray()), p.D]);
+    for (const kind of kinds) { let best = null, bs = -1e9; for (const c of cand) { let d = 1.6; for (const p of S) d = Math.min(d, c.u.angleTo(p.u)); const s = d - c.bad; if (s > bs) { bs = s; best = c; } } const D = R0 + Math.max(7, Math.min(40, best.h)); S.push({ ...best, kind, D, spot: kind === 'tourney' ? best.u.clone().multiplyScalar(D).addScaledVector(best.n, 62).normalize() : best.u }); } // at the tournament grounds the trainer waits outside, on the open side
+    this.pads = S.filter(p => p.kind === 'arena');
+    this.padsA = S.map(p => [...[p.u, p.e, p.n].flatMap(v => v.toArray()), p.D, ...LAWN[p.kind]]);
   }
-  padGap(x, y, z) { let d = 1e9; for (const p of this.padsA) d = Math.min(d, padDist(x, y, z, p)); return d - PAD; } // how far outside the nearest small arena
+  padGap(x, y, z, floor) { let d = 1e9; for (let i = floor ? TILED : this.padsA.length; i--;) { const p = this.padsA[i]; d = Math.min(d, padDist(x, y, z, p) - (floor ? 0 : p[10] - 8)); } return d - PAD; } // how far outside the nearest of them. floor: only the tiled ones, without the lawn around them
   async init(progress, seed = 1337) {
     for (let i = 0; i < 40; i++, seed = seed * 16807 % 2147483647) { reseed(seed); this.cities = this.pickCities(); if (this.cities.length === 5) break; } this.seed = seed; this.pickArena(); this.pickPads(); await Promise.all(this.pool.w.map(w => this.pool.run({ t: 'seed', s: seed }, [], w))); const M = HN + 1, F = M * M;
     this.H = new Float32Array(6 * F); this.B = new Float32Array(6 * F); let done = 0;
