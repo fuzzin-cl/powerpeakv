@@ -91,7 +91,7 @@ export class UI {
   }
   mineClick(w, i) { const h = this.held; if (h && h[0] === w) { this.held = null; if (h[1] !== i) return this.arrange(w, h[1], i); } else this.held = [w, i]; this.mine(); }
   arrange(w, i, j) { this.held = null; const f = this.G.views[w].me, k = this.kits[w]; if (this.G.mode !== 'royale' && k.s.join() === f.kit.s.join()) { const n = normKit(k); [n.s[i], n.s[j]] = [n.s[j], n.s[i]]; this.kits[w] = store[w ? 'kit2' : 'kit'] = n; save(); this.G.net?.sendKit(); } this.G.arrange(f, i, j); this.mine(); } // kept for the next match too
-  about(o) { $('#kd').innerHTML = '<b></b> <span></span>'; $('#kd b').textContent = o.n + (o.chg ? `  (charges: ${o.cost} energy up to all you have)` : o.cost ? `  (${o.cost} energy)` : ''); $('#kd span').textContent = o.d; }
+  about(o) { $('#kd').innerHTML = '<b></b> <span></span>'; $('#kd b').textContent = o.n + (o.chg ? `  (${o.cost} energy, hold to pour in more: bigger and stronger)` : o.cost ? `  (${o.cost} energy)` : ''); $('#kd span').textContent = o.d; }
   choose(D) {
     const k = normKit(this.kit); if (D.l) k.l = D.l; else if (D.h) k.h = D.h; else if (D.preset) Object.assign(k, normKit(D.preset === 'random' ? randKit() : PRESETS[D.preset])); else if (D.slot) this.slot = +D.slot; else if (D.swap) { const [i, j] = D.swap; [k.s[i], k.s[j]] = [k.s[j], k.s[i]]; this.slot = j; }
     else { const at = k.s.indexOf(D.tech); if (at >= 0 && at !== this.slot) k.s[at] = k.s[this.slot]; k.s[this.slot] = D.tech; this.slot = (this.slot + 1) % 4; } // already on another key: the two swap places
