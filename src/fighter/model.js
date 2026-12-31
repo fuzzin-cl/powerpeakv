@@ -34,7 +34,7 @@ export const SKINS = {
 // hair shape + colours per form; without col it is the fighter's own black hair, which does not glow. The first form has no flames, only the outline aura. aura = [inner, outer], pow = the same for energy where aura is too pale
 export const FORMS = [
   { name: 'BASE', hair: 'hairA', aura: ['#e8fbff', '#8fe4ff'], pow: ['#38e1ff', '#ff4fb0'] },
-  { name: 'AWAKENED', hair: 'hairA', aura: ['#eaf6ff', '#4468e8'] },
+  { name: 'AWAKENED', hair: 'hairA', aura: ['#ffffff', '#a3a3ab'], pow: ['#eaf6ff', '#4468e8'] },
   { name: 'LEGENDARY', hair: 'hairB', col: '#ffc21a', streak: '#fff2a6', eye: '#f0a010', aura: ['#fff3a8', '#ffc21a'] },
   { name: 'RED', hair: 'hairF', col: '#e3202c', streak: '#ff9a6a', eye: '#e8283a', aura: ['#ff9a7a', '#e8121f'] },
   { name: 'GOD', hair: 'hairD', col: '#19b8c9', streak: '#e9ffff', eye: '#12d3e6', aura: ['#7df3ff', '#2a8dff'] },

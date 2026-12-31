@@ -24,7 +24,7 @@ export function add(T, kind, tech, lv, u, tall) {
   const w = cap ? 2 : 1.2; ray.scale.set(w, tall, w); ray.frustumCulled = false; m.quaternion.setFromUnitVectors(Y, u); ray.quaternion.copy(m.quaternion); G.scene.add(m, ray);
   if (cap) { const r = new THREE.Mesh(T.beam, fx({ add: false, side: THREE.DoubleSide, uniforms: { uCol: { value: c } }, fpars: 'uniform vec3 uCol;', frag: 'float k=pow(max(0.,1.-vU.y),1.2)*.8; o=vec4(uCol,k); hdr=.6*k;' })); r.frustumCulled = false; r.scale.set(RING / w, 20 / tall, RING / w); r.position.y = -5 / tall; ray.add(r); } // how far the reach goes
   const t = { u, lv, tech, m, ray, p: new V(), chest(o) { return o.copy(this.p).addScaledVector(this.u, 1.1); }, on: true, kind, css, time: P.time, reach: cap ? RING : 0, tall, fall: cap ? FALL : 0 }; T.L.push(t); T.settle(true, [t]); // only this one: a prize that was taken stays gone
-  if (cap && t.on) { G.say('SUPPLY DROP', kind === 'tech' ? `${RARITY[lv].n} ${TECH[tech].n}` : P.n, 2200, css); sfx('sense', 0, null); } return t;
+  if (cap && t.on) { G.say('SUPPLY DROP', kind === 'tech' ? `${RARITY[lv].n} ${TECH[tech].n}` : P.n, 5000, css); sfx('sense', 0, null); } return t;
 }
 // the nearest spot that is not at the bottom of a crater or shaft
 function level(P, u) {
