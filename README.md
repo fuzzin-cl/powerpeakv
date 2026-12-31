@@ -34,7 +34,7 @@ Every match starts on foot in the arena: a flat white tile square, 240 m a side,
 
 | Form | Hair and aura | Gains |
 | --- | --- | --- |
-| Base | black, no flames | on the ground: run, sprint, jump (also off crater walls) |
+| Base | black, no flames | on the ground: run, sprint, jump (also off crater walls). Punches and smashes do not break buildings, rock or ground |
 | 1 Awakened | black, blue-white flames | flight |
 | 2 Legendary | yellow | cruise speed, drilling through ground and buildings |
 | 3 Red, 4 God, 5 Supergod | red, cyan, white | faster and stronger |
