@@ -9,7 +9,7 @@ import { HP } from './fighter.js';
 import { best } from './loot.js';
 import { sfx } from './audio.js';
 const _a = new THREE.Vector3(), GOLD = '#ffd23d';
-export const FROM = 2, KO = 60, PAYS = 100, REVIVE = 10, NEAR = 40, BACK = .5; // knockouts that put a price on you, how much of the pink bar (of 100) any knockout fills and how much that one does, seconds a partner has to hold an arena, how close to its middle, share of health they come back with
+export const FROM = 2, KO = 40, PAYS = 100, REVIVE = 10, NEAR = 40, BACK = .5; // knockouts that put a price on you, how much of the pink bar (of 100) any knockout fills and how much that one does, seconds a partner has to hold an arena, how close to its middle, share of health they come back with
 const say = (G, tell) => { for (const x of G.fighters) G.mine(x, () => { const m = tell(x); if (m) G.say(...m); }); };
 
 // ---- the bounty

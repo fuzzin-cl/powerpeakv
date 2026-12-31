@@ -74,10 +74,10 @@ export class Grab extends Clash {
   }
   toss() { // let go: all the speed stays with them
     const { G, a, b } = this, d = this.dir.clone(), sp = Math.max(this.sp, 36) * 1.25; this.end(); a.act = b.act = null; b.inv = 0; b.jug = b.lj = 0; a.inv = .3; a.v.copy(d).multiplyScalar(sp * .25); b.v.copy(d).multiplyScalar(sp); b.gsafe = G.time + 4; b.byTier = a.tier; b.stun = b.launch = .3; b.bore = null; b.guarding = false; b.slam = { by: a, t: 0, hit: 0, far: 0, wall: 0, pow: this.pow, hole: this.dug > 0 };
-    G.fx.star(b.p, 6, a.col, .25); G.fx.ring(b.p, 10 + a.tier * 5, d, C.whi, .35); G.shake(.3, false, b.p, 120); sfx('fire', 0, b.p); a.gain(6);
+    G.fx.star(b.p, 6, a.col, .25); G.fx.ring(b.p, 10 + a.tier * 5, d, C.whi, .35); G.shake(.3, false, b.p, 120); sfx('fire', 0, b.p);
   }
   free() { // broke loose: the holder is thrown back and left open
-    const { G, a, b } = this, d = this.dir.clone().negate(); this.end(); a.act = b.act = null; this.told('THEY BROKE FREE', 'BROKE FREE'); b.inv = .6; b.stun = b.launch = 0; b.gsafe = G.time + 6; b.burst = .4; a.inv = 0; a.stun = .7; a.launch = .2; a.v.copy(d).multiplyScalar(36); b.gain(8); b.v.copy(this.dir).multiplyScalar(this.sp * .2);
+    const { G, a, b } = this, d = this.dir.clone().negate(); this.end(); a.act = b.act = null; this.told('THEY BROKE FREE', 'BROKE FREE'); b.inv = .6; b.stun = b.launch = 0; b.gsafe = G.time + 6; b.burst = .4; a.inv = 0; a.stun = .7; a.launch = .2; a.v.copy(d).multiplyScalar(36); b.v.copy(this.dir).multiplyScalar(this.sp * .2);
     G.fx.shell(b.p, 15, b.col, .4); G.fx.ring(b.p, 12, b.up, C.whi, .35); G.fx.spark(b.p, 26, 55, b.col, .35); G.stop(.05); G.shake(.4 * b.near()); sfx('clash', 0, b.p);
   }
   told(x, y) { const F = this.G.fighters; this.G.net?.rec('grab', [F.indexOf(this.a), F.indexOf(this.b), x, y]); tell(this.G, this.a, this.b, x, y); }

@@ -1,7 +1,7 @@
 // Opponent brain: reads the world, writes the same `in` object the player uses.
 import { mate, arena, marked } from './stakes.js';
 import * as THREE from 'three';
-import { HP } from './fighter.js';
+import { HP, LAST } from './fighter.js';
 import { TECH, NAMES, isBeam, ready } from './tech.js';
 import { unseen, zapRange } from './magic.js';
 import { R0 } from '../world/heightfield.js';
@@ -22,7 +22,7 @@ export class AI {
   constructor(f, level = 'normal') { this.f = f; this.L = LEVELS[level]; this.plan = 'strafe'; this.t = 1; this.g = 0; this.seen = null; this.side = 1; this.esc = 0; this.tierT = 0; this.eyeT = 0; this.hideT = 0; this.lost = 0; this.scan = 0; this.goalT = 0; this.last = new V(); this.goal = new V(); this.mark = null; f.locked = true; }
   // swap a planned attack for something this fighter actually brought
   fit(p, d) {
-    const f = this.f, K = f.kit.s, last = f.hp < HP * .22 && (f.tier > 4 || f.rage < 50) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
+    const f = this.f, K = f.kit.s, last = f.hp < HP * .22 && (f.tier > 4 || f.rage < LAST) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
     const cast = () => { const n = any(sp); return go(n, ({ tk: 1.1, drain: 2.6 }[n] || .35) * (.8 + R() * .5)); }, sp = K.filter(t => USE[t]?.(f, d) && ready(f, t)); if (sp.length && p !== 'charge' && R() < .34) return cast();
     if (p === 'rush' && f.ki > 40 && d < 90 && K.includes('grab') && ready(f, 'grab') && !f.G.clash && R() < (f.target.guarding ? .6 : .16 + .2 * this.L.smash)) return go('grab', 1.8);
     if (p === 'rush' && f.ki > 30) { if (last && K.includes('self') && R() < .3) return go('self', 7); if (K.includes('nova') && d < f.novaR(1) * .6 && R() < .14) return go('nova', .5 + R()); if (K.includes('volley') && d < 40 && R() < .16) return go('volley', .3 + R() * .8); if (K.includes('after') && !f.mask && d < 60 && R() < .08) return go('after', .3); } // the close-range ones

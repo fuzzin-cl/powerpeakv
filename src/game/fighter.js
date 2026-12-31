@@ -22,6 +22,7 @@ export const TIERS = [
   { fly: 90, dash: 268, cruise: 720, punch: 15, smash: 92, blast: 36, beam: 26, drill: 350, reach: 2400, disc: 96, orb: [72, 208] },
   { fly: 100, dash: 300, cruise: 780, punch: 20, smash: 140, blast: 50, beam: 40, drill: 620, reach: 3600, disc: 130, orb: [110, 270] },
 ];
+export const FULL = 120, LAST = 80; // the pink bar is ready at 100 and holds up to this much. What is over 100 starts the next one. LAST: enough to transform instead of going down, with a fifth of the health
 export const HP = 700, RAGE = 110 / HP; // everyone's health, and how much of the pink bar a point of damage taken is worth (dealt: about two thirds). Tied together, so that a fight sees as many forms whatever the health
 const AURA = [1, 1, 1.25, 1.55, 1.95, 2.4]; // flame size per form, the same at rest and in action. Charging adds 15%, less than one form's step
 const PACE = [.7, .74, .88, .92, .96, 1], QUICK = ['punch', 'smash', 'blast', 'zap', 'slash']; // how fast each form gets through its basic attacks: Base is the slowest, Legendary the biggest step up, as it is for movement in TIERS
@@ -55,7 +56,7 @@ export class Fighter {
     const G = this.G, i = this.tier; if (Math.random() < dt * (14 + i * 12)) this.zap(this.p, new V().randomDirection(), 1.5, 5 + i * 4.5 * (.5 + Math.random()), .1 + i * .05); if (Math.random() < dt * (10 + i * 14)) this.lift(); if (!this.waves || (this.waveT -= dt) > 0) return;
     this.waveT = .15; const n = i + 1 - this.waves--, r = (22 + i * 14) * (1 + n * .45); G.fx.ring(this.p, r, this.up, n & 1 ? this.pb : this.pa, .55); G.fx.shell(this.p, r * .8, n & 1 ? this.pa : this.pb, .5); this.shk(.25 + i * .08); sfx('boom', .15 + i * .12); const g = G.planet.raycast(this.p, _a.copy(this.up).negate(), 40, 2); if (g >= 0) { const q = this.p.clone().addScaledVector(this.up, .5 - g); G.fx.groundRing(q, r * 1.6, .8); G.fx.rubble(q, this.up, 4 + i * 3, 5 + i * 4, 26 + i * 10); }
   }
-  gain(n) { if (this.hp > 0 && this.tier < TIERS.length - 1) this.rage = Math.min(100, this.rage + n); }
+  gain(n) { if (this.hp > 0 && this.tier < TIERS.length - 1) this.rage = Math.min(FULL, this.rage + n); }
   transform(wind) { const G = this.G; if (this.tier >= TIERS.length - 1 || G.cine || G.clash || G.phase !== 'fight' || !wind && (this.rage < 100 && !this.free || this.stun > 0 || this.hp <= 0)) return false; G.startCine(this, wind); return true; }
   hide() { this.root.visible = this.aura.visible = this.beam.visible = this.orb.visible = this.hd.visible = this.wm.visible = false; resetMagic(this); }
   near(k = 90) { return Math.min(1, k / Math.max(1, this.G.near(this.p))); }
@@ -79,7 +80,7 @@ export class Fighter {
   }
   // long combos end with the victim bursting free
   breakout(by) { const G = this.G; this.jug = 0; this.stun = this.launch = 0; this.act = null; this.inv = .9; this.burst = .45; this.v.set(0, 0, 0); G.fx.shell(this.p, 16, this.col, .45); G.fx.ring(this.p, 13, this.up, C.whi, .35); G.fx.spark(this.p, 26, 55, this.col, .35); sfx('boom', .3, this.p); this.shk(.5); if (by.p.distanceTo(this.p) < 14) { by.act = null; by.stun = .45; by.launch = .3; by.byTier = 0; by.v.copy(by.p).sub(this.p).normalize().multiplyScalar(62); } }
-  ko(by, dir) { if (this.immortal) { this.hp = 1; return; } if (this.tier < TIERS.length - 1 && this.rage >= (this.G.fighters.length > 2 ? 75 : 50)) { this.hp = 1; this.wind = .55; this.inv = 9; return; } // will not stay down while there is another form to reach
+  ko(by, dir) { if (this.immortal) { this.hp = 1; return; } if (this.tier < TIERS.length - 1 && this.rage >= LAST) { this.hp = 1; this.wind = .55; this.inv = 9; return; } // will not stay down while there is another form to reach
     this.hp = 0; this.stun = this.launch = 99; this.act = null; this.guarding = false; this.v.copy(dir).multiplyScalar(110 + by.tier * 50).addScaledVector(this.up, 20); this.G.onKO(this, by); }
   // short teleport. attack: land beside the target
   vanish(attack) {
