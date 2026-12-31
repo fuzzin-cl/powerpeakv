@@ -5,7 +5,7 @@ import { auraMesh, beamMesh, orbMesh, discMesh, C } from '../fx/effects.js';
 import { R0, LAVA_R, CORE_R } from '../world/heightfield.js';
 import { upAt, standUp, onMoon, height, sunGap, sun, EDGE } from '../world/gravity.js';
 import { sfx } from './audio.js';
-import { TECH, NAMES, normKit, isBeam, usesKi } from './tech.js';
+import { EXTRA, TECH, NAMES, normKit, isBeam, usesKi } from './tech.js';
 import { castLight, castHeavy, castSpell, stepCast, wardMesh, wardHit, resetMagic, swat, swatLine, unseen } from './magic.js';
 import { plans } from './mirage.js';
 import { RARITY } from './trainers.js';
@@ -233,8 +233,8 @@ export class Fighter {
     this.rage = 0; this.ko(this, this.up.clone()); this.v.copy(this.up).multiplyScalar(30); // no second wind for the one who did it
   }
   arts(dt) { // attacks, with whatever a rarer technique adds: more damage, less energy, sooner ready
-    const S = this.kit.s, R = this.rar, n = this.act?.n, ki = this.ki, was = S.map(t => this.scd[t] || 0); this.mul = RARITY[R[n] || 0].pow; this.attacks(dt); this.mul = 1; if (this.G.mode !== 'royale') return;
-    let u = this.act?.n in R ? this.act.n : n; S.forEach((t, i) => { if (t && this.scd[t] > was[i] + .05) { this.scd[t] *= RARITY[R[t]].use; if (!(u in R)) u = t; } }); const r = RARITY[R[u] || 0]; if (this.ki < ki) this.ki += (ki - this.ki) * (1 - r.use); for (const o of this.G.shots) if (o.own === this && o.mul === undefined) o.mul = r.pow;
+    const S = this.kit.s, R = this.rar, n = this.act?.n, ki = this.ki, was = S.map(t => this.scd[t] || 0); const pow = t => RARITY[R[t] || 0].pow * (this.G.mode === 'royale' && EXTRA[t] || 1); this.mul = pow(n); this.attacks(dt); this.mul = 1; if (this.G.mode !== 'royale') return;
+    let u = this.act?.n in R ? this.act.n : n; S.forEach((t, i) => { if (t && this.scd[t] > was[i] + .05) { this.scd[t] *= RARITY[R[t]].use; if (!(u in R)) u = t; } }); const r = RARITY[R[u] || 0]; if (this.ki < ki) this.ki += (ki - this.ki) * (1 - r.use); for (const o of this.G.shots) if (o.own === this && o.mul === undefined) o.mul = pow(u);
   }
   // techniques that gather in the hand first, then go off all at once with k = how full they were
   gatherUp(a, dt) {
