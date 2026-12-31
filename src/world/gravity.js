@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { R0 } from './heightfield.js';
 const V = THREE.Vector3, _d = new V();
-export const MOON_R = 46, SUN_R = 260, EDGE = 4900; // EDGE: how far out anyone can fly
+export const MOON_R = 46, SUN_R = 260, EDGE = 3900 + R0; // EDGE: how far out anyone can fly
 export const moon = { c: new V(0, 1e6, 0), props: [], ax: new V(0, 1, 0), town: new V(1, 0, 0) }, sun = { c: new V(0, 1e6, 0) };
 const NEAR = 130, FAR = 400, ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // both stand in the sky over the starting arena: the moon above the city in front of you, the sun behind your shoulder
-export function placeOrbs({ u, e, n }) { moon.c.copy(u).multiplyScalar(1708).addScaledVector(e, 906).addScaledVector(n, -120); sun.c.copy(u).multiplyScalar(.75).addScaledVector(e, -.35).addScaledVector(n, .55).setLength(4200);
+export function placeOrbs({ u, e, n }) { moon.c.copy(u).multiplyScalar(1708).addScaledVector(e, 906).addScaledVector(n, -120); moon.c.setLength(moon.c.length() - 1000 + R0); sun.c.copy(u).multiplyScalar(.75).addScaledVector(e, -.35).addScaledVector(n, .55).setLength(3200 + R0);
   moon.town.copy(sun.c).sub(moon.c).normalize().addScaledVector(_d.copy(moon.c).normalize(), -.55).normalize(); moon.ax.copy(n).addScaledVector(e, .35).addScaledVector(moon.town, -moon.town.dot(_d.copy(n).addScaledVector(e, .35)) + .32).normalize(); } // the houses stand on the sunny side, turned towards the planet
 
 export const pull = p => 1 - ss(NEAR, FAR, p.distanceTo(moon.c)); // 0 planet .. 1 moon

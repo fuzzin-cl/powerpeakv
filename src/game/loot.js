@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { toon, fx } from '../world/toon.js';
 import { orbMesh } from '../fx/effects.js';
+import { BIG } from '../world/size.js';
 import { R0 } from '../world/heightfield.js';
 import { HIP } from '../fighter/model.js';
 import { TECH, NAMES, ALL, slotOf } from './tech.js';
@@ -11,7 +12,7 @@ import { HP, TIERS } from './fighter.js';
 import { RARITY, wild } from './trainers.js';
 import { sfx } from './audio.js';
 const V = THREE.Vector3, R = Math.random, Y = new V(0, 1, 0), WHI = new THREE.Color('#ffffff');
-export const FIRST = 50, EVERY = 55, WAITING = 3, FALL = 7, HEAL = .6; // seconds to the first capsule and between them, how many may lie around untaken, seconds a capsule falls, share of full health in a heal
+export const FIRST = 50, EVERY = BIG ? 28 : 55, WAITING = BIG ? 6 : 3, FALL = 7, HEAL = .6; // seconds to the first capsule and between them, how many may lie around untaken, seconds a capsule falls, share of full health in a heal
 export const PRIZE = { form: { n: 'NEXT FORM', c: '#ff5fb0', time: 4.8 }, heal: { n: 'HEALING', c: '#6dff8e', time: 3.3 }, tech: { time: 4.2 }, loot: { time: .6 }, art: { time: 1.2, c: '#5ff0ff' } };
 const POD = new THREE.CapsuleGeometry(1.5, 2.2, 6, 20);
 const pod = c => new THREE.Mesh(POD, toon({ uniforms: { uCol: { value: c } }, fpars: 'uniform vec3 uCol;', color: 'float b=step(abs(vL.y),.42); col=mix(vec3(.95,.92,.86),vec3(.27,.23,.40),step(1.15,abs(vL.y))); col=mix(col,uCol,b); glow=b*.8; hdr=b*.5;' }));

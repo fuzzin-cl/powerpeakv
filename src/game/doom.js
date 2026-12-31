@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { fx as fxMat } from '../world/toon.js';
 import { C } from '../fx/effects.js';
+import { K } from '../world/size.js';
 import { R0 } from '../world/heightfield.js';
 import { sfx } from './audio.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), ORA = new THREE.Color(1, .5, .2);
@@ -37,18 +38,18 @@ export class Doom {
   begin(at = this.G.me.p.clone()) { // fight goes on while the workers cut the globe along its fracture planes
     const G = this.G, net = G.net; net?.rec('crack', [at]); if (net) net.depth++; this.state = 'crack'; this.t = 0; this.ready = false; this.rifts.length = 0; sfx('quake'); G.shake(1.3); G.planet.crack(at).then(() => { this.ready = true; if (net?.guest) net.toHost({ c: 1 }); });
     const g = new THREE.CylinderGeometry(1, .28, 1, 14, 1, true); g.translate(0, .5, 0); const S = G.planet.seeds, m = this.sm; this.shafts = new THREE.Group();
-    for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) { if (S[i].distanceTo(S[j]) > 760) continue; const d = S[i].clone().add(S[j]).normalize(), o = new THREE.Mesh(g, m); o.position.copy(d).multiplyScalar(340); o.quaternion.setFromUnitVectors(_a.set(0, 1, 0), d); o.frustumCulled = false; o.renderOrder = 7; o.len = 1500 + Math.random() * 900; o.w = 50 + Math.random() * 70; this.shafts.add(o); } G.scene.add(this.shafts); if (net) net.depth--;
+    for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) { if (S[i].distanceTo(S[j]) > 760 * K) continue; const d = S[i].clone().add(S[j]).normalize(), o = new THREE.Mesh(g, m); o.position.copy(d).multiplyScalar(340 * K); o.quaternion.setFromUnitVectors(_a.set(0, 1, 0), d); o.frustumCulled = false; o.renderOrder = 7; o.len = (1500 + Math.random() * 900) * K; o.w = (50 + Math.random() * 70) * K; this.shafts.add(o); } G.scene.add(this.shafts); if (net) net.depth--;
   }
   shaft(k) { this.sm.uniforms.uK.value = Math.min(1, k * 1.4); for (const o of this.shafts.children) o.scale.set(o.w * k, o.len * Math.min(1, k * 1.6), o.w * k); this.shafts.visible = k > .01; }
   // the cutaway. dt is unfrozen time. returns true when it is over
   cut(dt) {
-    const G = this.G, t = this.t += dt; if (t < 1.5) { this.shaft(.5 + t * .5); G.shake(.2, true); G.fx.flash(_a.set(0, 0, 0), 1500, ORA, .2, .4 + .3 * Math.sin(t * 30)); }
+    const G = this.G, t = this.t += dt; if (t < 1.5) { this.shaft(.5 + t * .5); G.shake(.2, true); G.fx.flash(_a.set(0, 0, 0), 1500 * K, ORA, .2, .4 + .3 * Math.sin(t * 30)); }
     const n = t < 1.5 ? 0 : t < 1.62 ? 1 : t < 1.74 ? 2 : t < 1.86 ? 3 : t < 1.98 ? 4 : 5; if (n !== this.n) { this.n = n; if (n > 0 && n < 5) { G.still(n, .14); if (n === 1) sfx('ko'); else sfx('impact'); } if (n === 5) this.burst(); }
     if (n === 5) { this.flash = Math.max(0, 1 - (t - 1.98) / .7); this.shaft(Math.max(0, 1 - (t - 1.98) / 1.4)); } G.post.u.uFlash.value = n === 5 ? this.flash : 0; if (t < 7) return false;
     G.post.u.uFlash.value = 0; G.scene.remove(this.shafts); this.state = 'done'; document.body.classList.remove('cine'); if (!G.net?.guest) for (const f of G.fighters) { const u = f.p.clone().normalize(); if (f.p.length() < R0 * .55) f.p.setLength(R0 * .55); for (let i = 0; i < 400 && G.planet.solid(f.p) > -7.5; i++) f.p.addScaledVector(u, 5); f.v.set(0, 0, 0); f.model.scarf = null; if (f.stun < 90) f.stun = f.launch = 0; f.act = null; }
     if (G.phase === 'fight') G.say('PLANET DESTROYED', '', 1800, '#ff4f7d'); else G.verdict?.(); return true;
   }
-  burst() { const G = this.G, o = _a.set(0, 0, 0).clone(); G.wipe(); G.planet.split(); sfx('nova', 1); G.shake(1.4); G.fx.shell(o, 3600, C.ora, 2.6); G.fx.shell(o, 2500, C.mag, 1.7); G.fx.ring(o, 3900, this.vup.clone().lerp(this.view, .35).normalize(), C.whi, 2.8); G.fx.fireball(o, 760, 2.8); for (let i = 0; i < 9; i++) G.fx.fireball(new V().randomDirection().multiplyScalar(760), 170 + Math.random() * 200, 1.2 + Math.random() * 1.6);
-    for (let i = 0; i < 260; i++) { const d = new V().randomDirection(); G.fx.rocks.spawn({ p: d.clone().multiplyScalar(700 + Math.random() * 350), v: d.multiplyScalar(180 + Math.random() * 520), s: 6 + Math.random() * 26, q: new THREE.Quaternion().random(), a: new V().randomDirection(), w: Math.random() * 4, l: 5 + Math.random() * 3, c: new THREE.Color().setHSL(.02 + Math.random() * .08, .4, .35 + Math.random() * .3) }); } G.fx.spark(o, 200, 1400, C.yel, 9); }
-  camera(cam, cs) { const t = this.t, d = t < 1.98 ? 3500 - t * 420 : 2900 + (1 - Math.exp(-(t - 1.98) * .9)) * 900; cam.position.copy(this.view).applyAxisAngle(this.vup, t * .035).multiplyScalar(d); const s = cs.shake * 22, T = performance.now() * .05; cam.position.addScaledVector(this.vup, Math.sin(T * 1.7) * s); cam.up.copy(this.vup); cam.lookAt(0, 0, 0); cam.fov = 48; }
+  burst() { const G = this.G, o = _a.set(0, 0, 0).clone(); G.wipe(); G.planet.split(); sfx('nova', 1); G.shake(1.4); G.fx.shell(o, 3600 * K, C.ora, 2.6); G.fx.shell(o, 2500 * K, C.mag, 1.7); G.fx.ring(o, 3900 * K, this.vup.clone().lerp(this.view, .35).normalize(), C.whi, 2.8); G.fx.fireball(o, 760 * K, 2.8); for (let i = 0; i < 9; i++) G.fx.fireball(new V().randomDirection().multiplyScalar(760 * K), 170 + Math.random() * 200, 1.2 + Math.random() * 1.6);
+    for (let i = 0; i < 260; i++) { const d = new V().randomDirection(); G.fx.rocks.spawn({ p: d.clone().multiplyScalar((700 + Math.random() * 350) * K), v: d.multiplyScalar((180 + Math.random() * 520) * K), s: 6 + Math.random() * 26, q: new THREE.Quaternion().random(), a: new V().randomDirection(), w: Math.random() * 4, l: 5 + Math.random() * 3, c: new THREE.Color().setHSL(.02 + Math.random() * .08, .4, .35 + Math.random() * .3) }); } G.fx.spark(o, 200, 1400, C.yel, 9); }
+  camera(cam, cs) { const t = this.t, d = t < 1.98 ? 3500 - t * 420 : 2900 + (1 - Math.exp(-(t - 1.98) * .9)) * 900; cam.position.copy(this.view).applyAxisAngle(this.vup, t * .035).multiplyScalar(d * K); const s = cs.shake * 22, T = performance.now() * .05; cam.position.addScaledVector(this.vup, Math.sin(T * 1.7) * s); cam.up.copy(this.vup); cam.lookAt(0, 0, 0); cam.fov = 48; }
 }

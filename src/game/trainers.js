@@ -9,6 +9,7 @@ import { fx } from '../world/toon.js';
 import { sfx } from './audio.js';
 import { FIRST, add, stepLoot, take, useful as wants } from './loot.js';
 import { stepStakes, mate } from './stakes.js';
+import { BIG } from '../world/size.js';
 import { R0, CITY_R, ARENA } from '../world/heightfield.js';
 const V = THREE.Vector3, _a = new V(), _b = new V();
 export const RARITY = [ // pow: damage. use: energy and cooldown
@@ -33,9 +34,9 @@ export function wild(planet, rnd, taken, gap) {
 export class Trainers {
   constructor(G) { this.G = G; this.L = []; this.models = []; this.scanT = 0; this.spills = []; this.nextT = FIRST; this.beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, .5, 0); }
   start(seed) {
-    const G = this.G, rnd = dice(seed), deal = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; }, at = (...k) => deal(G.planet.sites.filter(s => k.includes(s.kind))), sites = [...at('tourney'), ...at('arena'), ...at('hall', 'bonsai')], taken = [], deck = [...deal(NAMES), ...deal(NAMES)]; this.stop();
-    for (let lv = 4; lv > 0; lv--) for (let i = 0; i < RARITY[lv].count; i++) { const s = sites.shift(); taken.push(s.spot); this.L.push(this.build(s.spot, lv, deck.shift(), s.n)); } // the best at the grandest places
-    for (const k of ARTS) { const u = wild(G.planet, rnd, taken, 300); taken.push(u); add(this, 'art', k, 0, u, 30); }
+    const G = this.G, rnd = dice(seed), deal = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; }, at = (...k) => deal(G.planet.sites.filter(s => k.includes(s.kind))), sites = [...at('tourney'), ...at('arena'), ...at('hall', 'bonsai')], taken = [], deck = Array.from({ length: BIG ? 4 : 2 }, () => deal(NAMES)).flat(); this.stop();
+    for (let lv = 4; lv > 0; lv--) for (let i = 0; i < RARITY[lv].count * (BIG ? 2 : 1); i++) { const s = sites.shift(); taken.push(s.spot); this.L.push(this.build(s.spot, lv, deck.shift(), s.n)); } // the best at the grandest places
+    for (const k of BIG ? [...ARTS, ...ARTS] : ARTS) { const u = wild(G.planet, rnd, taken, 300); taken.push(u); add(this, 'art', k, 0, u, 30); }
     this.base = this.L.length; this.settle(true); return taken;
   }
   stop() { for (const t of this.L) { this.G.scene.remove(t.m, t.ray); t.m.traverse(o => o.isSkinnedMesh && o.skeleton.dispose()); } this.L.length = this.spills.length = this.base = 0; this.nextT = FIRST; for (const f of this.G.fighters) { f.study = null; f.skip?.clear(); } }

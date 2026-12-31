@@ -1,5 +1,6 @@
 // Shared cel shading. Every solid thing in the game is lit by toon().
 import * as THREE from 'three';
+import { R0 } from './heightfield.js';
 const v4 = n => [...Array(n)].map(() => new THREE.Vector4());
 function noiseTex() { // tiling painterly noise: r soft, g fine, b strokes, a dots
   const N = 256, d = new Uint8Array(N * N * 4), rnd = (() => { let s = 7; return () => (s = s * 16807 % 2147483647) / 2147483647; })();
@@ -84,7 +85,7 @@ vec3 toon(vec3 al,vec3 N,vec3 w,float sh){
     vec3 c0=c; float gold=clamp((.74-uGlowC.b)/.30,0.,1.);
     float skin=step(HT,.45),t=smoothstep(-.01,.05,nl)*smoothstep(.35,.65,sh);
     al=pow(clamp(mix(vec3(gr),al,1.02),0.,1.),vec3(2.2))*.80*mix(vec3(1.),vec3(1.02,.84,.72),skin); vec3 k3=pow(uKey,vec3(2.2))*(1.-.45*uNight),sk=pow(mix(vec3(dot(skyAt(.55),vec3(.3,.59,.11))),skyAt(.55),.45),vec3(2.2));
-    vec3 E=k3*vec3(1.62,1.44,1.18)*t*(.66+.34*max(nl,0.))+mix(vec3(.30,.22,.19)*k3,sk*vec3(.62,.60,.70)+.05,hu)*mix(uAmb,vec3(1.),.35)*(1.+skin*.7)+vec3(.10,.13,.27)*uNight*(1.+1.6*smoothstep(985.,920.,UGR>0.?UGR:length(w))); E+=vec3(.60,.17,.05)*k3*t*smoothstep(.34,.04,nl)*(.5+.5*skin); // light turns warm just before it falls into shade
+    vec3 E=k3*vec3(1.62,1.44,1.18)*t*(.66+.34*max(nl,0.))+mix(vec3(.30,.22,.19)*k3,sk*vec3(.62,.60,.70)+.05,hu)*mix(uAmb,vec3(1.),.35)*(1.+skin*.7)+vec3(.10,.13,.27)*uNight*(1.+1.6*smoothstep(${R0 - 15}.,${R0 - 80}.,UGR>0.?UGR:length(w))); E+=vec3(.60,.17,.05)*k3*t*smoothstep(.34,.04,nl)*(.5+.5*skin); // light turns warm just before it falls into shade
     vec3 x=al*E; c=mix(pow(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2)),c0,gold); }
    else { // cinematic: light adds up as it does in a camera, then film response
     al=pow(clamp(mix(vec3(gr),al,.80),0.,1.),vec3(2.4))*.62; vec3 k3=pow(uKey,vec3(2.2)),sk=pow(mix(vec3(dot(skyAt(.55),vec3(.3,.59,.11))),skyAt(.55),.38),vec3(2.2)),gd=vec3(.20,.17,.13)*k3; vec3 E=k3*vec3(2.45,2.15,1.75)*max(nl,0.)*sh+mix(gd,sk*.62+.03,hu)*mix(uAmb,vec3(1.),.3); vec3 x=al*E; c=pow(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),vec3(1./2.2)); }
@@ -93,7 +94,7 @@ vec3 toon(vec3 al,vec3 N,vec3 w,float sh){
   vec3 F0=mix(vec3(.04),al,ME),H=normalize(V+uSun),R=reflect(-V,N); float a=RO*RO,a2=a*a,nh=max(dot(N,H),0.),q=nh*nh*(a2-1.)+1.,D=a2/(3.1416*q*q+1e-5),kk=a*.5+.02,G=.25/((nv*(1.-kk)+kk)*(max(nl,0.)*(1.-kk)+kk));
   vec3 Fs=F0+(1.-F0)*pow(1.-max(dot(H,V),0.),5.); float gk=uStyle<.5?1.:uStyle<1.5?.3:.6; c=mix(c,c*.45,ME); c+=min(Fs*D*G,vec3(1.4))*max(nl,0.)*uKey*sh*.9*(RO>.7?gk*gk:1.);
   vec3 Fe=F0+(max(vec3(1.-RO),F0)-F0)*pow(1.-nv,5.); c+=mix(skyAt(max(dot(R,up),-.05)),mix(uSk[1],uSk[2],.5),RO)*Fe*(1.-RO*.6)*mix(.35,1.,sh)*(1.-uSpace*.7)*(RO>.7?gk*.5+.5*step(uStyle,.5):1.);
-  float wr=UGR>0.?UGR:length(w), ug=smoothstep(945.,720.,wr); if(ug>0.)c+=(al+.12)*vec3(1.,.42,.22)*ug*(.32+.55*smoothstep(-.12,-.08,-dot(N,w/wr)-.05));
+  float wr=UGR>0.?UGR:length(w), ug=smoothstep(${R0 - 55}.,${R0 - 280}.,wr); if(ug>0.)c+=(al+.12)*vec3(1.,.42,.22)*ug*(.32+.55*smoothstep(-.12,-.08,-dot(N,w/wr)-.05));
   vec3 e=lamps(al,N,w,V,RO); c+=e*(1.-clamp(c,0.,1.)*.72); c=min(c,vec3(.84))+.16*(1.-exp(-max(c-.84,vec3(0.))/.16)); /* highlights ease off, so white things keep their shape */ // energy adds to dark places more than bright ones
   return mix(c,RF.rgb,RF.a); }
 `;

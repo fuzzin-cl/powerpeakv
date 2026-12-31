@@ -1,14 +1,15 @@
 // Voxel planet: storage, carving, queries, async meshing.
 import * as THREE from 'three';
-import { reseed, R0, HN, VOX, CS, S, CW, NC, ORG, Q, CORE_R, LAVA_R, CITY_R, rawHeight, sampleMap, faceDir, dirFace, ss, cell, cellAt, heightAt, padDist, ARENA, PAD, TILED } from './heightfield.js';
+import { reseed, R0, HN, VOX, CS, S, CW, NC, ORG, Q, CORE_R, LAVA_R, CITY_R, CITY_N, rawHeight, sampleMap, faceDir, dirFace, ss, cell, cellAt, heightAt, padDist, ARENA, PAD, TILED } from './heightfield.js';
+import { BIG, K } from './size.js';
 import { PLACES, LAWN } from './landmarks.js';
 import { moon, MOON_R } from './gravity.js';
 const S2 = S * S, HALF = S * VOX * .8661, mod = (a, n) => ((a % n) + n) % n;
-export const DRY_N = 128;
+export const DRY_N = BIG ? 176 : 128;
 const _dv = new THREE.Vector3(), _dq = new THREE.Quaternion();
 
 class Pool {
-  constructor(n) { this.cb = new Map(); this.id = 0; this.w = [...Array(n)].map(() => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.load = 0; w.onmessage = e => { w.load--; const f = this.cb.get(e.data.id); this.cb.delete(e.data.id); f(e.data); }; return w; }); }
+  constructor(n) { this.cb = new Map(); this.id = 0; this.w = [...Array(n)].map(() => { const w = BIG ? new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: 'big' }) : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.load = 0; w.onmessage = e => { w.load--; const f = this.cb.get(e.data.id); this.cb.delete(e.data.id); f(e.data); }; return w; }); }
   run(msg, tr = [], w) { w ||= this.w.reduce((a, b) => b.load < a.load ? b : a); w.load++; return new Promise(r => { msg.id = ++this.id; this.cb.set(msg.id, r); w.postMessage(msg, tr); }); }
   get busy() { return this.cb.size; }
 }
@@ -23,27 +24,27 @@ export class Planet {
     for (let i = 0; i < N; i++) {
       const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.399963, d = [r * Math.cos(a), y, r * Math.sin(a)], h = rawHeight(...d); if (h < 2 || h > 60 || Math.abs(y) > .75) continue;
       let sea = 0, mt = 0; const e = new THREE.Vector3(...d), t = new THREE.Vector3(0, 1, 0).cross(e).normalize(), b = e.clone().cross(t);
-      for (let k = 0; k < 16; k++) { const q = e.clone().addScaledVector(t, Math.cos(k * .3927) * (.36 + (k % 2) * .16)).addScaledVector(b, Math.sin(k * .3927) * (.36 + (k % 2) * .16)).normalize(), g = rawHeight(q.x, q.y, q.z); if (g < -8) sea++; if (g > 60) mt++; }
+      for (let k = 0; k < 16; k++) { const q = e.clone().addScaledVector(t, Math.cos(k * .3927) * (.36 + (k % 2) * .16) / K).addScaledVector(b, Math.sin(k * .3927) * (.36 + (k % 2) * .16) / K).normalize(), g = rawHeight(q.x, q.y, q.z); if (g < -8) sea++; if (g > 60) mt++; }
       cand.push({ d, s: -Math.abs(sea - 5) - Math.abs(mt - 5) * .8 - h * .02 });
     }
     cand.sort((a, b) => b.s - a.s); const out = [];
-    for (const c of cand) { if (out.every(o => o[0] * c.d[0] + o[1] * c.d[1] + o[2] * c.d[2] < .55)) out.push(c.d); if (out.length === 5) break; }
+    for (const c of cand) { if (out.every(o => o[0] * c.d[0] + o[1] * c.d[1] + o[2] * c.d[2] < (BIG ? .72 : .55))) out.push(c.d); if (out.length === CITY_N) break; }
     return out;
   }
   pickArena() { // beside the first city, on the driest and flattest side
     const V = THREE.Vector3, c = new V(...this.cities[0]), t = new V(0, 1, 0).cross(c).normalize(), b = c.clone().cross(t), ang = 690 / R0; let best = 1e9;
     for (let k = 0; k < 32; k++) {
       const a = k * Math.PI / 16, w = t.clone().multiplyScalar(Math.cos(a)).addScaledVector(b, Math.sin(a)), u = c.clone().multiplyScalar(Math.cos(ang)).addScaledVector(w, Math.sin(ang)).normalize(), e = c.clone().addScaledVector(u, -c.dot(u)).normalize(), n = u.clone().cross(e); let s = 0; for (const o of this.cities) if (u.x * o[0] + u.y * o[1] + u.z * o[2] > Math.cos(680 / R0)) s += 5000; // clear of every other city too
-      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const q = u.clone().addScaledVector(e, i * .17).addScaledVector(n, j * .17).normalize(), h = rawHeight(q.x, q.y, q.z); s += h < 2 ? 40 : Math.abs(h - 12); }
+      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const q = u.clone().addScaledVector(e, i * .17 / K).addScaledVector(n, j * .17 / K).normalize(), h = rawHeight(q.x, q.y, q.z); s += h < 2 ? 40 : Math.abs(h - 12); }
       if (s < best) { best = s; this.arena = { u, e, n }; }
     }
     const { u, e, n } = this.arena; this.arenaA = [u, e, n].flatMap(v => v.toArray());
   }
   pickPads() { // places for the trainers of the battle royale (landmarks.js), as far apart as dry land allows, clear of the cities and the big arena
-    const V = THREE.Vector3, cand = [], N = 2400, near = (d, o, r) => d.x * o[0] + d.y * o[1] + d.z * o[2] > Math.cos(r / R0), kinds = PLACES.flatMap(([k, n]) => Array(n).fill(k)), S = this.sites = [];
+    const V = THREE.Vector3, cand = [], N = BIG ? 4800 : 2400, near = (d, o, r) => d.x * o[0] + d.y * o[1] + d.z * o[2] > Math.cos(r / R0), kinds = PLACES.flatMap(([k, n]) => Array(BIG ? n * 2 : n).fill(k)), S = this.sites = [];
     for (let i = 0; i < N; i++) {
       const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.399963, u = new V(r * Math.cos(a), y, r * Math.sin(a)); if (Math.abs(y) > .96 || this.cities.some(c => near(u, c, CITY_R + PAD * 1.5 + 60)) || near(u, this.arenaA, ARENA * 1.42 + PAD * 1.5 + 90)) continue;
-      const e = new V(0, 1, 0).cross(u).normalize(), n = u.clone().cross(e); let lo = 1e9, hi = -1e9, sum = 0; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const q = u.clone().addScaledVector(e, j * .08).addScaledVector(n, k * .08).normalize(), h = heightAt(q.x, q.y, q.z, this.cities, this.arenaA); lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h / 9; }
+      const e = new V(0, 1, 0).cross(u).normalize(), n = u.clone().cross(e); let lo = 1e9, hi = -1e9, sum = 0; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const q = u.clone().addScaledVector(e, j * .08 / K).addScaledVector(n, k * .08 / K).normalize(), h = heightAt(q.x, q.y, q.z, this.cities, this.arenaA); lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h / 9; }
       cand.push({ u, e, n, h: sum, bad: (hi - lo) * .012 + Math.max(0, 2 - lo) * .03 });
     }
     for (const kind of kinds) { let best = null, bs = -1e9; for (const c of cand) { let d = 1.6; for (const p of S) d = Math.min(d, c.u.angleTo(p.u)); const s = d - c.bad; if (s > bs) { bs = s; best = c; } } const D = R0 + Math.max(7, Math.min(40, best.h)); S.push({ ...best, kind, D, spot: kind === 'tourney' ? best.u.clone().multiplyScalar(D).addScaledVector(best.n, 62).normalize() : best.u }); } // at the tournament grounds the trainer waits outside, on the open side
@@ -52,7 +53,7 @@ export class Planet {
   }
   padGap(x, y, z, floor) { let d = 1e9; for (let i = floor ? TILED : this.padsA.length; i--;) { const p = this.padsA[i]; d = Math.min(d, padDist(x, y, z, p) - (floor ? 0 : p[10] - 8)); } return d - PAD; } // how far outside the nearest of them. floor: only the tiled ones, without the lawn around them
   async init(progress, seed = 1337) {
-    for (let i = 0; i < 40; i++, seed = seed * 16807 % 2147483647) { reseed(seed); this.cities = this.pickCities(); if (this.cities.length === 5) break; } this.seed = seed; this.pickArena(); this.pickPads(); await Promise.all(this.pool.w.map(w => this.pool.run({ t: 'seed', s: seed }, [], w))); const M = HN + 1, F = M * M;
+    for (let i = 0; i < 40; i++, seed = seed * 16807 % 2147483647) { reseed(seed); this.cities = this.pickCities(); if (this.cities.length === CITY_N) break; } this.seed = seed; this.pickArena(); this.pickPads(); await Promise.all(this.pool.w.map(w => this.pool.run({ t: 'seed', s: seed }, [], w))); const M = HN + 1, F = M * M;
     this.H = new Float32Array(6 * F); this.B = new Float32Array(6 * F); let done = 0;
     await Promise.all([0, 1, 2, 3, 4, 5].map(f => this.pool.run({ t: 'face', f, cities: this.cities, arena: this.arenaA, pads: this.padsA }).then(r => { this.H.set(r.h, f * F); this.B.set(r.b, f * F); progress(++done / 6 * .4); })));
     const imgs = []; for (let f = 0; f < 6; f++) {
@@ -98,13 +99,13 @@ export class Planet {
   }
   async crack(focus) { let sd = this.seed % 2147483646 + 1; const rnd = this.rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, dir = () => new THREE.Vector3(rnd() - .5, rnd() - .5, rnd() - .5).normalize(); // the same planet always breaks the same way
     // cut every remaining chunk along the fracture planes, nearest first
-    this.locked = true; const S = this.seeds = []; for (let i = 0; i < 10; i++) { const y = 1 - 2 * (i + .5) / 10, r = Math.sqrt(1 - y * y), a = i * 2.399963 + .4; S.push(new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a)).add(dir().multiplyScalar(.12)).setLength(660)); } S.push(new THREE.Vector3(1, 2, 1));
-    const s = this.sf = new Float32Array(S.flatMap(v => [v.x, v.y, v.z])); this.frags = S.map((s, i) => { const g = new THREE.Group(); this.group.add(g); return { i, s, g, off: new THREE.Vector3(), q: new THREE.Quaternion(), qi: new THREE.Quaternion(), c: s.clone(), v: new THREE.Vector3(), ax: dir(), w: 0, R: i === 10 ? 460 : 780 }; });
+    this.locked = true; const S = this.seeds = []; for (let i = 0; i < 10; i++) { const y = 1 - 2 * (i + .5) / 10, r = Math.sqrt(1 - y * y), a = i * 2.399963 + .4; S.push(new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a)).add(dir().multiplyScalar(.12)).setLength(660 * K)); } S.push(new THREE.Vector3(1, 2, 1));
+    const s = this.sf = new Float32Array(S.flatMap(v => [v.x, v.y, v.z])); this.frags = S.map((s, i) => { const g = new THREE.Group(); this.group.add(g); return { i, s, g, off: new THREE.Vector3(), q: new THREE.Quaternion(), qi: new THREE.Quaternion(), c: s.clone(), v: new THREE.Vector3(), ax: dir(), w: 0, R: (i === 10 ? 460 : 780) * K }; });
     while (this.qh < this.queue.length || this.dirty.size || this.pool.busy) await new Promise(r => setTimeout(r, 30));
     await Promise.all(this.pool.w.map(w => this.pool.run({ t: 'seeds', s }, [], w))); const L = this.chunks.filter(c => { if (c.kind === 0) return false; if (c.kind === 2) return true; cellAt(c.c.x, c.c.y, c.c.z, s); return cell.w < HALF * 1.35 + 40; }).sort((a, b) => a.c.distanceToSquared(focus) - b.c.distanceToSquared(focus)); let i = 0;
     const lane = async () => { while (i < L.length) { const c = L[i++], d = c.kind === 2 ? c.d.slice() : null, r = await this.pool.run({ t: 'shard', d, o: c.o.toArray(), gap: 7 }, d ? [d.buffer] : []); c.kind = r.kind; c.d = r.d || null; this.setParts(c, r); } }; await Promise.all(Array.from({ length: this.pool.w.length * 2 }, lane));
   }
-  split() { this.broken = true; this.locked = false; this.age = 0; for (const f of this.frags) { f.w = f.i === 10 ? .05 : .02 + this.rnd() * .05; f.v.copy(f.s).normalize().multiplyScalar(f.i === 10 ? 0 : 270 + this.rnd() * 90); } }
+  split() { this.broken = true; this.locked = false; this.age = 0; for (const f of this.frags) { f.w = f.i === 10 ? .05 : .02 + this.rnd() * .05; f.v.copy(f.s).normalize().multiplyScalar(f.i === 10 ? 0 : (270 + this.rnd() * 90) * K); } }
   drift(dt) { this.age += dt; for (const f of this.frags) { const k = Math.exp(-dt * .5), sp = f.v.length(); if (sp > 2) f.v.multiplyScalar(k); f.off.addScaledVector(f.v, dt); f.q.premultiply(_dq.setFromAxisAngle(f.ax, f.w * dt * (.25 + Math.exp(-this.age * .3)))); f.qi.copy(f.q).invert(); f.c.copy(f.s).add(f.off); f.g.quaternion.copy(f.q); f.g.position.copy(f.c).sub(_dv.copy(f.s).applyQuaternion(f.q)); } }
   sample(x, y, z) {
     const m = this.onMoon(x, y, z); if (m !== null) return m;
@@ -112,8 +113,8 @@ export class Planet {
   }
   cull(cam) { // hide chunks beyond the horizon
     if (this.broken) return;
-    const L = cam.length(), a = Math.acos(Math.min(1, 930 / Math.max(L, 931))), ux = cam.x / L, uy = cam.y / L, uz = cam.z / L;
-    for (const c of this.chunks) if (c.mesh) { const r = c.c.length(); if (r < 860 || this.health < .5) { c.mesh.visible = true; continue; } const b = Math.acos(Math.min(1, 930 / Math.max(931, r + 112))); c.mesh.visible = (c.c.x * ux + c.c.y * uy + c.c.z * uz) / r > Math.cos(Math.min(3.1, a + b + .12)); }
+    const L = cam.length(), a = Math.acos(Math.min(1, (R0 - 70) / Math.max(L, R0 - 69))), ux = cam.x / L, uy = cam.y / L, uz = cam.z / L;
+    for (const c of this.chunks) if (c.mesh) { const r = c.c.length(); if (r < R0 - 140 || this.health < .5) { c.mesh.visible = true; continue; } const b = Math.acos(Math.min(1, (R0 - 70) / Math.max(R0 - 69, r + 112))); c.mesh.visible = (c.c.x * ux + c.c.y * uy + c.c.z * uz) / r > Math.cos(Math.min(3.1, a + b + .12)); }
   }
   // ---- queries. returns approx signed distance in units, + = solid, clamped to about +-8
   raw(x, y, z) {
@@ -148,7 +149,7 @@ export class Planet {
   seaLevel(p) { // radius of water under/over p, or 0 where there is none
     if (this.broken) return 0; const l = p.length(), h = this.h0(p.x / l, p.y / l, p.z / l); return h > 3 || this.dryRead(p, 0) > .3 ? 0 : R0 - this.boiled;
   }
-  get health() { return Math.max(0, 1 - this.removed * VOX ** 3 / (this.volume * .11)); }
+  get health() { return Math.max(0, 1 - this.removed * VOX ** 3 / (this.volume * .11 / K)); } // goes with the surface, so with the number of fighters, not with the volume
 
   // ---- carving
   carve(op) {
@@ -197,7 +198,7 @@ export class Planet {
             if (!(i & 7)) { faceDir(f, (i + 4) / DRY_N * 2 - 1, (j + .5) / DRY_N * 2 - 1, o); if (o[0] * cx + o[1] * cy + o[2] * cz < cosm - .09) { i += 7; continue; } }
             faceDir(f, (i + .5) / DRY_N * 2 - 1, (j + .5) / DRY_N * 2 - 1, o); const c = o[0] * cx + o[1] * cy + o[2] * cz; if (c < cosm) continue;
             const d = Math.acos(Math.min(1, c)) * RR, v = 255 * ss(rr * 1.3, rr * .85, d), k = (j * DRY_N + i) * 2 + ch, w = this.dry[f][k];
-            if (v > w) { if (!ch && this.h0(o[0], o[1], o[2]) < 0) this.boiled += (v - w) / 255 * .0009; this.dry[f][k] = v; ch_ = true; }
+            if (v > w) { if (!ch && this.h0(o[0], o[1], o[2]) < 0) this.boiled += (v - w) / 255 * .0009 * (128 / DRY_N) ** 2; this.dry[f][k] = v; ch_ = true; }
           }
         }
       }

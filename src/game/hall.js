@@ -2,13 +2,13 @@
 // Opened from our own server, the server knows. On a plain web page there is no server, so hosts pin a small card to two free public message
 // boards (MQTT over a WebSocket) and everyone else reads them there. A card vanishes by itself when its host does ("last will").
 // Anybody can write on those boards, so nothing read from them is trusted: tidy() lets through only well-formed cards, and only numbers and known words
-const BOARDS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'], TOPIC = 'powerpeakv/lobby/1/', BEAT = 25000, STALE = 70000;
+const BOARDS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'], TOPIC = 'powerpeakv/lobby/2/', BEAT = 25000, STALE = 70000;
 const TXT = new TextEncoder(), STR = new TextDecoder(), str = s => { const b = TXT.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
-const MODES = ['versus', 'coop', 'team', 'ffa', 'royale', 'royale2'], DIFFS = ['easy', 'normal', 'hard', 'brutal'], int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
-// { c: code, n: players in it, x: places, run: fighting now, mode, diff, cast: [[character 0-7, player's place or -1, team, still standing, free to take over]] }
+const MODES = ['versus', 'coop', 'team', 'ffa', 'royale', 'royale2', 'royaleX', 'royale2X'], DIFFS = ['easy', 'normal', 'hard', 'brutal'], int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+// { c: code, n: players in it, x: places, run: fighting now, mode, diff, cast: [[character 0-15, player's place or -1, team, still standing, free to take over]] }
 export function tidy(m) {
-  if (!m || typeof m !== 'object' || !/^[A-Z]{5}$/.test(m.c) || !int(m.n, 1, 8) || !int(m.x, 1, 8)) return null; const i = m.i && typeof m.i === 'object' ? m.i : {}, L = Array.isArray(i.cast) ? i.cast.slice(0, 8) : [];
-  if (L.some(c => !Array.isArray(c) || !int(c[0], 0, 7) || !int(c[1], -1, 7) || !int(c[2], 0, 7))) return null; return { c: m.c, n: m.n, x: m.x, run: !!i.run && L.length > 1, mode: MODES.includes(i.mode) ? i.mode : 'versus', diff: DIFFS.includes(i.diff) ? i.diff : 'normal', cast: L.map(c => [c[0], c[1], c[2], c[3] ? 1 : 0, c[4] ? 1 : 0]) };
+  if (!m || typeof m !== 'object' || !/^[A-Z]{5}$/.test(m.c) || !int(m.n, 1, 16) || !int(m.x, 1, 16)) return null; const i = m.i && typeof m.i === 'object' ? m.i : {}, L = Array.isArray(i.cast) ? i.cast.slice(0, 16) : [];
+  if (L.some(c => !Array.isArray(c) || !int(c[0], 0, 15) || !int(c[1], -1, 15) || !int(c[2], 0, 15))) return null; return { c: m.c, n: m.n, x: m.x, run: !!i.run && L.length > 1, mode: MODES.includes(i.mode) ? i.mode : 'versus', diff: DIFFS.includes(i.diff) ? i.diff : 'normal', cast: L.map(c => [c[0], c[1], c[2], c[3] ? 1 : 0, c[4] ? 1 : 0]) };
 }
 class Board { // the few parts of MQTT 3.1.1 this needs
   constructor(url, { will, ready, got }) { Object.assign(this, { url, will, ready, got, wait: 2000 }); this.open(); }

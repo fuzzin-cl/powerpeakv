@@ -13,7 +13,7 @@ Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender,
 3. **Escalation** (done): forms earned with the pink meter (`Z`), second wind, beam and fist clashes, spheres that drag people into the ground, fissures and eruptions, planet break-up into drifting fragments you keep fighting on
 4. **Modes and menus** (done): title menu, 1v1, 1v2, 2v2, free-for-all, sandbox, four difficulty levels, pause, settings, results, original synthesised music, a new random planet on request
 
-5. **Online** (done): rooms with a five-letter code, up to 4 players: versus, together against the computer, two on two, free-for-all
+5. **Online** (done): rooms with a five-letter code, up to 8 players (16 in battle royale for sixteen): versus, together against the computer, teams, free-for-all
 6. **Looks**: light and nature (done): energy, lava and the sun glow, contact shadows, smooth ink lines, thick wind-blown grass, painted leafy trees
 7. **Lighting** (done): moving time of day with sun, dusk, moon and lit windows, three-step sun shadows, coloured light from beams, spheres and auras, reflections on water and glass, light shafts, physically based roughness, metal and relief for every surface. Settings > Time of day fixes the hour
 8. **Techniques** (done): pick four of nine before every match and put them on `Q` `E` `F` `R`. New: mouth blast, full nova, precision finger blast, after images, self destruct. The computer brings a random four
@@ -69,6 +69,8 @@ Techniques can be moved between keys by dragging or clicking, on the arts screen
 
 ## Battle royale
 Eight fighters start in Base with only fists and smash, either at random places on the planet or all together in a ring in the big arena (START in the menu, `G.hub`). Last one standing wins. Solo, with split screen, or online with the computer filling up to eight.
+
+SOLO 16 and DUOS 16 are for sixteen fighters on a bigger planet: 1.4 times the radius, so twice the ground, with eight cities, 48 trainers and twice the supply drops. `src/world/size.js` picks the size while the page loads (`sessionStorage.wbBig`), so changing it reloads the page; online the room decides and everybody follows. Write sizes from `R0` or `K`, never as a plain 1000, and keep them whole where they go into a shader.
 
 - **Duos** (`royale2` in the menus; in play `G.mode` is `royale` with `G.duos` set): four pairs that start side by side. A knockout fills the bar of both, computer allies stay near their partner, and a pair's place is set when its second fighter falls.
 - **Trainers** (`src/game/trainers.js`): 24 of them, each under a 10 m beam of light and each knowing one technique. Stand close for a moment to learn it; the trainer then leaves, so each teaches only one fighter. Their signs, like fighters' names, only show within 80 m and in plain sight. Common (10), rare (7), epic (5) and legendary (2) versions differ in damage (x1, 1.25, 1.5, 1.9) and in energy and cooldown (100, 85, 70, 50%): the `RARITY` table. They only stand at landmarks (`src/world/landmarks.js`, picked by `Planet.pickPads`), so an empty one means its trainer is gone: in front of four tournament grounds (legendary and epic), on eight small arenas (epic and rare), and in front of six temple halls and six giant bonsai trees (rare and common). With four techniques, learning waits until you press the key of the one to swap out. Computer fighters give up their weakest, and only for something rarer.

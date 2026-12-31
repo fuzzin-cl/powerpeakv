@@ -1,7 +1,7 @@
 // Terrain, ocean, lava, sky, clouds, trees, grass materials + objects
 import * as THREE from 'three';
 import { toon, fx, U, GLSL, TURF, MIRROR } from './toon.js';
-import { R0, LAVA_R, CORE_R, CITY_R, BLOCK, STREET, ARENA, ARENA_D, APRON, PAD, TILED, arenaDist, faceDir, ss, noise } from './heightfield.js';
+import { R0, LAVA_R, CORE_R, CITY_R, CITY_N, BLOCK, STREET, ARENA, ARENA_D, APRON, PAD, TILED, arenaDist, faceDir, ss, noise } from './heightfield.js';
 
 export function cityFrames(cities) { // local axes: columns east, north, up
   return cities.map(c => { const u = new THREE.Vector3(...c), e = new THREE.Vector3(0, 1, 0).cross(u).normalize(), n = u.clone().cross(e); return { u, e, n, m: new THREE.Matrix3().set(e.x, e.y, e.z, n.x, n.y, n.z, u.x, u.y, u.z) }; });
@@ -12,7 +12,7 @@ export function terrainMaterial(planet, frames, broken) { // broken: chunks ride
   return toon({
     uniforms: { uCity: { value: frames.map(f => f.m) }, uArena: { value: (({ u, e, n }) => new THREE.Matrix3().set(e.x, e.y, e.z, n.x, n.y, n.z, u.x, u.y, u.z))(planet.arena) }, uPad: { value: planet.sites.slice(0, TILED).map(p => new THREE.Vector4(p.u.x, p.u.y, p.u.z, p.D)) } },
     fpars: TURF + MIRROR + /*glsl*/`
-uniform samplerCube uHeight,uDry; uniform mat3 uCity[5],uArena; uniform vec4 uPad[${TILED}]; uniform vec4 uHot[12]; uniform float uHeat[12]; uniform vec4 uRing[4];
+uniform samplerCube uHeight,uDry; uniform mat3 uCity[${CITY_N}],uArena; uniform vec4 uPad[${TILED}]; uniform vec4 uHot[12]; uniform float uHeat[12]; uniform vec4 uRing[4];
 vec2 cells(vec3 p){vec3 i=floor(p),f=fract(p);float a=9.,b=9.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z);vec3 q=i+g;vec3 o=vec3(h13(q),h13(q+17.3),h13(q+41.7));vec3 r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;}else if(d<b)b=d;}return vec2(sqrt(a),sqrt(b));}
 vec3 street(vec2 q,vec3 base,float n,out float paved){
   vec2 g=abs(fract(q/${BLOCK}.+.5)-.5)*${BLOCK}.; float st=min(g.x,g.y), o=max(g.x,g.y); paved=1.;
@@ -36,7 +36,7 @@ if(skin<2.6+n2.r){
   // materials: rock is broken and rough, sand and soil are grainy, paving is smoother
   float rr=h0>0.?max(rk,smoothstep(62.,74.,h0+(n-.5)*50.)):0.; float nearK=smoothstep(420.,60.,distance(vW,cameraPosition)); N=relief(vW*mix(.21,.045,rr),N,mix(.34,1.15,rr),1.-rr); if(rr>.2)N=relief(vW*.17,N,.55*rr*nearK,0.); RO=mix(.94,.78,rr);
   float snow=smoothstep(98.,102.,h0+(n-.5)*70.+(abs(dir.y)-.6)*150.)*smoothstep(.55,.62,flat_+n2.r*.12); if(h0>1.)col=mix(col,vec3(.97,.98,1.),snow); RO=mix(RO,.50,snow);
-  for(int i=0;i<5;i++){ vec3 q=uCity[i]*dir; if(q.z>.9){ vec2 p=q.xy/q.z*${R0}.; float l=length(p); if(l<${CITY_R}.+14.){ float pv; vec3 s=street(p,col,n3.r,pv); float ct=step(l,${CITY_R}.+n2.r*26.-10.); col=mix(col,s,ct); if(ct>.5&&pv>.5){ float wear=smoothstep(.46,.60,n2.r); N=relief(vW*.42,N,.30,1.); RO=mix(.72,.48,wear); } } } }
+  for(int i=0;i<${CITY_N};i++){ vec3 q=uCity[i]*dir; if(q.z>.9){ vec2 p=q.xy/q.z*${R0}.; float l=length(p); if(l<${CITY_R}.+14.){ float pv; vec3 s=street(p,col,n3.r,pv); float ct=step(l,${CITY_R}.+n2.r*26.-10.); col=mix(col,s,ct); if(ct>.5&&pv>.5){ float wear=smoothstep(.46,.60,n2.r); N=relief(vW*.42,N,.30,1.); RO=mix(.72,.48,wear); } } } }
 } else {
   N=relief(vW*.05,N,1.1,0.); N=relief(vW*.19,N,.5*smoothstep(260.,40.,distance(vW,cameraPosition)),0.); RO=.74; edge=.05; float b=dep+(n1.r-.5)*34.+(n2.g-.5)*9.; float k=fract(b/46.);
   vec3 s=k<.22?vec3(.85,.56,.38):k<.45?vec3(.72,.42,.33):k<.58?vec3(.93,.70,.48):k<.82?vec3(.60,.36,.36):vec3(.50,.31,.38);

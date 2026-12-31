@@ -3,7 +3,7 @@
 import { Peer } from 'peerjs';
 import { ownRoom, serve, rooms, card, board } from '../../server/rooms.js';
 import { Pin } from './hall.js';
-const ID = c => 'powerpeakv-v2-' + c, CHUNK = 15000, wait = ms => new Promise(r => setTimeout(r, ms));
+const ID = c => 'powerpeakv-v3-' + c, CHUNK = 15000, wait = ms => new Promise(r => setTimeout(r, ms));
 const rid = () => Array.from(crypto.getRandomValues(new Uint32Array(3)), x => x.toString(36)).join('');
 const open = (id, opt) => new Promise((ok, no) => { const p = id ? new Peer(id, opt) : new Peer(opt), x = setTimeout(() => { p.destroy(); no(Error('timeout')); }, 10000); p.once('open', () => { clearTimeout(x); ok(p); }); p.once('error', e => { clearTimeout(x); p.destroy(); no(Error(e.type === 'unavailable-id' ? 'taken' : 'offline')); }); });
 class Pipe { // a connection that behaves like the relay's. Long messages are cut up and rejoined

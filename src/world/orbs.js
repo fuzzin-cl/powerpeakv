@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toon, fx, U } from './toon.js';
+import { R0 } from './heightfield.js';
 import { moon, sun, MOON_R, SUN_R, sunGap } from './gravity.js';
 const V = THREE.Vector3, Y = new V(0, 1, 0), _a = new V(), AX = moon.ax, OFF = 5, ROAD = 4.6; // the road runs round AX, a little off the middle
 export const moonMaterial = () => toon({
   uniforms: { uAx: { value: AX } }, fpars: /*glsl*/`uniform vec3 uAx; uniform vec4 uHot[12]; uniform float uHeat[12]; uniform vec4 uRing[4];`,
-  color: /*glsl*/`vec3 q=vW-uMoon.xyz; float r=length(q),dep=${MOON_R}.-r; vec3 dir=q/r; UGR=1000.; edge=.05;
+  color: /*glsl*/`vec3 q=vW-uMoon.xyz; float r=length(q),dep=${MOON_R}.-r; vec3 dir=q/r; UGR=${R0}.; edge=.05;
 vec4 n1=tri(q*.013,dir),n2=tri(q*.045,dir),n3=tri(q*.16,dir); vec4 pb=paint(q*.022,dir); float n=n1.r*.5+pb.g*.5;
 if(dep<2.4+n2.r){
   col=mix(vec3(.30,.66,.24),vec3(.52,.80,.26),smoothstep(.38,.62,n)); col=mix(col,vec3(.66,.86,.30),smoothstep(.54,.80,pb.r*.6+n2.g*.4)*.8); col*=1.+.10*(step(.54,n3.b)-.5); RO=.94; N=relief(q*.21,N,.25,1.);
@@ -35,7 +36,7 @@ const car = () => [box(RED, 0, 1.3, 0, 3, .95, 6.4), ball(RED, 0, 1.4, 2.5, 1.5,
 export class Moon {
   constructor(planet, tree, natureMat) {
     this.group = new THREE.Group(); this.items = moon.props; this.items.length = 0; this.n = 0;
-    const mat = toon({ vpars: 'attribute vec3 aC; varying vec3 vC;', vmain: 'vC=aC;', fpars: 'varying vec3 vC;', color: 'col=vC; UGR=1000.; float g=tri(vL*.09,normalize(vLN)).g; col*=.95+.10*smoothstep(.42,.58,g); RO=vC.r>.8&&vC.g<.3?.22:.7; edge=1.; glow=.30*uNight*(1.-uSpace);' });
+    const mat = toon({ vpars: 'attribute vec3 aC; varying vec3 vC;', vmain: 'vC=aC;', fpars: 'varying vec3 vC;', color: 'col=vC; UGR=' + R0 + '.; float g=tri(vL*.09,normalize(vLN)).g; col*=.95+.10*smoothstep(.42,.58,g); RO=vC.r>.8&&vC.g<.3?.22:.7; edge=1.; glow=.30*uNight*(1.-uSpace);' });
     // lon goes along the road, lat away from it
     const t = moon.town.clone().addScaledVector(AX, -moon.town.dot(AX)).normalize().applyAxisAngle(AX, -1.35), b = AX.clone().cross(t), at = (lat, lon) => t.clone().multiplyScalar(Math.cos(lon) * Math.cos(lat)).addScaledVector(b, Math.sin(lon) * Math.cos(lat)).addScaledVector(AX, Math.sin(lat));
     const put = (m, d, sink, face, r, hh, col) => { m.position.copy(moon.c).addScaledVector(d, MOON_R - sink); const f = face.clone().addScaledVector(d, -face.dot(d)).normalize(), x = new V().crossVectors(d, f); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, d, f)); m.castShadow = m.receiveShadow = true; this.group.add(m); this.items.push({ m, alive: true, p: m.position.clone().addScaledVector(d, hh), r, col }); };

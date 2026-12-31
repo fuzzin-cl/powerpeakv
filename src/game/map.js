@@ -1,13 +1,14 @@
 // The planet seen from straight above: the round minimap in a fight, and the globe on the map screen. Both are the same picture,
 // drawn flat on to a disc (orthographic), so zooming out from a street to the whole planet is one smooth movement.
 import * as THREE from 'three';
-import { R0, CITY_R, BLOCK, STREET, ARENA, ARENA_D, APRON, faceDir } from '../world/heightfield.js';
+import { K } from '../world/size.js';
+import { R0, CITY_R, CITY_N, BLOCK, STREET, ARENA, ARENA_D, APRON, faceDir } from '../world/heightfield.js';
 import { mate, arenas } from './stakes.js';
 import { moon, sun, MOON_R, SUN_R, onMoon, height } from '../world/gravity.js';
 const V = THREE.Vector3, N = 256, INK = '#241a38', _p = new V(), _q = new V(), _d = [0, 0, 0], POLE = new V(0, 1, 0);
-export const CITIES = ['PORT SOLEN', 'MIRAVEL', 'KESTON', 'ORANDA', 'TAVISH'];
+export const CITIES = ['PORT SOLEN', 'MIRAVEL', 'KESTON', 'ORANDA', 'TAVISH', 'BRANNOCK', 'ILVARA', 'SUNDREY'].slice(0, CITY_N);
 const FS = /*glsl*/`
-varying vec2 v; uniform samplerCube uHeight,uDry,uScar; uniform mat3 uB,uCity[5],uArena; uniform float uR,uGone,uRound,uPix;
+varying vec2 v; uniform samplerCube uHeight,uDry,uScar; uniform mat3 uB,uCity[${CITY_N}],uArena; uniform float uR,uGone,uRound,uPix;
 float H(vec3 d){ return textureCube(uHeight,d).r; }
 void main(){
  vec2 s=v*2.-1.,p=s*uR; float rr=length(p),px=uR*uPix; vec3 col=mix(vec3(.13,.10,.25),vec3(.20,.15,.38),smoothstep(.0,1.4,length(s-vec2(-.5,.6))));
@@ -20,7 +21,7 @@ void main(){
    col=mix(vec3(.94,.80,.52),mix(vec3(.66,.82,.38),vec3(.38,.67,.34),smoothstep(.46,.62,bio)),smoothstep(.31,.37,bio)); col=mix(vec3(.98,.90,.66),col,step(4.,h)); col=mix(col,vec3(.64,.58,.71),smoothstep(56.,64.,h)); col=mix(col,vec3(.97,.98,1.),smoothstep(96.,104.,h));
    if(h>0.)col*=1.-clamp(sl*.55,-.16,.30); else { vec3 sea=h<-36.?vec3(.17,.44,.74):h<-14.?vec3(.25,.58,.84):vec3(.45,.79,.92); col=mix(sea,vec3(.66,.54,.46)*(1.-clamp(sl*.4,-.2,.3)),smoothstep(.3,.6,dry)); }
    float fw=max(fwidth(h),1e-4); col=mix(col,vec3(.15,.13,.28),(1.-smoothstep(.7,1.5,abs(h)/fw))*.8*smoothstep(12.,3.,fw));
-   for(int i=0;i<5;i++){ vec3 q=uCity[i]*dir; if(q.z<.9)continue; vec2 t=q.xy/q.z*${R0}.; float l=length(t); if(l<${CITY_R}.){ col=vec3(.97,.90,.80); vec2 g=abs(fract(t/${BLOCK}.+.5)-.5)*${BLOCK}.; float st=min(g.x,g.y); col=mix(col,vec3(.62,.60,.72),(1.-smoothstep(${STREET / 2}-px*.5,${STREET / 2}+px*.5,st))*smoothstep(9.,3.,px)); } col=mix(col,vec3(.15,.13,.28),(1.-smoothstep(px*.8,px*1.8,abs(l-${CITY_R}.)))*.8); }
+   for(int i=0;i<${CITY_N};i++){ vec3 q=uCity[i]*dir; if(q.z<.9)continue; vec2 t=q.xy/q.z*${R0}.; float l=length(t); if(l<${CITY_R}.){ col=vec3(.97,.90,.80); vec2 g=abs(fract(t/${BLOCK}.+.5)-.5)*${BLOCK}.; float st=min(g.x,g.y); col=mix(col,vec3(.62,.60,.72),(1.-smoothstep(${STREET / 2}-px*.5,${STREET / 2}+px*.5,st))*smoothstep(9.,3.,px)); } col=mix(col,vec3(.15,.13,.28),(1.-smoothstep(px*.8,px*1.8,abs(l-${CITY_R}.)))*.8); }
    { vec3 q=uArena*dir; if(q.z>.8){ vec2 t=q.xy/q.z*${ARENA_D}.; float m=max(abs(t.x),abs(t.y)),l=length(t); if(m<${ARENA + APRON}.)col=m<${ARENA}.?vec3(.96,.97,1.):vec3(.44,.56,.86); if(m<${ARENA}.){ vec2 g=abs(fract(t/48.+.5)-.5)*48.; if(min(g.x,g.y)<px*.7&&px<6.)col=vec3(.82,.86,.95); if(abs(l-52.)<max(3.,px)||m>${ARENA - 16}.&&m<${ARENA - 9}.)col=vec3(.27,.30,.50); if(l<12.)col=vec3(.95,.72,.36); } if(abs(m-${ARENA + APRON}.)<px*1.2)col=vec3(.15,.13,.28); } }
    if(scar>.04){ col=mix(col,vec3(.36,.26,.34),smoothstep(.10,.22,scar)*.92); col=mix(col,vec3(.98,.50,.20),smoothstep(.58,.66,scar)); col=mix(col,vec3(1.,.84,.42),smoothstep(.80,.88,scar)); }
    float far=clamp(uR/${R0}.,0.,1.); col*=1.-.34*far*smoothstep(.55,1.,rr/${R0}.); col=mix(col,vec3(.15,.13,.28),smoothstep(px*2.6,px*1.4,${R0}.-rr));
@@ -58,7 +59,7 @@ export class PlanetMap {
   things(g, b, R, k, onM, round_) { // round_: the minimap, where the moon overhead would only cover the streets
     const P = this.planet, round = (q, rad, fill, w = 2) => { g.beginPath(); g.arc(q.x * k, q.y * k, Math.max(3, rad / R * k), 0, 7); g.fillStyle = fill; g.fill(); g.lineWidth = w; g.strokeStyle = INK; g.stroke(); };
     if (P.broken) for (const f of [...P.frags].sort((a, c) => a.c.dot(b.u) - c.c.dot(b.u))) { // jagged pieces, the far ones darker
-      const q = this.at(f.c, b, R), s = f.R * .56 / R * k, n = 9, far = THREE.MathUtils.clamp(.62 + f.c.dot(b.u) / 3200, .34, 1), rk = i => .74 + .30 * Math.abs(Math.sin(i * 2.7 + f.i * 1.9)), shape = z => { g.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + f.i; g.lineTo(q.x * k + Math.cos(a) * s * rk(i) * z, q.y * k + Math.sin(a) * s * rk(i) * z); } g.closePath(); }, c = (r, u, l) => `rgb(${r * far | 0},${u * far | 0},${l * far | 0})`;
+      const q = this.at(f.c, b, R), s = f.R * .56 / R * k, n = 9, far = THREE.MathUtils.clamp(.62 + f.c.dot(b.u) / 3200 / K, .34, 1), rk = i => .74 + .30 * Math.abs(Math.sin(i * 2.7 + f.i * 1.9)), shape = z => { g.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + f.i; g.lineTo(q.x * k + Math.cos(a) * s * rk(i) * z, q.y * k + Math.sin(a) * s * rk(i) * z); } g.closePath(); }, c = (r, u, l) => `rgb(${r * far | 0},${u * far | 0},${l * far | 0})`;
       shape(1); g.lineJoin = 'round'; g.lineWidth = Math.max(3, s * .10); g.strokeStyle = INK; g.stroke(); g.fillStyle = c(255, 140, 60); g.fill(); shape(.84); g.fillStyle = c(150, 104, 100); g.fill(); g.save(); g.clip(); g.translate(-s * .22, -s * .22); shape(.70); g.fillStyle = c(192, 140, 116); g.fill(); g.restore(); }
     else if (R < 760 && !onM) this.cities.each(_p.copy(b.u).multiplyScalar(R0), R * 1.05, it => { const q = this.at(it.p, b, R); if (q.z < 0 || Math.hypot(q.x, q.y) > 1.42) return; const f = this.frames[it.cityI], e = f ? f.e : P.arena.e, ex = e.dot(b.r), ey = -e.dot(b.f), s = Math.max(1.2, it.W / R * k * .92); g.save(); g.translate(q.x * k, q.y * k); g.rotate(Math.atan2(ey, ex)); g.fillStyle = it.t > 8 ? it.t === 10 ? '#4f8f4a' : '#c8443c' : it.spire ? '#6f86cf' : it.H > 40 ? '#e0647c' : it.H > 22 ? '#ee8f6a' : '#5f9fc4'; g.fillRect(-s, -s, s * 2, s * 2); g.restore(); });
     if (P.moonHealth > .05 && (onM || R > 620 || !round_)) { const q = this.at(moon.c, b, R); if (!this.hidden(q, R)) { round(q, MOON_R, '#7ccf56'); if (R < 300) for (const it of moon.props) if (it.alive && it.r) { const w = this.at(it.p, b, R); if (w.z > (onM ? 0 : q.z)) round(w, it.r, it.col, 1.5); } } }
@@ -74,7 +75,7 @@ export class PlanetMap {
     const e = v.mm ||= v.hud.querySelector('#mm'), on = me && spots; if (v.mmOn !== !!on) { v.mmOn = !!on; e.style.opacity = on ? 1 : 0; } if (!on) return;
     const T = document.body.classList.contains('touch'), D = T ? 84 : this.G.split ? 128 : Math.min(190, Math.max(128, innerHeight * .22)) | 0, dpr = Math.min(2, devicePixelRatio), W = Math.round(D * dpr); if (e.width !== W) { e.width = e.height = W; e.style.width = e.style.height = D + 'px'; v.mmR = 0; } if (v.mmR !== v.x + ',' + v.W + ',' + innerHeight + T || !v.mmB) { v.mmR = v.x + ',' + v.W + ',' + innerHeight + T; v.mmB = e.getBoundingClientRect(); }
     const M = onMoon(me.p) && this.planet.moonHealth > .05, b = v.mmV ||= { r: new V(1, 0, 0), f: new V(), u: new V(), o: new V() }; b.o.copy(M ? moon.c : _q.set(0, 0, 0)); if (_p.copy(me.p).sub(b.o).lengthSq() > 1) b.u.copy(_p).normalize(); _p.copy(right).addScaledVector(b.u, -right.dot(b.u)); if (_p.lengthSq() > .02) b.r.copy(_p); b.r.addScaledVector(b.u, -b.r.dot(b.u)).normalize(); b.f.crossVectors(b.u, b.r);
-    const want = M ? 105 : this.planet.broken ? 800 : Math.min(1350, 240 + Math.max(0, height(me.p) - 20) * 1.1 + me.v.length() * .7); v.mmZ = v.mmZ ? v.mmZ + (want - v.mmZ) * (1 - Math.exp(-2.5 * dt)) : want; const R = v.mmZ;
+    const want = M ? 105 : this.planet.broken ? 800 * K : Math.min(1350, 240 + Math.max(0, height(me.p) - 20) * 1.1 + me.v.length() * .7); v.mmZ = v.mmZ ? v.mmZ + (want - v.mmZ) * (1 - Math.exp(-2.5 * dt)) : want; const R = v.mmZ;
     const r = this.r, B = v.mmB; this.basis(b, R, D * r.getPixelRatio(), this.planet.broken || M, true); r.setRenderTarget(null); r.setViewport(B.left, innerHeight - B.bottom, D, D); this.draw(); r.setViewport(0, 0, r.domElement.width / r.getPixelRatio(), r.domElement.height / r.getPixelRatio());
     const g = v.mmG ||= e.getContext('2d'), k = W / 2, s = W / 24; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W); g.translate(k, k); g.save(); g.beginPath(); g.arc(0, 0, k - 2, 0, 7); g.clip(); this.things(g, b, R, k, M, true); g.restore();
     g.beginPath(); g.arc(0, 0, k - 2.5 * dpr, 0, 7); g.lineWidth = 5 * dpr; g.strokeStyle = INK; g.stroke(); g.beginPath(); g.arc(0, 0, k - 5.6 * dpr, 0, 7); g.lineWidth = 1.6 * dpr; g.strokeStyle = '#fff6e4'; g.stroke();
