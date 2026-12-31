@@ -91,7 +91,8 @@ export class AI {
     if (f.stun > 0) { this.esc -= dt; if (this.esc <= 0) { this.esc = .3; if (f.ki > 30 && R() < this.L.escape) I.vanish = true; } return; }
     if (f.rage >= 100 && f.tier < 5 && !f.act) { this.tierT += dt; if (this.tierT > .5 + this.L.think * 2) { this.tierT = 0; f.transform(); return; } }
     if (!t) { this.hunt(dt); if (f.web > 0) I.dash = true; return this.hop(dt); } const to = _b.copy(t.p).sub(f.p), d = to.length(); to.divideScalar(d); const luna = onMoon(f.p);
-    if (this.tr && f.G.trainers.useful(f, this.tr) && d > 90 && f.p.distanceTo(this.tr.p) < 60 && f.hurtAt + 2 < G.time) return this.hunt(dt); // finish the lesson first
+    if (G.mode === 'royale' && (this.capT = (this.capT || 0) - dt) <= 0) { this.capT = 3; const c = G.trainers.capsule(f, 1300); if (c && c !== this.tr) { this.tr = c; this.last.copy(c.p); this.search(); } } // a supply drop is worth breaking off for, unless the opponent is close
+    if (this.tr && f.G.trainers.useful(f, this.tr) && d > 90 && f.p.distanceTo(this.tr.p) < (this.tr.reach ? 1300 : 60) && f.hurtAt + 2 < G.time) return this.hunt(dt); // finish the lesson first
     if (f.flies && !f.act && (away(t.p) || away(f.p)) && this.voyage(t.p, dt)) { this.t = 0; return; } to.copy(t.p).sub(f.p).divideScalar(d);
     const tb = t.act; if (tb && (tb.n === 'nova' && !tb.go && d < t.novaR(1) || tb.n === 'self' && d < t.selfR) && tb !== this.seen && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = d < 30 && R() < .5 ? 'rush' : 'back'; this.t = 1.6; } }
     const an = ['beam', 'mouth'].find(n => f.kit.s.includes(n)); if (an && isBeam(tb) && !tb.go && tb !== this.seen && d > 22 && f.ki > 25 && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = an; this.t = 2.4; } }
