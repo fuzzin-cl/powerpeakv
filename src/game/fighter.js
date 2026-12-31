@@ -97,7 +97,7 @@ export class Fighter {
   chest(o) { return o.copy(this.p).addScaledVector(this.up, 1.1); }
   unveil() { if (!(this.veil > 0)) return; this.veil = 0; this.puff(this.p); this.G.fx.shell(this.p, 7, this.pa, .3); sfx('veil', 0, this.p); }
   // what others get to see: gone while veiled, a ghostly outline to friends
-  dress() { const v = this.veil > 0, far = this.G.mode === 'royale' && this.G.near(this.p) > 1100, no = far || v && unseen(this, this.G.me); this.root.visible = this.shown && !no; if (far) this.aura.visible = false; this.model.uni.uVeil.value = v ? 1 : 0; if (v) this.aura.visible = false; const w = this.ward > 0, W = this.wm; W.visible = w; if (w) { W.position.copy(this.p).addScaledVector(this.up, .3); W.quaternion.copy(this.q); W.scale.setScalar(3.5 * Math.min(1, .3 + (.9 - this.ward) * 9, this.ward * 8)); } }
+  dress() { const v = this.veil > 0, far = this.G.mode === 'royale' && this.G.near(this.p) > 1100, no = far || v && unseen(this, this.G.me); this.root.visible = this.shown && !no && !this.pod; if (far) this.aura.visible = false; this.model.uni.uVeil.value = v ? 1 : 0; if (v) this.aura.visible = false; const w = this.ward > 0, W = this.wm; W.visible = w; if (w) { W.position.copy(this.p).addScaledVector(this.up, .3); W.quaternion.copy(this.q); W.scale.setScalar(3.5 * Math.min(1, .3 + (.9 - this.ward) * 9, this.ward * 8)); } }
   start(n, l, d = {}) { this.reveal(); this.unveil(); this.act = { n, t: 0, l, ...d }; this.f.copy(this.aim); }
   update(dt) {
     const G = this.G, P = G.planet, I = this.in, T = this.T, up = _b.copy(this.up) && standUp(this.p, this.up, this.f, dt); this.cd -= dt;

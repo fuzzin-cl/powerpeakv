@@ -58,7 +58,7 @@ export function stepLoot(T, dt) {
     if (t.fall > 0 && (t.fall -= dt) <= 0) { t.fall = 0; if (!G.net?.guest) { const g = t.p.clone().addScaledVector(t.u, -HIP), c = new THREE.Color(t.css); G.fx.groundRing(g, 46, .8); G.fx.star(t.p.clone(), 9, c, .3); G.fx.dust(g, 22, 18, t.u.clone()); G.shake(.5, false, g, 160); sfx('boom', .25, g); } }
     const k = t.fall / FALL; t.m.position.copy(t.p).addScaledVector(t.u, t.kind === 'loot' || t.kind === 'art' ? .9 + Math.sin(G.time * 2.2) * .3 : k * 760 - (k ? 0 : .3)); if (t.kind !== 'loot' && t.kind !== 'art') t.m.rotateY(dt * (k ? 5 : .5));
   }
-  if (G.net?.guest || G.phase !== 'fight' || G.planet.broken) return; for (const s of T.spills.splice(0)) drop(T, 'loot', ...s);
+  if (G.net?.guest || G.phase !== 'fight' || G.planet.broken || G.fighters.some(f => f.pod)) return; for (const s of T.spills.splice(0)) drop(T, 'loot', ...s);
   if ((T.nextT -= dt) > 0) return; T.nextT = EVERY; if (T.L.filter(t => t.on && t.kind && t.kind !== 'loot' && t.kind !== 'art').length >= WAITING) return;
   // the bag holds one of each kind, so every three capsules bring all three
   const u = between(G, T.L.filter(t => t.on).map(t => t.u)); if (!u) return;

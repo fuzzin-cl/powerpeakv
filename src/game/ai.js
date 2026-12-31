@@ -1,5 +1,6 @@
 // Opponent brain: reads the world, writes the same `in` object the player uses.
 import { mate, arena, marked } from './stakes.js';
+import { steer } from './pod.js';
 import * as THREE from 'three';
 import { HP, LAST } from './fighter.js';
 import { TECH, NAMES, isBeam, ready, known } from './tech.js';
@@ -53,7 +54,7 @@ export class AI {
   search() { this.lost = 0; this.hideT = 0; this.scan = 0; this.goalT = 12; this.goal.copy(this.last); }
   hunt(dt) { // go where the target was last seen, look around, then try places further and further out
     const f = this.f, G = f.G, I = f.in, up = f.up; if (G.mode === 'royale' && (this.sniff = (this.sniff || 0) - dt) <= 0) { // spread over the whole planet they would never meet: everyone senses roughly where the nearest opponent is
-      this.sniff = 4; let b = null, bd = 1e9; for (const o of G.fighters) if (o.team !== f.team && o.hp > 0) { const q = o.p.distanceTo(f.p) * (marked(G, o) ? .5 : 1); if (q < bd) { bd = q; b = o; } }
+      this.sniff = 4; let b = null, bd = 1e9; for (const o of G.fighters) if (o.team !== f.team && o.hp > 0 && !o.pod) { const q = o.p.distanceTo(f.p) * (marked(G, o) ? .5 : 1); if (q < bd) { bd = q; b = o; } }
       const lead = G.duos && G.fighters.find(o => o.team === f.team && o.hp > 0), far = lead && lead !== f && lead.p.distanceTo(f.p); // duos: the second of a pair stays close to the first
       this.tr = mate(f) ? arena(f) : far > 260 ? null : !far && G.trainers.prize(f, 1300) || G.trainers.near(f, far ? 260 : known(f).length < 4 ? 1e9 : 500); if (far && !this.tr && (far > 60 || bd > 300)) { this.last.copy(lead.p); this.search(); return; } if (this.tr) this.last.copy(this.tr.p); else if (b && bd > 60) this.last.copy(b.p); if (this.tr || bd > 60) this.search(); } // techniques first, then a fight
     if (this.tr) { // down a shaft it cannot find its way into: no nearer for 12 seconds, so forget that one for a minute
@@ -80,7 +81,7 @@ export class AI {
     I.move.copy(w); I.dash = d > 60; f.aim.lerp(w, Math.min(1, dt * 6)).normalize(); return true;
   }
   update(dt) {
-    const f = this.f, G = f.G, I = f.in; for (const k of ['dash', 'charge', 'guard', 'punch', 'smash', 'jump', ...NAMES]) I[k] = false; I.move.set(0, 0, 0); if (f.hp <= 0 || G.phase !== 'fight') return;
+    const f = this.f, G = f.G, I = f.in; for (const k of ['dash', 'charge', 'guard', 'punch', 'smash', 'jump', ...NAMES]) I[k] = false; I.move.set(0, 0, 0); if (f.hp <= 0 || G.phase !== 'fight') return; if (f.pod) return steer(G, f, dt);
     if (!this.dummy && G.clash?.has(f)) return; let t = null, bd = 1e9; if (!this.dummy) t = this.look(dt); else for (const o of G.fighters) if (o.team !== f.team && o.hp > 0) { const q = o.p.distanceTo(f.p) * (o === f.target ? .7 : 1); if (q < bd) { bd = q; t = o; } } if (this.dummy) { f.target = t; if (!t || G.clash?.has(f)) return; }
     if (t?.mask && !this.dummy) { if (!(this.fool?.hp > 0) || this.fool.of !== t) { const L = G.ghosts.filter(g => g.of === t); this.fool = L[R() * L.length | 0] || t; } const lu = G.ghosts.find(g => g.of === t && g.act && g !== this.lu && g.p.distanceTo(f.p) < 45); if (lu) { this.lu = lu; if (R() < .6) this.fool = lu; } f.target = t = this.fool; } // goes for one of the copies
     if (this.dummy) { if (t.tier !== f.tier) { this.tierT += dt; if (this.tierT > 2.2 && !f.stun && !f.act) { f.setTier(t.tier); this.tierT = 0; } } else this.tierT = 0; // training: stands there, takes hits, heals, walks back if knocked far away

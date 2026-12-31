@@ -11,7 +11,7 @@ const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _x = new V(),
 
 export const zapRange = f => 46 + f.tier * 7;
 const drainRange = f => 38 + f.tier * 6;
-export const unseen = (f, by) => f.veil > 0 && f.team !== by.team;
+export const unseen = (f, by) => (f.veil > 0 || !!f.pod) && f.team !== by.team;
 
 // ---------------------------------------------------------------- shapes
 const two = (a, b) => ({ uA: { value: a.clone() }, uB: { value: b.clone() } }), PV = 'uniform vec3 uA,uB;';

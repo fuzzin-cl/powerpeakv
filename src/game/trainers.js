@@ -64,7 +64,7 @@ export class Trainers {
     const G = this.G; if (!this.L.length) return; if ((this.scanT -= dt) <= 0) { this.scanT = .8; this.settle(); }
     for (const t of this.L) { const d = G.near(t.p); t.m.visible = t.on && (d < 700 || t.fall > 0); t.ray.visible = t.on && (d < 1500 || t.tall > 100); if (t.rig && t.m.visible && d < 220) t.rig.update(dt, G.time + t.lv, { sharp: 12 }); }
     stepLoot(this, dt); stepStakes(G, dt); if (G.phase === 'fight') for (const f of G.fighters) {
-      const t = f.hp > 0 && !(f.stun > 0) && !f.act && this.at(f); if (!t || t.fall > 0) { f.study = null; continue; } if (f.study?.of !== t) f.study = { of: t, k: 0 }; if (contested(G, t, f)) continue; f.study.k = Math.min(1, f.study.k + dt / (t.time || RARITY[t.lv].time));
+      const t = f.hp > 0 && !f.pod && !(f.stun > 0) && !f.act && this.at(f); if (!t || t.fall > 0) { f.study = null; continue; } if (f.study?.of !== t) f.study = { of: t, k: 0 }; if (contested(G, t, f)) continue; f.study.k = Math.min(1, f.study.k + dt / (t.time || RARITY[t.lv].time));
       if (f.study.k >= 1 && !this.asks(f) && !(this.art(f) && f.study.out === undefined) && !G.net?.guest) this.learn(f, t);
     }
   }
