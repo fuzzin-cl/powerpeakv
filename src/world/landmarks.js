@@ -3,7 +3,7 @@
 // can be cut, blown up and toppled like any other. Every shape is made of closed convex parts, which is what cutting needs. z points to the front
 import * as THREE from 'three';
 const V = THREE.Vector3;
-export const PLACES = [['arena', 8], ['tourney', 4], ['strike', 6], ['blade', 10], ['hall', 6], ['cherry', 6], ['isle', 1]]; // in this order in planet.sites. The first four have a floor (TILED). One boxing ring for every trainer of the left click, one sword arena for every trainer of the right click (ARTS in trainers.js)
+export const PLACES = [['arena', 8], ['tourney', 4], ['strike', 6], ['blade', 10], ['hall', 6], ['cherry', 6], ['isle', 1]]; // in this order in planet.sites. The first four have a floor (TILED). As many in all as there are trainers (trainers.js), who are dealt out over them at random
 export const LAWN = { arena: [8, 2.5], tourney: [40, 2.5], strike: [28, 2.5], blade: [28, 2.5], hall: [8, 0], cherry: [8, 0], isle: [8, 0] }; // how far the level ground goes on past the floor, and how far below it that lies
 export const MARKS = ['l_hall', 'l_cherry', 'l_stand', 'l_beach', 'l_palm', 'l_ropes', 'l_fist', 'l_sword'], MARK_W = [14, 6, 11, 9, 2.5, 2, 8, 2];
 const STONE = 6, CREAM = 2, WOOD = 4, ROOF = 1, RED = 9, SEATS = 10, SHOJI = 13, BARK = 14.75, PETAL = 15.25, LEAF = 7, BOARD = 1.7, PALM = 3.7, CORAL = 9.2, BLADE = 12.2, IRON = 12; // colours of buildingMaterial

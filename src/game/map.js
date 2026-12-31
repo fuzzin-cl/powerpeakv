@@ -66,7 +66,7 @@ export class PlanetMap {
     { const q = this.at(sun.c, b, R); if (!this.hidden(q, R)) round(q, SUN_R, '#ffc83d'); }
   }
   arrow(g, x, y, a, s, col, al = 1) { g.save(); g.globalAlpha = al; g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -s); g.lineTo(s * .74, s * .78); g.lineTo(0, s * .38); g.lineTo(-s * .74, s * .78); g.closePath(); g.lineJoin = 'round'; g.lineWidth = s * .55; g.strokeStyle = INK; g.stroke(); g.fillStyle = col; g.fill(); g.restore(); }
-  prizes(L) { if (this.G.mode !== 'royale') return []; const o = this.G.trainers.L.filter(t => t.kind && t.on); if (L.some(f => f && mate(f))) for (const d of arenas(this.G)) o.push({ p: d.p, css: '#9af4ff', kind: 'pad' }); return o; } // battle royale: supply drops and what the beaten left behind
+  prizes(L) { if (this.G.mode !== 'royale') return []; const o = this.G.trainers.L.filter(t => t.kind && t.kind !== 'art' && t.on); if (L.some(f => f && mate(f))) for (const d of arenas(this.G)) o.push({ p: d.p, css: '#9af4ff', kind: 'pad' }); return o; } // battle royale: supply drops and what the beaten left behind
   halo(g, x, y, r, w) { g.beginPath(); g.arc(x, y, r, 0, 7); g.lineWidth = w * 2; g.strokeStyle = INK; g.stroke(); g.lineWidth = w; g.strokeStyle = '#ffd23d'; g.stroke(); }
   gem(g, x, y, s, col) { g.save(); g.translate(x, y); g.beginPath(); g.moveTo(0, -s * 1.3); g.lineTo(s, 0); g.lineTo(0, s * 1.3); g.lineTo(-s, 0); g.closePath(); g.lineJoin = 'round'; g.lineWidth = s * .7; g.strokeStyle = INK; g.stroke(); g.fillStyle = col; g.fill(); g.restore(); }
   heading(f, b) { return Math.atan2(f.f.dot(b.r), f.f.dot(b.f)); }
