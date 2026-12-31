@@ -1,7 +1,7 @@
-# PowerFightD
+# PowerPeakV
 Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender, no external assets.
 
-**Play: https://fuzzin-cl.github.io/powerfightd/**
+**Play: https://fuzzin-cl.github.io/powerpeakv/**
 
 ![The planet splitting open](screenshots/epic-1-planet-splits.jpg)
 
