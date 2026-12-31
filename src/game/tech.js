@@ -39,6 +39,9 @@ export const PRESETS = {
   body: { n: 'BODY & KI', l: 'fist', h: 'smash', s: ['blast', 'beam', 'grab', 'orb'] }, mage: { n: 'MAGE', l: 'zap', h: 'ward', s: ['blink', 'tk', 'web', 'ghost'] },
   blade: { n: 'SPELLBLADE', l: 'fist', h: 'slash', s: ['blink', 'veil', 'drain', 'disc'] }, storm: { n: 'STORMCALLER', l: 'zap', h: 'slash', s: ['blast', 'beam', 'web', 'tk'] },
 };
+// battle royale: everybody starts with these two, in the common version, and two empty keys. A key with nothing on it is null in kit.s
+export const START = ['blast', 'beam'], startKit = () => ({ l: 'fist', h: 'smash', s: [...START, null, null] }), startRar = () => Object.fromEntries(START.map(t => [t, 1]));
+export const known = f => f.kit.s.filter(Boolean), free = f => { for (let i = 0; i < 4; i++) if (!f.kit.s[i]) return i; return -1; }; // what somebody can do, and their first empty key
 export const NONE = { n: 'EMPTY', k: 'none', h: 'empty: find a trainer', d: '' }; // a slot nobody has taught you anything for yet
 export const NAMES = Object.keys(TECH), usesKi = a => TECH[a?.n]?.k === 'ki', isBeam = a => a?.n === 'beam' || a?.n === 'mouth';
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), R = Math.random;
