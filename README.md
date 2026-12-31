@@ -1,7 +1,7 @@
-# SolarFist
+# PowerFightD
 Original cel-shaded planet-wrecking fighter for the browser. Three.js + Blender, no external assets.
 
-**Play: https://fuzzin-cl.github.io/worldbreakers/**
+**Play: https://fuzzin-cl.github.io/powerfightd/**
 
 ![The planet splitting open](screenshots/epic-1-planet-splits.jpg)
 
