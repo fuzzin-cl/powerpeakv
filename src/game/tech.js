@@ -40,7 +40,7 @@ export const PRESETS = {
   blade: { n: 'SPELLBLADE', l: 'fist', h: 'slash', s: ['blink', 'veil', 'drain', 'disc'] }, storm: { n: 'STORMCALLER', l: 'zap', h: 'slash', s: ['blast', 'beam', 'web', 'tk'] },
 };
 // battle royale: everybody starts with these two, in the common version, and two empty keys. A key with nothing on it is null in kit.s
-export const START = ['blast', 'beam'], startKit = () => ({ l: 'fist', h: 'smash', s: [...START, null, null] }), startRar = () => Object.fromEntries(START.map(t => [t, 1]));
+export const START = ['blast', 'beam'], startKit = () => ({ l: 'fist', h: 'smash', s: [...START, null, null] }), startRar = () => Object.fromEntries([...START, 'fist', 'smash'].map(t => [t, 1]));
 // battle royale only: damage of the two everybody starts with, on top of the rarity. Below 1, so that what is learned from a trainer is clearly better. The beam loses more: it hardly misses and holds its target
 export const EXTRA = { blast: .8, beam: .7 };
 export const known = f => f.kit.s.filter(Boolean), free = f => { for (let i = 0; i < 4; i++) if (!f.kit.s[i]) return i; return -1; }; // what somebody can do, and their first empty key

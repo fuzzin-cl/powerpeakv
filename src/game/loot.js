@@ -33,12 +33,12 @@ function level(P, u) {
 }
 export function drop(T, kind, tech, lv, u) { const G = T.G, tall = kind === 'loot' ? 30 : 50; u = level(G.planet, u.clone().normalize()); G.net?.rec('drop', [kind, tech, lv, u, tall]); const go = () => add(T, kind, tech, lv, u, tall); return G.net ? G.net.quiet(go) : go(); }
 
-export function useful(f, t) { if (t.kind === 'art') { const now = f.kit[slotOf(t.tech)]; return now !== t.tech && (!f.bot || now === 'fist' || now === 'smash'); } return t.kind === 'form' ? f.tier < TIERS.length - 1 : f.hp < HP * (f.bot ? .7 : .995) || f.tier < TIERS.length - 1 && f.rage < (f.bot ? 60 : 100); }
+export function useful(f, t) { if (t.kind === 'art') { const now = f.kit[slotOf(t.tech)], lv = f.rar[now] || 1; return now === t.tech ? lv < t.lv : !f.bot || t.lv > lv || t.lv === lv && (now === 'fist' || now === 'smash'); } return t.kind === 'form' ? f.tier < TIERS.length - 1 : f.hp < HP * (f.bot ? .7 : .995) || f.tier < TIERS.length - 1 && f.rage < (f.bot ? 60 : 100); }
 // a capsule stays shut for as long as somebody from another team is in its ring as well
 export const contested = (G, t, f) => !!t.reach && G.fighters.some(o => o.hp > 0 && o.team !== f.team && !(o.veil > 0) && o.p.distanceTo(t.p) < t.reach);
 export function take(T, f, t) { // form and heal. On a guest the numbers themselves come with the next snapshot
-  const G = T.G, form = t.kind === 'form', art = t.kind === 'art'; t.on = false; if (art) { f.kit[slotOf(t.tech)] = t.tech; f.scd[t.tech] = 0; } else if (form) { f.due++; f.dueT = .25; } else { f.hp = HP; f.ki = 100; f.gain(BOOST); }
-  const c = new THREE.Color(t.css); G.fx.shell(f.p, 22, c, .5); G.fx.ring(f.p, 26, f.up, c, .5); G.fx.spark(f.p, 34, 50, c, .4); sfx('ready', 0, f.p); G.mine(f, () => { if (!art) return G.say(form ? 'NEXT FORM' : 'FULL RECOVERY', form ? '' : `pink bar +${BOOST}%`, 1000, t.css); const v = G.views.find(v => v.me === f); G.ui.keys(f.kit, v); G.say(ALL[t.tech].n, ALL[t.tech].h, 1500, t.css); });
+  const G = T.G, form = t.kind === 'form', art = t.kind === 'art'; t.on = false; if (art) { delete f.rar[f.kit[slotOf(t.tech)]]; f.kit[slotOf(t.tech)] = t.tech; f.rar[t.tech] = t.lv; f.scd[t.tech] = 0; } else if (form) { f.due++; f.dueT = .25; } else { f.hp = HP; f.ki = 100; f.gain(BOOST); }
+  const c = new THREE.Color(art ? RARITY[t.lv].c : t.css); G.fx.shell(f.p, 22, c, .5); G.fx.ring(f.p, 26, f.up, c, .5); G.fx.spark(f.p, 34, 50, c, .4); sfx('ready', 0, f.p); G.mine(f, () => { if (!art) return G.say(form ? 'NEXT FORM' : 'FULL RECOVERY', form ? '' : `pink bar +${BOOST}%`, 1000, t.css); const v = G.views.find(v => v.me === f); G.ui.keys(f.kit, v); G.say(ALL[t.tech].n, `${RARITY[t.lv].n}  -  ON ${v?.capOf?.[slotOf(t.tech) === 'l' ? 0 : 1] || 'ATTACK'}`, 1500, RARITY[t.lv].c); });
 }
 
 // what a beaten fighter leaves: their rarest technique, but never the two everybody starts with
