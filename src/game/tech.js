@@ -11,7 +11,7 @@ export const HEAVY = {
   ward: { n: 'WARD', k: 'magic', h: 'brief shield, reflects blasts', d: 'Brief shield that sends blasts back.', cost: 10, cd: 1.9 },
 };
 export const TECH = {
-  blast: { n: 'KI BLASTS', k: 'ki', h: 'ki blasts', d: 'Tap to fire homing shots. Hold to charge one big one.', cost: 2.2, hold: 1, chg: 1.5 },
+  blast: { n: 'KI BLASTS', k: 'ki', h: 'ki blasts', d: 'Quick homing shots. Hold to keep firing.', cost: 2.2 },
   beam: { n: 'BEAM', k: 'ki', h: 'beam', d: 'Hold to charge, release to fire a long beam that carves whatever it touches. Hold again while it fires to make it last longer, for more and more energy. Can clash with another beam.', clash: 1, cost: 10, hold: 1, chg: 1.6 },
   disc: { n: 'CUTTING DISC', k: 'ki', h: 'cutting disc', d: 'Hold to charge, release to throw. Cuts through buildings.', cost: 12, hold: 1, chg: 2 },
   orb: { n: 'CHARGED SPHERE', k: 'ki', h: 'charged sphere', d: 'Hold to charge, release to throw. Big and slow.', cost: 22, hold: 1, chg: 2.6 },
