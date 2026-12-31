@@ -80,7 +80,7 @@ export function ahead(G, f) {
   const d = _a.copy(f.v).normalize(), b = f.p.dot(d), R = R0 + 240, q = b * b - f.p.lengthSq() + R * R; if (q < 0 || b > 0) return null; const s = Math.max(0, -b - Math.sqrt(q)), o = f.p.clone().addScaledVector(d, s), g = G.planet.raycast(o, d, 1600 * K, 5); if (g < 0) return null;
   o.addScaledVector(d, g); const w = G.planet.seaLevel(o); if (w && o.length() < w) { const k = (w - o.length()) / Math.max(.05, -d.dot(_b.copy(o).normalize())); o.addScaledVector(d, -k); } return o;
 }
-const KIND = { arena: 'SMALL ARENA', tourney: 'TOURNAMENT GROUND', hall: 'TEMPLE HALL', cherry: 'GIANT CHERRY TREE' };
+const KIND = { arena: 'SMALL ARENA', tourney: 'TOURNAMENT GROUND', hall: 'TEMPLE HALL', cherry: 'GIANT CHERRY TREE', isle: 'BEACH HOUSE' };
 export function placeName(G, p) {
   const P = G.planet, u = _b.copy(p).normalize(), near = (c, r) => u.angleTo(c) * R0 < r; if (P.cities.some(c => near(_a.fromArray(c), CITY_R))) return 'CITY'; if (near(P.arena.u, ARENA)) return 'GREAT ARENA'; const s = P.sites.find(s => near(s.u, 75)); if (s) return KIND[s.kind];
   return P.seaLevel(p) ? 'SEA' : P.h0(u.x, u.y, u.z) > 60 ? 'MOUNTAINS' : P.biome(u.x, u.y, u.z) > .5 ? 'FOREST' : 'OPEN LAND';

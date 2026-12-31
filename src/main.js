@@ -364,6 +364,7 @@ const READ = 80; function plain(t) { // 40 m
 const sees = t => clear(me.chest(new V()), t) || clear(cam.position, t);
 function onScreen(t) { const q = t.chest(new V()); if (_g.copy(q).sub(cam.position).dot(cs.look) <= 0) return false; q.project(cam); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1; }
 function keepLock(dt) {
+  if (me.pod) { me.locked = false; return; } // on the way down from space the look steers, so nothing may turn it
   if (vw.offT >= 0) { if (!lockDown()) vw.offT = -1; else if ((vw.offT += dt) > .4) { vw.offT = -1; me.locked = false; vw.letGo = vw.snT; } } // held: let go
   const g = vw.veiled; if (g && (me.locked || g.hp <= 0)) vw.veiled = null; else if (g && !unseen(g, me)) { vw.veiled = null; if (me.hp > 0 && g.p.distanceTo(me.p) < LOCK && sees(g)) { me.target = g; me.locked = true; } } // it shows itself again
   if (sensingNow() && me.hp > 0) { // sensing ki locks on by itself to the nearest in reach, and holds on through anything but invisibility. TAB steps through them, holding it lets go until the next time
@@ -375,6 +376,7 @@ function keepLock(dt) {
 const lockable = f => f.team !== me.team && f.hp > 0 && !unseen(f, me) && !G.ghosts.some(g => g.of === f), byGap = (a, b) => a.p.distanceTo(me.p) - b.p.distanceTo(me.p), felt = () => fighters.filter(f => lockable(f) && felt_(f)).sort(byGap);
 const lockDown = () => { const s = vw.src, any = s === 'any'; return (s === 'kb' || any) && (keys.Tab || mouse[1]) || Object.values(pads).some((p, i) => p?.was?.[11] && (any || s === 'pad' + (p.i ?? i))) || any && [...touch.ptr.values()].some(p => p.k === 'Tab'); };
 function lock(quiet) {
+  if (me.pod) return;
   const L = sensingNow() ? felt() : fighters.filter(f => lockable(f) && f.p.distanceTo(me.p) < LOCK && (onScreen(f) || me.locked && vw.inSight?.has(f)) && sees(f)).sort(byGap); vw.hideT = 0; vw.inSight = new Set(L); vw.offT = me.locked ? 0 : -1; // the camera turns to whoever is locked, so the others still count once they leave the screen
   if (!me.locked) { if (L.length) { me.locked = true; me.target = L[0]; } else if (!quiet && G.phase === 'fight') banner('', 'NO TARGET IN SIGHT', 900); return; }
   const O = fighters.filter(f => L.includes(f)), i = fighters.indexOf(me.target), n = O.find(f => fighters.indexOf(f) > i) || O[0]; if (n && n !== me.target) me.target = n; else { me.locked = false; vw.letGo = vw.snT; } // round and round everyone in sight or sensed. With nobody else there it lets go, and so does holding the key
