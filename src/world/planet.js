@@ -47,9 +47,11 @@ export class Planet {
       const e = new V(0, 1, 0).cross(u).normalize(), n = u.clone().cross(e); let lo = 1e9, hi = -1e9, sum = 0; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const q = u.clone().addScaledVector(e, j * .08 / K).addScaledVector(n, k * .08 / K).normalize(), h = heightAt(q.x, q.y, q.z, this.cities, this.arenaA); lo = Math.min(lo, h); hi = Math.max(hi, h); sum += h / 9; }
       cand.push({ u, e, n, h: sum, bad: (hi - lo) * .012 + Math.max(0, 2 - lo) * .03 });
     }
-    for (const kind of kinds) { let best = null, bs = -1e9; for (const c of cand) { let d = 1.6; for (const p of S) d = Math.min(d, c.u.angleTo(p.u)); const s = d - c.bad; if (s > bs) { bs = s; best = c; } } const D = R0 + Math.max(7, Math.min(40, best.h)); S.push({ ...best, kind, D, spot: kind === 'tourney' ? best.u.clone().multiplyScalar(D).addScaledVector(best.n, 62).normalize() : best.u }); } // at the tournament grounds the trainer waits outside, on the open side
+    for (const kind of kinds) { let best = null, bs = -1e9; if (kind === 'isle') for (const c of cand) { // out in the water, with no coast near enough to grow together with
+      if (c.h > -5) continue; let d = .4, hi = -99; for (const p of S) d = Math.min(d, c.u.angleTo(p.u)); for (let k = 0; k < 16; k++) { const r = (k & 1 ? 95 : 170) / R0, q = c.u.clone().addScaledVector(c.e, Math.cos(k * .3927) * r).addScaledVector(c.n, Math.sin(k * .3927) * r).normalize(); hi = Math.max(hi, heightAt(q.x, q.y, q.z, this.cities, this.arenaA)); } const s = d - Math.max(0, hi + 4) * .05; if (s > bs) { bs = s; best = c; }
+    } if (!best) for (const c of cand) { let d = 1.6; for (const p of S) d = Math.min(d, c.u.angleTo(p.u)); const s = d - c.bad; if (s > bs) { bs = s; best = c; } } const D = R0 + Math.max(7, Math.min(40, best.h)); S.push({ ...best, kind, D, spot: kind === 'tourney' ? best.u.clone().multiplyScalar(D).addScaledVector(best.n, 62).normalize() : best.u }); } // at the tournament grounds the trainer waits outside, on the open side
     this.pads = S.filter(p => p.kind === 'arena');
-    this.padsA = S.map(p => [...[p.u, p.e, p.n].flatMap(v => v.toArray()), p.D, ...LAWN[p.kind]]);
+    this.padsA = S.map(p => [...[p.u, p.e, p.n].flatMap(v => v.toArray()), p.D, ...LAWN[p.kind], +(p.kind === 'isle')]);
   }
   padGap(x, y, z, floor) { let d = 1e9; for (let i = floor ? TILED : this.padsA.length; i--;) { const p = this.padsA[i]; d = Math.min(d, padDist(x, y, z, p) - (floor ? 0 : p[10] - 8)); } return d - PAD; } // how far outside the nearest of them. floor: only the tiled ones, without the lawn around them
   async init(progress, seed = 1337) {
