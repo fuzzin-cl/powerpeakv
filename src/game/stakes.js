@@ -9,7 +9,7 @@ import { HP } from './fighter.js';
 import { best } from './loot.js';
 import { sfx } from './audio.js';
 const _a = new THREE.Vector3(), GOLD = '#ffd23d';
-export const FROM = 2, PAYS = 2, REVIVE = 10, NEAR = 40, BACK = .5; // knockouts that put a price on you, forms it pays, seconds a partner has to hold an arena, how close to its middle, share of health they come back with
+export const FROM = 2, KO = 60, PAYS = 100, REVIVE = 10, NEAR = 40, BACK = .5; // knockouts that put a price on you, how much of the pink bar (of 100) any knockout fills and how much that one does, seconds a partner has to hold an arena, how close to its middle, share of health they come back with
 const say = (G, tell) => { for (const x of G.fighters) G.mine(x, () => { const m = tell(x); if (m) G.say(...m); }); };
 
 // ---- the bounty
@@ -37,7 +37,7 @@ export function revive(G, m, f) { if (!m || !f) return; if (!G.net) return back(
 
 export function stepStakes(G, dt) {
   if (G.phase !== 'fight') return;
-  if (G.bountyT > 0 && (G.bountyT -= dt) <= 0 && G.bounty?.hp > 0) { const b = G.bounty; say(G, x => x === b ? ['BOUNTY ON YOU', 'everyone can see you', 2000, GOLD] : ['BOUNTY ON ' + b.name, x.team === b.team ? 'protect your ally' : `worth ${PAYS} forms`, 1800, GOLD]); }
+  if (G.bountyT > 0 && (G.bountyT -= dt) <= 0 && G.bounty?.hp > 0) { const b = G.bounty; say(G, x => x === b ? ['BOUNTY ON YOU', 'everyone can see you', 2000, GOLD] : ['BOUNTY ON ' + b.name, x.team === b.team ? 'protect your ally' : 'fills the whole pink bar', 1800, GOLD]); }
   if (!G.duos) return;
   for (const f of G.fighters) {
     if (f.hp < (f.rhp ?? HP) - .5) f.hitAt = G.time; f.rhp = f.hp; const m = mate(f); if (!m) { f.rk = 0; continue; }

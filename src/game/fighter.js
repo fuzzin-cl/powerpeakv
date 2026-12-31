@@ -22,7 +22,7 @@ export const TIERS = [
   { fly: 90, dash: 268, cruise: 720, punch: 15, smash: 92, blast: 36, beam: 26, drill: 350, reach: 2400, disc: 96, orb: [72, 208] },
   { fly: 100, dash: 300, cruise: 780, punch: 20, smash: 140, blast: 50, beam: 40, drill: 620, reach: 3600, disc: 130, orb: [110, 270] },
 ];
-export const HP = 1000;
+export const HP = 700, RAGE = 110 / HP; // everyone's health, and how much of the pink bar a point of damage taken is worth (dealt: about two thirds). Tied together, so that a fight sees as many forms whatever the health
 const AURA = [1, 1, 1.25, 1.55, 1.95, 2.4]; // flame size per form, the same at rest and in action. Charging adds 15%, less than one form's step
 const PACE = [.7, .74, .88, .92, .96, 1], QUICK = ['punch', 'smash', 'blast', 'zap', 'slash']; // how fast each form gets through its basic attacks: Base is the slowest, Legendary the biggest step up, as it is for movement in TIERS
 const ORDER = ['grab', 'self', 'nova', 'beam', 'mouth', 'orb', 'guide', 'rain', 'finger', 'volley', 'disc', 'swarm', 'snare', 'mine', 'after', 'blast']; // when several keys are down
@@ -42,7 +42,7 @@ export class Fighter {
   scorch(dt) { // near the sun you burn, and its surface throws you back out
     const g = sunGap(this.p); if (g > 110 || this.hp <= 0 || this.G.phase !== 'fight') return; const G = this.G, k = 1 - Math.max(0, g) / 110, out = _c.copy(this.p).sub(sun.c).normalize().clone(), by = this.hurtBy?.hp > 0 ? this.hurtBy : this.target?.hp > 0 && this.target.team !== this.team && this.target.p.distanceTo(this.p) < 600 ? this.target : this; let dmg = k * k * 55 * dt;
     if (Math.random() < dt * 30 * k) G.fx.spark(this.p, 3, 34, C.ora, .4); if (g < 4) { dmg += this.launch > 0 ? 150 : 70; this.p.addScaledVector(out, 5 - g); this.v.copy(out).multiplyScalar(190); this.act = null; this.stun = this.launch = .7; G.fx.fireball(this.p, 16, .8); G.fx.shell(this.p, 40, C.ora, .5); G.fx.spark(this.p, 30, 90, C.yel, .8); this.shk(.8); sfx('boom', .6, this.p); }
-    if (this.inv > 0 || this.immortal) return; this.hp -= dmg; this.gain(dmg * .11); if (this.hp <= 0) this.ko(by, out);
+    if (this.inv > 0 || this.immortal) return; this.hp -= dmg; this.gain(dmg * RAGE); if (this.hp <= 0) this.ko(by, out);
   }
   level(v) { return v.addScaledVector(this.up, -v.dot(this.up)); }
   setTier(i, quiet) {
@@ -55,8 +55,8 @@ export class Fighter {
     const G = this.G, i = this.tier; if (Math.random() < dt * (14 + i * 12)) this.zap(this.p, new V().randomDirection(), 1.5, 5 + i * 4.5 * (.5 + Math.random()), .1 + i * .05); if (Math.random() < dt * (10 + i * 14)) this.lift(); if (!this.waves || (this.waveT -= dt) > 0) return;
     this.waveT = .15; const n = i + 1 - this.waves--, r = (22 + i * 14) * (1 + n * .45); G.fx.ring(this.p, r, this.up, n & 1 ? this.pb : this.pa, .55); G.fx.shell(this.p, r * .8, n & 1 ? this.pa : this.pb, .5); this.shk(.25 + i * .08); sfx('boom', .15 + i * .12); const g = G.planet.raycast(this.p, _a.copy(this.up).negate(), 40, 2); if (g >= 0) { const q = this.p.clone().addScaledVector(this.up, .5 - g); G.fx.groundRing(q, r * 1.6, .8); G.fx.rubble(q, this.up, 4 + i * 3, 5 + i * 4, 26 + i * 10); }
   }
-  gain(n) { if (this.G.mode !== 'royale' && this.hp > 0 && this.tier < TIERS.length - 1) this.rage = Math.min(100, this.rage + n); }
-  transform(wind) { const G = this.G; if (G.mode === 'royale' || this.tier >= TIERS.length - 1 || G.cine || G.clash || G.phase !== 'fight' || !wind && (this.rage < 100 && !this.free || this.stun > 0 || this.hp <= 0)) return false; G.startCine(this, wind); return true; }
+  gain(n) { if (this.hp > 0 && this.tier < TIERS.length - 1) this.rage = Math.min(100, this.rage + n); }
+  transform(wind) { const G = this.G; if (this.tier >= TIERS.length - 1 || G.cine || G.clash || G.phase !== 'fight' || !wind && (this.rage < 100 && !this.free || this.stun > 0 || this.hp <= 0)) return false; G.startCine(this, wind); return true; }
   hide() { this.root.visible = this.aura.visible = this.beam.visible = this.orb.visible = this.hd.visible = this.wm.visible = false; resetMagic(this); }
   near(k = 90) { return Math.min(1, k / Math.max(1, this.G.near(this.p))); }
   shk(k, soft) { if (this.G.split) this.G.shake(k, soft, this.p, 90); else this.G.shake(k * this.near(), soft); }
@@ -69,10 +69,10 @@ export class Fighter {
     if (this.hp <= 0 || this.inv > 0) return 0; this.hurtBy = by; this.hurtAt = this.G.time; if (this.ward > 0) { wardHit(this, by, dir, quiet); return 1; } const G = this.G, m = Math.pow(1.4, by.tier - this.tier); dmg *= m * by.pow * by.mul * this.tough * [1, 1, .9, .8, .69, .58][this.tier]; if (!quiet && !light && !soft && !this.immortal && this.jug >= 10) { this.breakout(by); return 0; } at = (at || this.chest(new V())).clone();
     if (this.guarding && !pierce && dir.dot(this.f) < .35) {
       this.hp -= dmg * .12; this.ki -= dmg * .11; if (!quiet) { G.fx.ring(at, 4, _b.copy(dir).negate(), C.cya, .22); G.fx.spark(at, 7, 26, C.cya, .22); sfx('guard', 0, at || this.p); } this.v.addScaledVector(dir, 6 + launch * .18);
-      this.gain(dmg * .05); if (this.ki <= 0) { this.ki = 0; this.guarding = false; this.gb = 1; this.stun = 1.1; this.act = null; G.fx.shell(this.p, 14, C.cya, .4); G.fx.star(at, 7, C.cya, .35); this.shk(.5); sfx('boom', .2, this.p); } if (this.hp <= 0) this.ko(by, dir); return 1;
+      this.gain(dmg * RAGE * .45); if (this.ki <= 0) { this.ki = 0; this.guarding = false; this.gb = 1; this.stun = 1.1; this.act = null; G.fx.shell(this.p, 14, C.cya, .4); G.fx.star(at, 7, C.cya, .35); this.shk(.5); sfx('boom', .2, this.p); } if (this.hp <= 0) this.ko(by, dir); return 1;
     }
-    this.reveal(); this.unveil(); if (soft) { this.hp -= dmg; this.gain(dmg * .11); by.gain(dmg * .075); by.total += dmg; if (this.hp <= 0) this.ko(by, dir); return 2; } // a slow leak: no stagger
-    if (!quiet && !light) this.jug = (this.jug || 0) + 1; dmg *= Math.max(.4, 1 - .05 * ((G.time - by.hitT < 1.6 ? by.hits : 0))); this.hp -= dmg; this.gain(dmg * .11); by.gain(dmg * .075); by.hits = G.time - by.hitT < 1.6 ? by.hits + 1 : 1; by.hitT = G.time; by.best = Math.max(by.best, by.hits); by.total += dmg; by.dealt = (by.hits > 1 ? by.dealt : 0) + dmg; if (!quiet || Math.random() < .3) this.model.uni.uFlash.value = Math.max(this.model.uni.uFlash.value, .8); this.byTier = by.tier;
+    this.reveal(); this.unveil(); if (soft) { this.hp -= dmg; this.gain(dmg * RAGE); by.gain(dmg * RAGE * .68); by.total += dmg; if (this.hp <= 0) this.ko(by, dir); return 2; } // a slow leak: no stagger
+    if (!quiet && !light) this.jug = (this.jug || 0) + 1; dmg *= Math.max(.4, 1 - .05 * ((G.time - by.hitT < 1.6 ? by.hits : 0))); this.hp -= dmg; this.gain(dmg * RAGE); by.gain(dmg * RAGE * .68); by.hits = G.time - by.hitT < 1.6 ? by.hits + 1 : 1; by.hitT = G.time; by.best = Math.max(by.best, by.hits); by.total += dmg; by.dealt = (by.hits > 1 ? by.dealt : 0) + dmg; if (!quiet || Math.random() < .3) this.model.uni.uFlash.value = Math.max(this.model.uni.uFlash.value, .8); this.byTier = by.tier;
     if (light) { this.lj = G.time - (this.lt || -9) < .7 ? (this.lj || 0) + 1 : 1; this.lt = G.time; } const armour = light && this.lj > 5 || light && !!TECH[this.act?.n]?.hold; if (!armour) { this.act = null; this.stun = Math.max(this.stun, stun); this.guarding = false; }
     if (launch) { this.slam = null; this.spike = false; this.v.copy(dir).multiplyScalar(launch * Math.min(1.5, Math.sqrt(m))); if (!this.flies) this.v.addScaledVector(this.up, Math.min(0, 55 - this.v.dot(this.up))); this.launch = this.stun; this.bore = null; } else if (!armour) this.v.addScaledVector(dir, light ? 3 : 9);
     if (this.hp <= 0) this.ko(by, dir); return 2;
@@ -101,7 +101,7 @@ export class Fighter {
     if (this.p.length() < R0 - 150) this.lost = true; else if (this.lost && (!T.ground || this.p.length() > R0 - 75 && (this.grounded || this.alt > 8))) this.lost = false;
     const fly = this.flies; if (!fly) { const m = I.move, l = Math.min(1, m.length()), q = this.level(m).length(); if (q > .15) m.multiplyScalar(l / q); else m.set(0, 0, 0); }
     if (this.slam) slamStep(this, dt); this.stun = Math.max(0, this.stun - dt); this.launch = this.stun > 0 ? Math.max(0, this.launch - dt) : 0; this.inv -= dt; this.vcd = (this.vcd || 0) - dt; this.hid -= dt; this.shown = this.hid <= 0; this.ward = Math.max(0, this.ward - dt); this.web = Math.max(0, this.web - dt); for (const k in this.scd) this.scd[k] = Math.max(0, this.scd[k] - dt); if (this.veil > 0 && this.veil <= dt) this.unveil(); else this.veil = Math.max(0, this.veil - dt); this.hpS += (this.hp - this.hpS) * Math.min(1, dt * 2.5); if (!this.stun) { this.gb = 0; if (this.wasL) { this.inv = Math.max(this.inv, .3); this.wasL = false; } this.jt = (this.jt || 0) + dt; if (this.jt > .8) this.jug = 0; } else { this.jt = 0; if (this.launch > 0) this.wasL = true; }
-    if (this.due > 0 && (this.dueT -= dt) <= 0 && this.hp > 0 && !G.cine && !G.clash && G.phase === 'fight') { this.due--; this.dueT = 1.5; if (this.tier < TIERS.length - 1) { G.startCine(this); return; } } // battle royale: a knockout pays out one form
+    if (this.due > 0 && (this.dueT -= dt) <= 0 && this.hp > 0 && !G.cine && !G.clash && G.phase === 'fight') { this.due--; this.dueT = 1.5; if (this.tier < TIERS.length - 1) { const r = this.rage; G.startCine(this); this.rage = r; return; } } // battle royale: a supply capsule with a form in it, on top of the pink bar
     if (this.mask && G.time > this.mask) this.reveal(); if (G.phase === 'fight') this.gain(dt * .5); if (this.wind > 0 && (this.wind -= dt) <= 0) { this.wind = 0.01; if (this.transform(true)) { this.wind = 0; return; } } if (this.hp > 0) this.ki = Math.min(100, this.ki + dt * (this.spending ? 0 : 4)); if (I.vanish) { I.vanish = false; this.vanish(false); }
     if (this.stun > 0) { this.act = null; for (const k of ['move']) I[k].set(0, 0, 0); I.dash = I.charge = I.jump = false; } if (this.spending) I.charge = false; /* no energy back while a ki technique is charging or firing */ this.guarding = !!I.guard && !this.act && this.stun <= 0 && this.ki > 0; if (this.guarding) { I.charge = I.dash = false; if (this.foe()) this.f.lerp(_a.copy(this.aim), Math.min(1, dt * 12)); }
     if (this.bound > 0) { this.bound -= dt; if (this.stun <= 0 || this.launch > 0 || this.hp <= 0) this.bound = 0; else if ((this.bt = (this.bt || 0) - dt) <= 0) { this.bt = .13; for (const y of [-.9, .7]) G.fx.ring(this.p.clone().addScaledVector(up, y), 3, up, y > 0 ? C.whi : C.cya, .2); } }
@@ -243,7 +243,7 @@ export class Fighter {
       case 'blast': return this.start(n, .13, { pose: side, sharp: 34, aim: true, go: true, k });
     }
   }
-  selfPower(a) { const q = Math.min(1, (a.q || 0) / (100 - TECH.self.cost)), h = (a.paid || 0) / HP; return { dmg: 60 + 120 * q + 800 * h, r: this.selfR * (.3 + .2 * q + .6 * h) }; }
+  selfPower(a) { const q = Math.min(1, (a.q || 0) / (100 - TECH.self.cost)), h = (a.paid || 0) / HP; return { dmg: 60 + 120 * q + .8 * (a.paid || 0), r: this.selfR * (.3 + .2 * q + .6 * h) }; }
   pour(a, dt, from = 0) { // charging: energy flows in for as long as there is any. Returns how full it is, 1 = a whole bar went in
     const S = TECH[a.n], all = 100 - S.cost; if (a.t < from) return 0; const q = Math.min(this.ki, all / S.chg * dt); this.ki -= q; if (this.ki < .05) this.ki = 0; a.q = (a.q || 0) + q; const k = a.q / all; a.top = k > .985 || !this.ki; return k > .985 ? 1 : k;
   }

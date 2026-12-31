@@ -34,6 +34,7 @@ export const TECH = {
   web: { n: 'SLOW WEB', k: 'spell', h: 'slow web', cost: 18, cd: 6, d: 'A field that slows. Dash or teleport to get out.' },
   ghost: { n: 'SPECTERS', k: 'spell', h: 'summon specters', cost: 26, cd: 8, d: 'Ghosts that chase through walls. Any attack destroys them.' },
 };
+export const ALL = { ...TECH, ...LIGHT, ...HEAVY }, slotOf = t => Object.hasOwn(LIGHT, t) ? 'l' : 'h'; // l or h: where a basic attack goes
 export const PRESETS = {
   body: { n: 'BODY & KI', l: 'fist', h: 'smash', s: ['blast', 'beam', 'grab', 'orb'] }, mage: { n: 'MAGE', l: 'zap', h: 'ward', s: ['blink', 'tk', 'web', 'ghost'] },
   blade: { n: 'SPELLBLADE', l: 'fist', h: 'slash', s: ['blink', 'veil', 'drain', 'disc'] }, storm: { n: 'STORMCALLER', l: 'zap', h: 'slash', s: ['blast', 'beam', 'web', 'tk'] },
