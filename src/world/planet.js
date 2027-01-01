@@ -1,6 +1,7 @@
 // Voxel planet: storage, carving, queries, async meshing.
 import * as THREE from 'three';
 import { reseed, R0, HN, VOX, CS, S, CW, NC, ORG, Q, CORE_R, LAVA_R, CITY_R, CITY_N, rawHeight, sampleMap, faceDir, dirFace, ss, cell, cellAt, heightAt, padDist, ARENA, PAD, TILED } from './heightfield.js';
+import { mesh } from './mesh.js';
 import { BIG, K } from './size.js';
 import { PLACES, LAWN } from './landmarks.js';
 import { moon, MOON_R } from './gravity.js';
@@ -232,13 +233,23 @@ export class Planet {
     const t0 = performance.now(), left = (this.queue.length - this.qh) / 3, budget = left > 400 ? 9 : 5;
     while (this.qh < this.queue.length && performance.now() - t0 < budget) { this.apply(this.queue[this.qh], this.queue[this.qh + 1], this.queue[this.qh + 2]); this.qh += 3; }
     if (this.qh >= this.queue.length) { this.queue.length = 0; this.qh = 0; }
-    if (!this.dirty.size) return;
+    if (!this.dirty.size || this.batch) return;
     const lst = [...this.dirty]; if (lst.length > 24) lst.sort((a, b) => a.c.distanceToSquared(focus) - b.c.distanceToSquared(focus));
-    let room = this.pool.w.length * 2 - this.pool.busy;
+    let room = this.pool.w.length * 2 - this.pool.busy; const todo = []; // what goes out together comes on screen together: chunks out of step with each other leave gaps to look through
     for (const c of lst) {
-      if (c.kind !== 2) { if (!c.fly) { this.setMesh(c, null); this.dirty.delete(c); } continue; }
-      if (room <= 0) break; if (c.fly) continue; room--; c.fly = true; this.dirty.delete(c); const cp = c.d.slice(); if (this.broken && !c.moon) { this.pool.run({ t: 'shard', d: cp, o: c.o.toArray(), gap: 0 }, [cp.buffer]).then(r => { c.fly = false; this.setParts(c, r); }); continue; }
-      this.pool.run({ t: 'mesh', d: cp }, [cp.buffer]).then(r => { c.fly = false; if (c.kind === 2) this.setMesh(c, r.mesh); });
+      if (c.kind === 2 && this.broken && !c.moon) { if (room <= 0) break; if (c.fly) continue; room--; c.fly = true; this.dirty.delete(c); const cp = c.d.slice(); this.pool.run({ t: 'shard', d: cp, o: c.o.toArray(), gap: 0 }, [cp.buffer]).then(r => { c.fly = false; this.setParts(c, r); }); continue; }
+      if (c.fly) continue; if (c.kind === 2 && room-- <= 0) break; this.dirty.delete(c); c.fly = true; const job = c.job = (c.job || 0) + 1, cp = c.kind === 2 && c.d.slice();
+      todo.push((cp ? this.pool.run({ t: 'mesh', d: cp }, [cp.buffer]) : Promise.resolve({})).then(r => () => { if (c.job !== job) return; c.fly = false; c.seen = r.d; this.setMesh(c, c.kind === 2 ? r.mesh : null); }));
     }
+    if (todo.length) this.batch = Promise.all(todo).then(L => { this.batch = null; for (const f of L) f(); });
+  }
+  // A camera in a hole that was only just dug can still be inside the old mesh, and would look right through it. Then everything around it is brought up to date at once
+  fresh(p, r = 1.4) {
+    if (this.broken || this.locked || !this.dirty.size && !this.batch) return; const old = (x, y, z) => {
+      const a = (x - ORG) / CW, b = (y - ORG) / CW, e = (z - ORG) / CW, i = Math.floor(a), j = Math.floor(b), k = Math.floor(e); if (i < 0 || j < 0 || k < 0 || i >= NC || j >= NC || k >= NC) return false;
+      const c = this.chunks[i + j * NC + k * NC * NC]; return (c.fly || this.dirty.has(c)) && (!c.seen || this.tri(c.seen, (a - i) * CS + 1, (b - j) * CS + 1, (e - k) * CS + 1) > 0);
+    };
+    if (!(old(p.x, p.y, p.z) || old(p.x - r, p.y, p.z) || old(p.x + r, p.y, p.z) || old(p.x, p.y - r, p.z) || old(p.x, p.y + r, p.z) || old(p.x, p.y, p.z - r) || old(p.x, p.y, p.z + r))) return;
+    for (const c of this.chunks) if ((c.fly || this.dirty.has(c)) && Math.max(Math.abs(c.c.x - p.x), Math.abs(c.c.y - p.y), Math.abs(c.c.z - p.z)) < CW / 2 + 60) { c.job = (c.job || 0) + 1; c.fly = false; this.dirty.delete(c); c.seen = c.kind === 2 ? c.d.slice() : null; this.setMesh(c, c.kind === 2 ? mesh(c.d) : null); }
   }
 }
