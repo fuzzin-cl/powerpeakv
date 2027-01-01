@@ -12,7 +12,7 @@ export const HEAVY = {
 };
 export const TECH = {
   blast: { n: 'KI BLASTS', k: 'ki', h: 'ki blasts', d: 'Quick homing shots. Hold to keep firing.', cost: 2.2 },
-  beam: { n: 'BEAM', k: 'ki', h: 'beam', d: 'Hold to charge, release to fire a long beam that carves whatever it touches. Hold again while it fires to make it last until your energy is gone. Can clash with another beam.', clash: 1, cost: 10, hold: 1, chg: 1.6 },
+  beam: { n: 'BEAM', k: 'ki', h: 'beam', d: 'Hold to charge, release to fire a long beam that carves whatever it touches. Hold again while it fires to make it last until your energy is gone. Whoever it holds can mash to break out. Can clash with another beam.', clash: 1, cost: 10, cd: 6, hold: 1, chg: 1.6 },
   disc: { n: 'CUTTING DISC', k: 'ki', h: 'cutting disc', d: 'Hold to charge, release to throw. Cuts through buildings. Keep pressing to throw more.', cost: 12, hold: 1, chg: 2 },
   orb: { n: 'CHARGED SPHERE', k: 'ki', h: 'charged sphere', d: 'Hold to charge, release to throw. Big and slow. Keep pressing to throw more.', cost: 22, hold: 1, chg: 2.6 },
   volley: { n: 'SCATTER SHOT', k: 'ki', h: 'scatter shot', d: 'Hold to charge, release to fire 6 to 14 blasts at once. Keep pressing to fire more.', cost: 14, hold: 1, chg: 1.2 },
@@ -21,7 +21,7 @@ export const TECH = {
   rain: { n: 'SKY RAIN', k: 'ki', h: 'sky rain', d: 'Blasts fall where you aim. Charge for more. Keep pressing to go on. Getting hit stops it.', cost: 24, hold: 1, chg: 1.6 },
   mine: { n: 'KI MINES', k: 'ki', h: 'leave a ki mine', d: 'Leaves a mine that bursts near opponents. Up to six. Charge for bigger ones. Keep pressing to leave more.', cost: 10, hold: 1, chg: 1.2 },
   snare: { n: 'BINDING RING', k: 'ki', h: 'binding ring', d: 'Holds an opponent still for a moment, longer the more you charge. Vanish breaks it. Keep pressing to throw more.', cost: 18, hold: 1, chg: 1.2 },
-  mouth: { n: 'MOUTH BLAST', k: 'ki', h: 'mouth blast', d: 'Hold to charge, release to fire a short, very wide beam. Hold again while it fires to make it last longer. Can clash with another beam.', clash: 1, cost: 10, hold: 1, chg: 1.2 },
+  mouth: { n: 'MOUTH BLAST', k: 'ki', h: 'mouth blast', d: 'Hold to charge, release to fire a short, very wide beam. Hold again while it fires to make it last longer. Whoever it holds can mash to break out. Can clash with another beam.', clash: 1, cost: 10, cd: 5, hold: 1, chg: 1.2 },
   nova: { n: 'FULL NOVA', k: 'ki', h: 'full nova', d: 'Hold to charge, release to blast all around you. Clears shots. Keep pressing to blast again.', cost: 24, hold: 1, chg: 1.8 },
   finger: { n: 'PRECISION FINGER BLAST', c: 'FINGER BLAST', k: 'ki', h: 'finger blast', d: 'Hold to charge, release for an instant ray. Full charge ignores guard. Keep pressing to fire again.', cost: 9, hold: 1, chg: 1.3 },
   grab: { n: 'GRAB', k: 'ki', h: 'grab, steer, press again to throw', cost: 12, cd: 6, d: 'Seize someone close, guard or not. You fly them where you look, SHIFT for full speed, into walls and through the ground. Press again to hurl them on. They mash to break free: win that and you keep them longer.' },

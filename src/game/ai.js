@@ -23,7 +23,7 @@ export class AI {
   constructor(f, level = 'normal') { this.f = f; this.L = LEVELS[level]; this.plan = 'strafe'; this.t = 1; this.g = 0; this.seen = null; this.side = 1; this.esc = 0; this.tierT = 0; this.eyeT = 0; this.hideT = 0; this.lost = 0; this.scan = 0; this.goalT = 0; this.last = new V(); this.goal = new V(); this.mark = null; f.locked = true; }
   // swap a planned attack for something this fighter actually brought
   fit(p, d) {
-    const f = this.f, K = known(f), last = f.hp < HP * .22 && (f.tier > 4 || f.rage < LAST) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
+    const f = this.f, K = known(f).filter(t => !isBeam({ n: t }) || ready(f, t)), last = f.hp < HP * .22 && (f.tier > 4 || f.rage < LAST) && d < f.selfR * .6, go = (n, t) => { this.t = t; return n; };
     const cast = () => { const n = any(sp); return go(n, ({ tk: 1.1, drain: 2.6 }[n] || .35) * (.8 + R() * .5)); }, sp = K.filter(t => USE[t]?.(f, d) && ready(f, t)); if (sp.length && p !== 'charge' && R() < .34) return cast();
     if (p === 'rush' && f.ki > 40 && d < 90 && K.includes('grab') && ready(f, 'grab') && !f.G.clash && R() < (f.target.guarding ? .6 : .16 + .2 * this.L.smash)) return go('grab', 1.8);
     if (p === 'rush' && f.ki > 30) { if (last && K.includes('self') && R() < .3) return go('self', 7); if (K.includes('nova') && d < f.novaR(1) * .6 && R() < .14) return go('nova', .5 + R()); if (K.includes('volley') && d < 40 && R() < .16) return go('volley', .3 + R() * .8); if (K.includes('after') && !f.mask && d < 60 && R() < .08) return go('after', .3); } // the close-range ones
@@ -96,7 +96,7 @@ export class AI {
     if (this.tr && f.G.trainers.useful(f, this.tr) && d > 90 && f.p.distanceTo(this.tr.p) < (this.tr.reach ? 1300 : 60) && f.hurtAt + 2 < G.time) return this.hunt(dt); // finish the lesson first
     if (f.flies && !f.act && (away(t.p) || away(f.p)) && this.voyage(t.p, dt)) { this.t = 0; return; } to.copy(t.p).sub(f.p).divideScalar(d);
     const tb = t.act; if (tb && (tb.n === 'nova' && !tb.go && d < t.novaR(1) || tb.n === 'self' && d < t.selfR) && tb !== this.seen && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = d < 30 && R() < .5 ? 'rush' : 'back'; this.t = 1.6; } }
-    const an = ['beam', 'mouth'].find(n => f.kit.s.includes(n)); if (an && isBeam(tb) && !tb.go && tb !== this.seen && d > 22 && f.ki > 25 && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = an; this.t = 2.4; } }
+    const an = ['beam', 'mouth'].find(n => f.kit.s.includes(n) && ready(f, n)); if (an && isBeam(tb) && !tb.go && tb !== this.seen && d > 22 && f.ki > 25 && !f.act) { this.seen = tb; if (R() < this.L.answer) { this.plan = an; this.t = 2.4; } }
     if (t.bound > .5 && this.plan !== 'rush' && !f.act) { this.plan = 'rush'; this.t = 1.5; } // caught in a ring: go and hit them
     const th = this.threat(d); if (th && th !== this.seen) { this.seen = th; const r = R(); if (th.k === 'ghost' && r < .4 + this.L.dodge) { I.punch = true; return; } if (f.kit.h === 'ward' && !f.act && ready(f, 'ward') && R() < this.L.guard + this.L.dodge) { I.smash = true; return; } if (r < this.L.dodge) { I.move.crossVectors(to, up).multiplyScalar(this.side); I.vanish = true; return; } if (r < this.L.dodge + this.L.guard) this.g = .35 + R() * .5; }
     if (this.g > 0) { this.g -= dt; if (!f.act) { I.guard = true; return; } }

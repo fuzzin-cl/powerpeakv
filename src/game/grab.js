@@ -82,7 +82,7 @@ export class Grab extends Clash {
   }
   told(x, y) { const F = this.G.fighters; this.G.net?.rec('grab', [F.indexOf(this.a), F.indexOf(this.b), x, y]); tell(this.G, this.a, this.b, x, y); }
   end() {
-    super.end(); const { a, b, G } = this; for (const f of [a, b]) f.tow = null; b.held = false; a.scd.grab = TECH.grab.cd * RARITY[a.rar?.grab || 0].use; const B = document.body.classList; for (const v of G.views) { const e = v.hud.querySelector('#push'); e.classList.remove('calm'); e.firstChild.data = B.contains('touch') ? 'TAP FAST !' : `MASH  ${B.contains('pad') ? 'X' : 'E / CLICK'} !`; }
+    super.end(); const { a, b, G } = this; for (const f of [a, b]) f.tow = null; b.held = false; a.scd.grab = TECH.grab.cd * RARITY[a.rar?.grab || 0].use; const B = document.body.classList; for (const v of G.views) { const e = v.hud.querySelector('#push'); e.classList.remove('calm'); e.firstChild.data = B.contains('touch') ? 'TAP FAST !' : `MASH  ${B.contains('pad') ? 'X' : 'CLICK'} !`; }
     (this.was || []).forEach(f => { if (f && f.hp > 0 && f.target?.hp > 0) f.locked = true; }); this.was = null;
   }
 }
