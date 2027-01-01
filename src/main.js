@@ -264,6 +264,14 @@ function sensing(dt) {
     [r1, r2].forEach((r, j) => { const k = (s.k + j * .5) % 1; r.style.transform = `scale(${sz * (s.see ? .8 + k * .4 : .35 + k * .85)})`; r.style.opacity = 1 - k; }); arrow.style.opacity = name.style.opacity = out ? 1 : 0; arrow.style.transform = `rotate(${Math.atan2(s.y, s.x)}rad) translateX(${58 * sz}px)`; if (name.textContent !== f.name) name.textContent = f.name;
   }
 }
+// duos: always know where your partner is. A thin ring while they are in view, a small arrow at the edge of the screen while they are not
+function partner() {
+  const e = H('#mate'), f = G.duos && G.phase === 'fight' && me.hp > 0 && !G.cine && !G.clash?.has(me) && fighters.find(o => o !== me && o.team === me.team && o.hp > 0); if (!f) { e.style.display = 'none'; return; }
+  const W = vw.W, Y = innerHeight, d = _h.copy(f.p).addScaledVector(f.up, .8).sub(cam.position), far = f.p.distanceTo(me.p); d.applyQuaternion(_sq.copy(cam.quaternion).invert()); const z = -d.z, u = Y / 2 / Math.tan(cam.fov * Math.PI / 360); let x = d.x / z * u, y = -d.y / z * u; const out = z < 1 || Math.abs(x) > W / 2 - 20 || Math.abs(y) > Y / 2 - 20;
+  if (out) { x = d.x; y = -d.y + Math.max(0, -z) * .7; const q = Math.min((W / 2 - 44) / Math.max(1e-3, Math.abs(x)), (y < 0 ? Y / 2 - 150 : Y / 2 - 185) / Math.max(1e-3, Math.abs(y))); x *= q; y *= q; const mx = 250 - W / 2, my = Y / 2 - 350; if (G.set.mini && x < mx && y > my) { if (mx - x < y - my) x = mx; else y = my; } } // round the minimap, not over it
+  const S = e.style, [ring, arrow, name] = e.children, r = Math.max(.65, Math.min(2.2, 3 / z * u / 20)); S.display = 'block'; S.transform = `translate(${W / 2 + x}px,${Y / 2 + y}px)`; S.opacity = out ? .8 : .6 * THREE.MathUtils.smoothstep(far, 12, 30); S.setProperty('--c', '#' + f.col.getHexString());
+  ring.style.display = out ? 'none' : ''; ring.style.transform = `scale(${r})`; arrow.style.display = out ? '' : 'none'; arrow.style.transform = `rotate(${Math.atan2(y, x)}rad)`; name.style.top = (out ? 12 : 20 * r + 3) + 'px'; const t = Math.round(far / 2) + ' m'; if (name.textContent !== t) name.textContent = t;
+}
 // ---- who shows up on the map: friends always, opponents only while you could see them or sense their ki. Out of sight, the last place you saw them fades away
 const FADE = 2.5;
 function spots(dt) {
@@ -289,7 +297,7 @@ function look(d, dt, first) {
   sunlight(first ? d || (G.phase === 'menu' ? dt : 0) : 0); if (G.split) vw.moonlit = light.moon;
   if (!planet.broken) { if (first) cities.update(d, cam); else for (const f of cities.fields) f.update(cam); trees.forEach(t => t.update(cam)); clouds.update(cam, e); const g = vw.i ? grass2 : grass; grass.mesh.visible = g === grass; grass2.mesh.visible = g === grass2; g.update(vf().p); } const s = planet.seaLevel(cam.position); wet = vw.wet += ((s && L < s - .3 && planet.solid(cam.position) < 0 ? 1 : 0) - vw.wet) * .3;
   const P = post.u; P.uT.value = time; P.uSpeed.value = Math.max(0, me.cruise - .15) + (me.v.length() > 90 && me.in.dash ? .25 : 0); P.uWet.value = wet; P.uInk.value = ink > 0 && vw.ink !== false ? inkS + (ink < .045 ? 1 : 0) : 0; P.uAb.value = Math.max(0, Math.min(1, cs.shake * .8 - .3)); if (ink <= 0 && P.uSpeed.value > 0) P.uC.value.set(.5, .5);
-  if (first) hear(); sensing(dt); hud(dt); post.render(scene, cam); chart.mini(vw, G.set.mini && (G.phase === 'fight' || G.phase === 'ready' || G.phase === 'over') && !G.cine && G.doom.state !== 'cut' && !document.body.classList.contains('results') ? vf() : null, cs.rt, spots(dt), dt); pics(dt);
+  if (first) hear(); sensing(dt); partner(); hud(dt); post.render(scene, cam); chart.mini(vw, G.set.mini && (G.phase === 'fight' || G.phase === 'ready' || G.phase === 'over') && !G.cine && G.doom.state !== 'cut' && !document.body.classList.contains('results') ? vf() : null, cs.rt, spots(dt), dt); pics(dt);
 }
 // ---- split screen: two views side by side. Scenes that belong to both players take the whole screen for a moment
 let full = false, laid = ''; const solo = () => G.phase === 'menu' || G.doom.state === 'cut' || !!G.cine || !!G.clash?.ui && G.clash.wide && G.views.every(v => G.clash.has(v.me));
