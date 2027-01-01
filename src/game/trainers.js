@@ -4,12 +4,13 @@
 import * as THREE from 'three';
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
 import { Model, puppet, HIP } from '../fighter/model.js';
-import { TECH, NAMES, START, known, free } from './tech.js';
+import { TECH, NAMES, START, known, free, slotOf } from './tech.js';
 import { fx, toon } from '../world/toon.js';
 import { sfx } from './audio.js';
 import { FIRST, add, stepLoot, take, contested, useful as wants } from './loot.js';
 import { stepStakes, mate } from './stakes.js';
 import { BIG } from '../world/size.js';
+import { PLACES } from '../world/landmarks.js';
 import { R0, CITY_R, ARENA } from '../world/heightfield.js';
 const V = THREE.Vector3, _a = new V(), _b = new V();
 export const RARITY = [ // pow: damage. use: energy and cooldown
@@ -17,8 +18,7 @@ export const RARITY = [ // pow: damage. use: energy and cooldown
   { n: 'EPIC', c: '#b45cff', pow: 1.5, use: .7, time: 2.3, count: 5 }, { n: 'LEGENDARY', c: '#ffb020', pow: 1.9, use: .5, time: 3, count: 3 },
 ];
 export const REACH = 9;
-const LEFT = ['fist', 'zap'], ART_C = { light: '#ff7a5c', heavy: '#35dcc4' }; // the trainers of the left and of the right click, and their colours
-const ARTS = ['zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'zap', 'slash', 'ward', 'fist', 'smash', 'fist', 'smash']; // everyone starts with fists and smash; every other basic attack is taught by a trainer of its own, one for each entry
+const ARTS = [...['zap', 'slash', 'ward'].flatMap(k => [1, 2, 3, 4].map(lv => [k, lv])), ['fist', 2], ['fist', 4], ['smash', 2], ['smash', 4]]; // everyone starts with common fists and a common smash. Basic attacks come in the same four versions as the techniques: one trainer for each entry. With RARITY's counts that makes one trainer for each of the PLACES in landmarks.js
 const HAIR = [0, 0, 0, 4, 5];
 // what the trainer on the island carries: a turtle's shell strapped to the back, domed behind and flat towards the wearer
 function shell() {
@@ -28,7 +28,7 @@ function shell() {
 export const dice = s => { s = (s % 2147483646) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
 
 // a random dry, fairly level spot that keeps `gap` away from everything in `taken`
-const TALL = 20; // height of the light over every trainer: 10 m
+const TALL = 20, NEAR = 200; // height of the light over every trainer: 10 m. It only rises for whoever comes within 100 m
 export function wild(planet, rnd, taken, gap) {
   const u = new V(), e = new V(), n = new V(); for (let i = 0; i < 6000; i++) {
     u.set(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1); if (u.lengthSq() > 1 || u.lengthSq() < .05) continue; u.normalize(); const h = planet.h0(u.x, u.y, u.z); if (h < 5 || h > 55) continue;
@@ -40,15 +40,15 @@ export function wild(planet, rnd, taken, gap) {
 export class Trainers {
   constructor(G) { this.G = G; this.L = []; this.models = []; this.scanT = 0; this.spills = []; this.bag = []; this.nextT = FIRST; this.beam = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, .5, 0); }
   start(seed) {
-    const G = this.G, rnd = dice(seed), deal = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; }, at = (...k) => deal(G.planet.sites.filter(s => k.includes(s.kind))), sites = [...at('isle'), ...at('tourney'), ...at('arena'), ...at('hall', 'cherry')], taken = [], deck = Array.from({ length: BIG ? 4 : 2 }, () => deal(NAMES)).flat(); this.stop();
-    for (let lv = 4; lv > 0; lv--) for (let i = 0; i < RARITY[lv].count * (BIG ? 2 : 1); i++) { const s = sites.shift(); taken.push(s.spot); this.L.push(this.build(s.spot, lv, deck.splice(lv > 1 ? 0 : deck.findIndex(t => !START.includes(t)), 1)[0], s.n, s.kind === 'isle')); } // the best at the grandest places, and no common trainer for what everybody already has
-    const places = deal(G.planet.sites); for (const k of BIG ? [...ARTS, ...ARTS] : ARTS) { const s = places.pop(); const u = s.spot.clone().multiplyScalar(R0).addScaledVector(s.e, 24).normalize(); this.L.push(this.build(u, 0, k, s.n, false, LEFT.includes(k) ? 'light' : 'heavy')); } // those who teach a basic attack stand 12 m from some of the others
+    const G = this.G, rnd = dice(seed), deal = L => { L = [...L]; for (let i = L.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [L[i], L[j]] = [L[j], L[i]]; } return L; }, at = (...k) => deal(G.planet.sites.filter(s => k.includes(s.kind))), sites = [...at('isle'), ...at(...PLACES.map(p => p[0]).filter(k => k !== 'isle'))], taken = [], deck = Array.from({ length: BIG ? 4 : 2 }, () => deal(NAMES)).flat(); this.stop();
+    for (let lv = 4; lv > 0; lv--) for (let i = 0; i < RARITY[lv].count * (BIG ? 2 : 1); i++) { const s = sites.shift(); taken.push(s.spot); this.L.push(this.build(s.spot, lv, deck.splice(lv > 1 ? 0 : deck.findIndex(t => !START.includes(t)), 1)[0], s.n, s.kind === 'isle')); } // a legendary one at the beach house, everybody else anywhere, so no place gives away who waits there. No common trainer for what everybody already has
+    for (const [k, lv] of BIG ? [...ARTS, ...ARTS] : ARTS) { const s = sites.shift(); taken.push(s.spot); this.L.push(this.build(s.spot, lv, k, s.n, false, slotOf(k) === 'l' ? 'light' : 'heavy')); } // those who teach a basic attack
     this.base = this.L.length; this.settle(true); return taken;
   }
   stop() { for (const t of this.L) { this.G.scene.remove(t.m, t.ray); t.m.traverse(o => o.isSkinnedMesh && o.skeleton.dispose()); } this.L.length = this.bag.length = this.spills.length = this.base = 0; this.nextT = FIRST; for (const f of this.G.fighters) { f.study = null; f.skip?.clear(); } }
   build(u, lv, tech, front, isle, art) {
     const id = art || (isle ? 'shell' : lv); let M = this.models[id]; if (!M) { M = this.models[id] = new Model(art || isle ? id : 'trainer' + lv); if (isle) { M.b.chest.add(shell()); M.b.scarf0.scale.setScalar(.01); /* the tail of the scarf would stick out through it */ } M.setForm(art === 'heavy' ? 1 : isle || art ? 0 : HAIR[lv]); M.face('calm'); M.setPose('stand'); M.update(1, 0, { sharp: 99 }); M.root.updateMatrixWorld(true); }
-    const m = cloneRig(M.root), h = M.hair, css = art ? ART_C[art] : RARITY[lv].c, c = new THREE.Color(css); m.traverse(o => { if (o.isMesh) o.frustumCulled = false; if (o.geometry === h.a.geometry) { o.castShadow = false; o.onBeforeRender = h.a.onBeforeRender; } });
+    const m = cloneRig(M.root), h = M.hair, css = RARITY[lv].c, c = new THREE.Color(css); m.traverse(o => { if (o.isMesh) o.frustumCulled = false; if (o.geometry === h.a.geometry) { o.castShadow = false; o.onBeforeRender = h.a.onBeforeRender; } });
     const ray = new THREE.Mesh(this.beam, fx({ add: false, side: THREE.DoubleSide, uniforms: { uCol: { value: c }, uTall: { value: TALL } }, fpars: 'uniform vec3 uCol; uniform float uTall;', frag: 'float k=pow(max(0.,1.-vU.y),1.4),q=.5+.5*sin(vU.y*70.-uTime*5.); o=vec4(mix(uCol,vec3(1.),.25*q),k*(.34+.16*q)*(1.-fr*.55)*smoothstep(2.,6.,vL.y*uTall)); hdr=.35*k;' }));
     ray.scale.set(1.1 + lv * .5, TALL, 1.1 + lv * .5); ray.frustumCulled = false; _a.crossVectors(u, front).normalize(); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(_a, u, _b.crossVectors(_a, u))); ray.quaternion.copy(m.quaternion); this.G.scene.add(m, ray); return { u, lv, tech, m, ray, p: new V(), chest(o) { return o.copy(this.p).addScaledVector(u, 1.1); }, rig: puppet(m, M), M, on: true, ...art && { kind: 'art', css, time: 1.2, tall: TALL, reach: 0, fall: 0 } };
   }
@@ -59,16 +59,16 @@ export class Trainers {
   // with four techniques, a new one has to take the place of another: a player must press the key of the one to give up, the computer gives up its weakest
   trade(f) { const t = f.study?.of; return !!t?.tech && t.kind !== 'art' && free(f) < 0 && !f.kit.s.includes(t.tech) && this.useful(f, t); }
   outOf(f) { const S = f.kit.s, r = f.rar; let i = 0; for (let k = 1; k < 4; k++) if (r[S[k]] < r[S[i]]) i = k; return f.study?.out ?? i; }
-  art(f) { const t = f.study?.of; return !f.bot && t?.kind === 'art' && this.useful(f, t); } // about to swap a basic attack: a player has to agree, by pressing the button it goes on
+  art(f) { const t = f.study?.of; return !f.bot && t?.kind === 'art' && f.kit[slotOf(t.tech)] !== t.tech && this.useful(f, t); } // about to swap a basic attack for another: a player has to agree, by pressing the button it goes on. A better version of the same one needs no asking
   asks(f) { return !f.bot && this.trade(f) && f.study.out === undefined; }
   // what the computer goes for before any trainer. Basic attacks only when they are on the way
-  prize(f, max) { let b = null, bd = max; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (t.kind && d < bd && (t.kind !== 'art' || d < 220) && this.useful(f, t)) { bd = d; b = t; } } return b; }
+  prize(f, max) { let b = null, bd = max; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (t.kind && d < bd && (t.kind !== 'art' || d < 350) && this.useful(f, t)) { bd = d; b = t; } } return b; }
   capsule(f, max) { let b = null, bd = max; for (const t of this.L) { const d = t.reach ? t.p.distanceTo(f.p) : 1e9; if (d < bd && this.useful(f, t)) { bd = d; b = t; } } return b; }
   near(f, max = 1e9, want = true) { let b = null, bd = max; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (d < bd && t.on && (!want || this.useful(f, t))) { bd = d; b = t; } } return b; }
   at(f) { let b = null, bd = 1e9; for (const t of this.L) { const d = t.p.distanceTo(f.p); if (d < bd && d < (t.reach || REACH) && t.on && this.useful(f, t)) { bd = d; b = t; } } return b; } // what somebody is close enough to take
   step(dt) {
     const G = this.G; if (!this.L.length) return; if ((this.scanT -= dt) <= 0) { this.scanT = .8; this.settle(); }
-    for (const t of this.L) { const d = G.near(t.p); t.m.visible = t.on && (d < 700 || t.fall > 0); t.ray.visible = t.on && (d < 1500 || t.tall > 100); if (t.rig && t.m.visible && d < 220) t.rig.update(dt, G.time + t.lv, { sharp: 12 }); }
+    for (const t of this.L) { const d = G.near(t.p); t.m.visible = t.on && (d < 700 || t.fall > 0); if (t.rig) { const k = Math.min(1, (NEAR - d) / 40); t.ray.visible = t.on && k > 0; t.ray.scale.y = TALL * Math.max(.01, k); } else t.ray.visible = t.on && (d < 1500 || t.tall > 100); if (t.rig && t.m.visible && d < 220) t.rig.update(dt, G.time + t.lv, { sharp: 12 }); }
     stepLoot(this, dt); stepStakes(G, dt); if (G.phase === 'fight') for (const f of G.fighters) {
       const t = f.hp > 0 && !f.pod && !(f.stun > 0) && !f.act && this.at(f); if (!t || t.fall > 0) { f.study = null; continue; } if (f.study?.of !== t) f.study = { of: t, k: 0 }; if (contested(G, t, f)) continue; f.study.k = Math.min(1, f.study.k + dt / (t.time || RARITY[t.lv].time));
       if (f.study.k >= 1 && !this.asks(f) && !(this.art(f) && f.study.out === undefined) && !G.net?.guest) this.learn(f, t);
@@ -76,7 +76,7 @@ export class Trainers {
   }
   learn(f, t, out = this.outOf(f)) {
     const G = this.G; if (!t?.on || t.tech && !this.useful(f, t)) return; f.study = null; const go = () => {
-      if (t.rig) { const q = new THREE.Color(t.css || RARITY[t.lv].c); G.fx.shell(t.p, 9, q, .4); G.fx.spark(t.p, 22, 30, q, .4); } if (!t.tech || t.kind === 'art') return take(this, f, t); t.on = false; // a prize is there only once, and a trainer leaves after one lesson
+      if (t.rig) { const q = new THREE.Color(RARITY[t.lv].c); G.fx.shell(t.p, 9, q, .4); G.fx.spark(t.p, 22, 30, q, .4); } if (!t.tech || t.kind === 'art') return take(this, f, t); t.on = false; // a prize is there only once, and a trainer leaves after one lesson
       const S = f.kit.s, r = f.rar; let i = S.indexOf(t.tech); if (i < 0) { i = free(f); if (i < 0) { i = out; delete r[S[i]]; f.in[S[i]] = false; } S[i] = t.tech; }
       r[t.tech] = t.lv; f.scd[t.tech] = 0; f.rel[t.tech] = false; const c = new THREE.Color(RARITY[t.lv].c); G.fx.shell(f.p, 10 + t.lv * 5, c, .5); G.fx.ring(f.p, 12 + t.lv * 6, f.up, c, .5); G.fx.spark(f.p, 14 + t.lv * 10, 34 + t.lv * 8, c, .4); sfx('ready', 0, f.p);
       G.mine(f, () => { G.ui.keys(f.kit, G.views.find(v => v.me === f)); G.say(TECH[t.tech].n, `${RARITY[t.lv].n}  -  ON ${G.ui.cap(i, G.views.find(v => v.me === f))}`, 1500, RARITY[t.lv].c); });

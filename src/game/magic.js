@@ -7,6 +7,7 @@ import { HP } from './fighter.js';
 import { sfx } from './audio.js';
 import { TECH, HEAVY, NAMES } from './tech.js';
 import { upAt } from '../world/gravity.js';
+import { RARITY } from './trainers.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), _x = new V(), _m = new THREE.Matrix4(), R = Math.random;
 
 export const zapRange = f => 46 + f.tier * 7;
@@ -158,6 +159,6 @@ export function wardHit(f, by, dir, quiet) {
   if (!quiet && ['punch', 'smash'].includes(by.act?.n) && by.p.distanceTo(f.p) < 9) { by.act = null; by.stun = .6; by.launch = .3; by.byTier = 0; by.v.copy(by.p).sub(f.p).normalize().multiplyScalar(66); G.fx.shell(f.p, 11, f.pa, .3); G.fx.star(at, 4, f.pa, .2); f.shk(.35); f.stp(.06); }
 }
 export function reflect(G, o, f) { // the ward sends it back where it came from
-  const by = o.own; o.own = f; o.back = true; o.done = null; o.t = 0; o.deep = 0; o.sp *= 1.15; o.d.copy(by.hp > 0 && !unseen(by, f) ? _a.copy(by.p).sub(o.m.position).normalize() : _a.copy(o.d).negate()); o.m.position.copy(f.p).addScaledVector(o.d, 4.5); wardHit(f, by, _c.copy(o.d).negate(), false); G.fx.shell(f.p, 8, f.pa, .25); sfx('ward', 0, f.p);
+  const by = o.own; o.mul = (o.mul || 1) * RARITY[f.rar.ward || 0].pow; o.own = f; o.back = true; o.done = null; o.t = 0; o.deep = 0; o.sp *= 1.15; o.d.copy(by.hp > 0 && !unseen(by, f) ? _a.copy(by.p).sub(o.m.position).normalize() : _a.copy(o.d).negate()); o.m.position.copy(f.p).addScaledVector(o.d, 4.5); wardHit(f, by, _c.copy(o.d).negate(), false); G.fx.shell(f.p, 8, f.pa, .25); sfx('ward', 0, f.p);
 }
 export function resetMagic(f) { f.ward = f.veil = f.web = f.strug = 0; f.scd = {}; f.rel = Object.fromEntries(NAMES.map(t => [t, true])); }

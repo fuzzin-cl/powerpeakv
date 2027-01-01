@@ -3,7 +3,7 @@ import { BIG, K } from './size.js';
 export const R0 = Math.round(1000 * K), HN = BIG ? 704 : 512, VOX = 4, CS = 32, S = 34, CW = CS * VOX, NC = BIG ? 28 : 20, ORG = -NC * CW / 2, Q = 16;
 export const LAVA_R = Math.round(640 * K), CORE_R = Math.round(330 * K), CITY_N = BIG ? 8 : 5, CITY_R = 235, BLOCK = 52, STREET = 11, CITY_H = 7;
 export const ARENA = 240, ARENA_D = R0 + 10, APRON = 22, APRON_H = 3; // the starting arena: a truly flat square slab. Half its width, and how far its plane lies from the planet's centre. A lower stone step runs all the way round it: its width, and how far it lies below the floor
-export const PAD = 44, PAD_OUT = 90, TILED = BIG ? 24 : 12; // the places of the trainers (landmarks.js): half the width of the flat square, how far its edge blends into the land, and how many have a tiled floor
+export const PAD = 44, PAD_OUT = 90, TILED = BIG ? 56 : 28; // the places of the trainers (landmarks.js): half the width of the flat square, how far its edge blends into the land, and how many have a floor
 
 const P = new Uint8Array(512);
 export function reseed(s) { const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1);[p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) P[i] = p[i & 255]; }

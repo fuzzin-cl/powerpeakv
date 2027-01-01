@@ -3,10 +3,10 @@
 // can be cut, blown up and toppled like any other. Every shape is made of closed convex parts, which is what cutting needs. z points to the front
 import * as THREE from 'three';
 const V = THREE.Vector3;
-export const PLACES = [['arena', 8], ['tourney', 4], ['hall', 6], ['cherry', 6], ['isle', 1]]; // in this order in planet.sites. The first two have a tiled floor
-export const LAWN = { arena: [8, 2.5], tourney: [40, 2.5], hall: [8, 0], cherry: [8, 0], isle: [8, 0] }; // how far the level ground goes on past the floor, and how far below it that lies
-export const MARKS = ['l_hall', 'l_cherry', 'l_stand', 'l_beach', 'l_palm'], MARK_W = [14, 6, 11, 9, 2.5];
-const STONE = 6, CREAM = 2, WOOD = 4, ROOF = 1, RED = 9, SEATS = 10, SHOJI = 13, BARK = 14.75, PETAL = 15.25, LEAF = 7, BOARD = 1.7, PALM = 3.7; // colours of buildingMaterial
+export const PLACES = [['arena', 8], ['tourney', 4], ['strike', 6], ['blade', 10], ['hall', 6], ['cherry', 6], ['isle', 1]]; // in this order in planet.sites. The first four have a floor (TILED). As many in all as there are trainers (trainers.js), who are dealt out over them at random
+export const LAWN = { arena: [8, 2.5], tourney: [40, 2.5], strike: [28, 2.5], blade: [28, 2.5], hall: [8, 0], cherry: [8, 0], isle: [8, 0] }; // how far the level ground goes on past the floor, and how far below it that lies
+export const MARKS = ['l_hall', 'l_cherry', 'l_stand', 'l_beach', 'l_palm', 'l_ropes', 'l_fist', 'l_sword'], MARK_W = [14, 6, 11, 9, 2.5, 2, 8, 2];
+const STONE = 6, CREAM = 2, WOOD = 4, ROOF = 1, RED = 9, SEATS = 10, SHOJI = 13, BARK = 14.75, PETAL = 15.25, LEAF = 7, BOARD = 1.7, PALM = 3.7, CORAL = 9.2, BLADE = 12.2, IRON = 12; // colours of buildingMaterial
 
 const BALL = new THREE.IcosahedronGeometry(1, 1), TUFT = new THREE.IcosahedronGeometry(1, 0);
 class Shape {
@@ -103,13 +103,33 @@ function palm() { // a leaning, ringed trunk and eleven drooping leaves
   }
   for (const a of [.4, 2.5, 4.6]) s.blob(top.x + Math.cos(a) * 1.2, top.y - .6, top.z + Math.sin(a) * 1.2, .8, .85, WOOD, 8); return s.done();
 }
-export function markGeos(geos) { geos.l_beach = beach(); geos.l_palm = palm(); geos.l_hall = hall(); geos.l_cherry = cherry(); geos.l_stand = stand(); }
+// The boxing ring: one corner post and the three ropes that run from it to the next corner
+function ropes() {
+  const s = new Shape(), v = (x, y, z) => new V(x, y, z), L = 78; s.loft([[-1, 1.7, 1.7], [15.5, 1.5, 1.5]], CORAL, 10); s.loft([[15.3, 2, 2], [16.6, 2, 2], [17.6, .8, .8]], CREAM, 10); s.box(1.5, 4.6, 1.5, 2, 9.4, 2, CREAM);
+  for (const y of [6, 9.4, 12.8]) s.tube(v(1, y, 0), v(L - 1, y, 0), .42, .42, y === 9.4 ? CREAM : CORAL, 7); for (const x of [L / 3, L * 2 / 3]) s.box(x, 5.6, 0, .35, 7.6, .35, CREAM); return s.done();
+}
+// a raised fist the height of a house, wrapped at the wrist
+function fist() {
+  const s = new Shape(), v = (x, y, z) => new V(x, y, z), limb = (P, r) => P.slice(1).forEach((b, i) => s.tube(P[i], b, r, r, CORAL, 10)); s.box(0, -3, 0, 19, 4.4, 17, STONE); s.box(0, 1.35, 0, 15, 1.8, 13, STONE);
+  s.loft([[3, 5.4, 4.8], [9, 4.7, 4.1], [17, 5, 4.2]], CORAL, 14); for (let i = 0; i < 4; i++) s.loft([[6.2 + i * 2.5, 5.45, 4.9], [8.3 + i * 2.5, 5.45, 4.9]], CREAM, 14);
+  s.loft([[15.6, 5.6, 4.4], [18.5, 7.6, 5.2], [27.5, 7.7, 5], [29.6, 6.4, 3.6]], CORAL, 12);
+  for (let i = 0; i < 4; i++) { const x = -5.7 + i * 3.8, h = [28.4, 29.4, 29, 27.6][i]; limb([v(x, h, -1), v(x, h, 5.4), v(x, h - 7.4, 6.6), v(x, h - 8, 3.4)], 1.95); }
+  limb([v(7.2, 18.4, 1.5), v(6.4, 19.2, 6.6), v(-1.6, 18.6, 8.6)], 2.1); return s.done();
+}
+// a sword left standing in a rock, point down
+function sword() {
+  const s = new Shape(), v = (x, y, z) => new V(x, y, z), D = (y, w, t) => [v(-w, y, 0), v(0, y, t), v(w, y, 0), v(0, y, -t)]; s.loft([[-3, 3.6, 3.2], [2.2, 3, 2.6], [4, 1.7, 1.5]], STONE, 7);
+  s.span(D(2.5, 1.15, .32), D(18, 1.7, .5), BLADE); s.span(D(17.7, 3.7, .8), D(19, 4.3, .9), IRON); s.box(0, 17.4, 0, 2.2, 2, 1.5, BLADE); s.loft([[18.9, .55, .55], [25, .5, .5]], RED, 8); s.blob(0, 25.6, 0, 1, 1, BLADE, 8); return s.done();
+}
+export function markGeos(geos) { geos.l_ropes = ropes(); geos.l_fist = fist(); geos.l_sword = sword(); geos.l_beach = beach(); geos.l_palm = palm(); geos.l_hall = hall(); geos.l_cherry = cherry(); geos.l_stand = stand(); }
 
 // calls put(which of MARKS, foot, up, front, scale, seed) for everything that stands on the sites
 export function furnish(sites, put) {
   sites.forEach((s, i) => {
     const at = (m, a, b, fa, fb, k = 1, hue = [.3, .7, .1][i % 3]) => put(m, s.u.clone().multiplyScalar(s.D - LAWN[s.kind][1]).addScaledVector(s.e, a).addScaledVector(s.n, b), s.u, s.e.clone().multiplyScalar(fa).addScaledVector(s.n, fb), k, [.5, hue, .5]);
     if (s.kind === 'isle') { at(3, -2, -20, .12, 1, 1, .7); at(4, -23, -12, -.5, 1, 1.1); at(4, 20, -17, .3, 1, 1.15); at(4, 27, -8, 1, -.4, .7); } else if (s.kind === 'hall') at(0, 0, -25, 0, 1); else if (s.kind === 'cherry') at(1, 0, -21, 0, 1);
+    else if (s.kind === 'strike') { at(6, 0, -58, 0, 1, 1.15); for (const [a, b, fa, fb] of [[-39, 39, 0, -1], [39, 39, -1, 0], [39, -39, 0, 1], [-39, -39, 1, 0]]) at(5, a, b, fa, fb); }
+    else if (s.kind === 'blade') { at(7, 0, -58, 0, 1, 2.1); for (let k = 0; k < 10; k++) { const t = -Math.PI / 2 + (k - 4.5) * .53, c = Math.cos(t), d = Math.sin(t); at(7, c * 38, d * 38, -c, -d, .8 + (k * 7 % 5) * .07); } } // open to the front
     else if (s.kind === 'tourney') { at(0, 0, -68, 0, 1, 1.1); for (const k of [-1, 1]) for (let j = 0; j < 4; j++) at(2, k * 64, -33 + j * 22, -k, 0); }
   });
 }

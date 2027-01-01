@@ -49,7 +49,7 @@ export class Planet {
     }
     for (const kind of kinds) { let best = null, bs = -1e9; if (kind === 'isle') for (const c of cand) { // out in the water, with no coast near enough to grow together with
       if (c.h > -5) continue; let d = .4, hi = -99; for (const p of S) d = Math.min(d, c.u.angleTo(p.u)); for (let k = 0; k < 16; k++) { const r = (k & 1 ? 95 : 170) / R0, q = c.u.clone().addScaledVector(c.e, Math.cos(k * .3927) * r).addScaledVector(c.n, Math.sin(k * .3927) * r).normalize(); hi = Math.max(hi, heightAt(q.x, q.y, q.z, this.cities, this.arenaA)); } const s = d - Math.max(0, hi + 4) * .05; if (s > bs) { bs = s; best = c; }
-    } if (!best) for (const c of cand) { let d = 1.6; for (const p of S) d = Math.min(d, c.u.angleTo(p.u)); const s = d - c.bad; if (s > bs) { bs = s; best = c; } } const D = R0 + Math.max(7, Math.min(40, best.h)); S.push({ ...best, kind, D, spot: kind === 'tourney' ? best.u.clone().multiplyScalar(D).addScaledVector(best.n, 62).normalize() : best.u }); } // at the tournament grounds the trainer waits outside, on the open side
+    } if (!best) for (const c of cand) { let d = 1.6; for (const p of S) d = Math.min(d, c.u.angleTo(p.u)); const s = d - c.bad - Math.max(0, 235 / R0 - d) * 20; /* never so close that one spoils the ground of the next */ if (s > bs) { bs = s; best = c; } } const D = R0 + Math.max(7, Math.min(40, best.h)); S.push({ ...best, kind, D, spot: kind === 'tourney' ? best.u.clone().multiplyScalar(D).addScaledVector(best.n, 62).normalize() : best.u }); } // at the tournament grounds the trainer waits outside, on the open side
     this.pads = S.filter(p => p.kind === 'arena');
     this.padsA = S.map(p => [...[p.u, p.e, p.n].flatMap(v => v.toArray()), p.D, ...LAWN[p.kind], +(p.kind === 'isle')]);
   }
