@@ -131,6 +131,7 @@ c=mix(c,mix(mix(vec3(1.,.99,.90),uGlowC+.12,.25),mix(vec3(.96,.98,1.),vec3(.78,.
 
 // ---- instanced things spread over the globe, rebuilt per frame from the visible buckets
 const _f = new THREE.Frustum(), _pm = new THREE.Matrix4(), _s = new THREE.Sphere();
+export const range = { d: 1e9 }; // nothing that stands on the planet is drawn further away than this (Settings > View distance). The ground itself always is
 export class Field {
   constructor(near, far, mat, items, { nearD = 260, farD = 900, cap = 1500, cast = true, top = 40, pad = 30 } = {}) {
     Object.assign(this, { items, nearD, farD, top, pad }); this.group = new THREE.Group(); this.b = new Map(); const G = 14;
@@ -140,11 +141,11 @@ export class Field {
     this.near = mk(near, Math.min(cap, items.length), cast); this.far = far && mk(far, items.length, false);
   }
   update(cam) {
-    _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _f.setFromProjectionMatrix(_pm, cam.coordinateSystem, cam.reversedDepth); const p = cam.position, L = p.length(), hz = Math.acos(Math.min(1, (R0 - 5) / Math.max(L, R0 - 4))) + Math.acos((R0 - 5) / (R0 + this.top + 60)); let a = 0, b = 0; const N = this.near, F = this.far || N;
+    _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _f.setFromProjectionMatrix(_pm, cam.coordinateSystem, cam.reversedDepth); const p = cam.position, L = p.length(), hz = Math.acos(Math.min(1, (R0 - 5) / Math.max(L, R0 - 4))) + Math.acos((R0 - 5) / (R0 + this.top + 60)); let a = 0, b = 0; const N = this.near, F = this.far || N, far = Math.min(this.farD, range.d), lim = range.d ** 2;
     for (const q of this.b.values()) {
-      const D = p.distanceTo(q.c); if (D - q.r > this.farD) continue; if (Math.acos(Math.min(1, q.d.dot(p) / L)) > hz + q.r / R0) continue;
+      const D = p.distanceTo(q.c); if (D - q.r > far) continue; if (Math.acos(Math.min(1, q.d.dot(p) / L)) > hz + q.r / R0) continue;
       if (D > q.r + 150) { _s.center.copy(q.c); _s.radius = q.r + this.pad; if (!_f.intersectsSphere(_s)) continue; }
-      for (const it of q.l) { if (!it.alive) continue; const n = this.far ? p.distanceToSquared(it.p) < this.nearD ** 2 : true; const T = n ? N : F, i = n ? a : b; if (i >= T.instanceMatrix.count) continue; it.m.toArray(T.instanceMatrix.array, i * 16); T.seed.array.set(it.seed, i * 3); n ? a++ : b++; }
+      for (const it of q.l) { if (!it.alive) continue; const e = p.distanceToSquared(it.p); if (e > lim) continue; const n = this.far ? e < this.nearD ** 2 : true; const T = n ? N : F, i = n ? a : b; if (i >= T.instanceMatrix.count) continue; it.m.toArray(T.instanceMatrix.array, i * 16); T.seed.array.set(it.seed, i * 3); n ? a++ : b++; }
     }
     const fin = (T, n) => { T.count = n; for (const q of [T.instanceMatrix, T.seed]) { q.clearUpdateRanges(); q.addUpdateRange(0, n * q.itemSize); q.needsUpdate = n > 0; } };
     fin(N, a); if (this.far) fin(F, b);

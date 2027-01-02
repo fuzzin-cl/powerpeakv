@@ -2,6 +2,7 @@
 import { Vector3 } from 'three';
 import { FORMS } from '../fighter/model.js';
 import { HAIRS, setHair } from '../fighter/hair.js';
+import { range } from '../world/scenery.js';
 import { makeRoom, goRoom, watchGames } from './net.js';
 import { BIG, setBig, wants } from '../world/size.js';
 import { TIMES } from '../world/light.js';
@@ -32,7 +33,7 @@ const SPLITD = { versus: 'You against each other.', coop: 'You two against two c
 const RULES = 'Everyone starts with fists, smash, ki blasts and a beam. Find other attacks, and learn techniques from trainers. Fill the pink bar to transform; a knockout fills 40% of it.', tile = (a, k, n, d) => `<button data-${a}="${k}">${n}<small>${d}</small></button>`;
 const GROUPS = { vs: { n: 'VS', d: 'One on one, one against two, two on two, free-for-all' }, royale: { n: 'BATTLE ROYALE', d: 'Eight or sixteen fighters: solo or duos' }, sandbox: { n: 'SANDBOX', d: MODES.sandbox.d } }, group = m => /^royale/.test(m) ? 'royale' : m === 'sandbox' ? m : 'vs'; const NAME = ['RENN', 'VOLKA', 'MIRU', 'TORREN', 'KESTREL', 'SUNNIVA', 'OBANE', 'DRAY', 'CASSEL', 'IMRA', 'FENWICK', 'YSOLDE', 'BRAM', 'TUNDE', 'ROSKA', 'LINDEN'], modeName = m => (group(m) === 'royale' ? 'BATTLE ROYALE ' : '') + NETMODES[m][0];
 export const DIFF = { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', brutal: 'MERCILESS' }; const FORM_OF = { easy: 0, normal: 1, hard: 2, brutal: 5 };
-const SET = { music: ['Music', 0, 1, .7], sfx: ['Effects', 0, 1, .8], mouse: ['Mouse speed', .3, 2.5, 1], touch: ['Touch speed', .3, 2.5, 1], stick: ['Stick speed', .3, 2.5, 1], invert: ['Stick up / down', 0, 1, 0, ['Normal', 'Inverted']], rumble: ['Vibration', 0, 1, 1, ['Off', 'On']], shake: ['Screen shake', 0, 1.4, 1], time: ['Time of day', 0, 3, 0, TIMES], ui: ['UI scale', .7, 1.5, 1], mini: ['Minimap', 0, 1, 1, ['Off', 'On']], gfx: ['Graphics', 0, 4, 0, ['Automatic', 'High', 'Medium', 'Low', 'Super low']], art: ['Art style', 0, 3, 3, STYLES], hair: ['Hair', 0, 1, 0, HAIRS] };
+const SET = { music: ['Music', 0, 1, .7], sfx: ['Effects', 0, 1, .8], mouse: ['Mouse speed', .3, 2.5, 1], touch: ['Touch speed', .3, 2.5, 1], stick: ['Stick speed', .3, 2.5, 1], invert: ['Stick up / down', 0, 1, 0, ['Normal', 'Inverted']], rumble: ['Vibration', 0, 1, 1, ['Off', 'On']], shake: ['Screen shake', 0, 1.4, 1], time: ['Time of day', 0, 3, 0, TIMES], ui: ['UI scale', .7, 1.5, 1], mini: ['Minimap', 0, 1, 1, ['Off', 'On']], gfx: ['Graphics', 0, 4, 0, ['Automatic', 'High', 'Medium', 'Low', 'Super low']], view: ['View distance', 0, 4, 0, ['Automatic', 'Unlimited', '500 m', '250 m', '120 m']], art: ['Art style', 0, 3, 3, STYLES], hair: ['Hair', 0, 1, 0, HAIRS] };
 let store = {}; try { store = JSON.parse(localStorage.wb || '{}'); } catch { } const save = () => { try { localStorage.wb = JSON.stringify(store); } catch { } };
 export class UI {
   constructor(G) {
@@ -45,7 +46,7 @@ export class UI {
     document.addEventListener('pointerlockchange', () => { const on = !!document.pointerLockElement; B.toggle('play', on || (G.split ? !G.views.some(v => v.src === 'kb') : this.free) && G.phase !== 'menu'); if (!on && !G.manual && !(G.split && !G.views.some(v => v.src === 'kb')) && !this.free) this.pause(); }); this.apply(); this.pick(this.mode, this.diff);
   }
   get free() { return B.contains('pad') || B.contains('touch'); } // played without the mouse, so nothing to lock
-  apply() { const s = this.G.set; setVol(s.music, s.sfx); this.G.quality?.(s.gfx); U.uStyle.value = s.art; document.documentElement.style.setProperty('--uis', s.ui); setHair(s.hair, this.G.fighters); document.querySelectorAll('[data-set]').forEach(i => { if (+i.value !== s[i.dataset.set]) i.value = s[i.dataset.set]; }); }
+  apply() { const s = this.G.set; setVol(s.music, s.sfx); this.G.quality?.(s.gfx); range.d = [s.gfx > 3 ? 500 : 1e9, 1e9, 1000, 500, 240][s.view]; /* two units are a meter */ U.uStyle.value = s.art; document.documentElement.style.setProperty('--uis', s.ui); setHair(s.hair, this.G.fighters); document.querySelectorAll('[data-set]').forEach(i => { if (+i.value !== s[i.dataset.set]) i.value = s[i.dataset.set]; }); }
   // ---- the title: VS, battle royale and sandbox, each with its own page. Online and split screen have the first two as tabs
   open(g) { if (group(this.mode) !== g) this.pick(g === 'vs' ? 'duel' : g, this.diff); if (g === 'sandbox') return this.play(); B.add('sub'); this.pick(this.mode, this.diff); $('#fgo').focus(); }
   subBack() { const g = group(this.mode); B.remove('sub'); $(`[data-group="${g}"]`).focus(); }
