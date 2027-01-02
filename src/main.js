@@ -312,14 +312,14 @@ G.sides = () => { G.flip = !G.flip; ui.sides(); if (G.split) { layout(); if (G.p
 const redraw = () => { if (!G.split || full) return; G.views.forEach((v, i) => on(v, () => look(0, 1e-6, !i))); }; // the paused picture moves with the players
 function setSplit(yes) {
   if (yes === G.split) return; G.split = yes; if (yes) { if (!views[1]) { const h = $('#hud').cloneNode(true); $('#hud').after(h); views.push(new View(1, h)); views[1].dom(); } G.views = views.slice(0, 2); for (const v of G.views) { v.half ||= new Post(renderer, [0, 64]); v.half.fine = post.fine; v.sun = null; } } else { G.views = [views[0]]; views[0].src = 'any'; views[0].post = post; light.all = false; if (views[1]) { views[1].hud.style.display = 'none'; views[1].me = null; } grass.mesh.visible = !planet.broken; grass2.mesh.visible = false; }
-  document.body.classList.toggle('split', yes); if (yes) light.quality(1024); else detail(ad.q || (post.fine ? 0 : 3)); layout(true);
+  document.body.classList.toggle('split', yes); if (yes) light.quality(ad.q > 3 ? 512 : 1024); else detail(ad.q || (post.fine ? 0 : 3)); layout(true);
 }
 G.setSplit = setSplit;
 G.tick = tick; G.drive = drive; G.control = d => control(d);
 // drop render resolution on slow GPUs, climb back when there is headroom. If a drop buys no speed the GPU was not the limit, so undo it
 const PRM = Math.min(devicePixelRatio, 1.5), ad = { pr: PRM, n: 0, t: 0, hold: 0, prev: 0, from: 0, back: 0, cpu: 0 };
-function detail(n) { for (const p of [post, ...views.map(v => v.half)]) if (p) p.fine = n < 3; light.quality(n < 3 && !G.split ? 2048 : 1024); grass.thin = grass2.thin = n > 2; grass.key = grass2.key = ''; }
-G.quality = n => { if (!post || n === ad.q) return; ad.q = n; detail(n); ad.pr = [PRM, PRM, Math.min(PRM, 1), Math.min(PRM, .75)][n]; ad.from = ad.cpu = ad.n = 0; ad.hold = 3; renderer.setPixelRatio(ad.pr); layout(true); }; // 0 automatic, 1 high, 2 medium, 3 low
+function detail(n) { for (const p of [post, ...views.map(v => v.half)]) if (p) p.fine = n < 3; light.low = n > 3; light.quality(n > 3 ? 512 : n < 3 && !G.split ? 2048 : 1024); grass.thin = grass2.thin = n > 2; grass.off = grass2.off = n > 3; grass.key = grass2.key = ''; }
+G.quality = n => { if (!post || n === ad.q) return; ad.q = n; detail(n); ad.pr = [PRM, PRM, Math.min(PRM, 1), Math.min(PRM, .75), Math.min(PRM, .45)][n]; ad.from = ad.cpu = ad.n = 0; ad.hold = 3; renderer.setPixelRatio(ad.pr); layout(true); }; // 0 automatic, 1 high, 2 medium, 3 low, 4 super low: no grass, rough shadows, under half the resolution
 function adapt(t) {
   if (G.set.gfx) return; if (t - ad.prev > 120) { ad.n = 0; ad.t = t; } ad.prev = t; if (t - ad.t < 1000) { ad.n++; return; }
   const f = G.fps = ad.n / (t - ad.t) * 1000; ad.n = 0; ad.t = t; ad.hold--; let p = ad.pr; if (ad.from && f < ad.from * 1.08) { p = ad.back; ad.cpu = 20; ad.hold = 0; ad.from = 0; } else if (ad.from = 0, ad.cpu > 0) ad.cpu--; else if (f < 48 && p < .85 && post.fine) { detail(3); ad.hold = 12; } else if (f < 48) { p = Math.max(.6, p * .85); ad.hold = 12; if (p < ad.pr) { ad.from = f; ad.back = ad.pr; } } else if (f > 57 && ad.hold < 0) p = Math.min(PRM, p * 1.1); if (Math.abs(p - ad.pr) > .01) { ad.pr = p; renderer.setPixelRatio(p); layout(true); }

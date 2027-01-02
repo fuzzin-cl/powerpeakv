@@ -33,7 +33,7 @@ export class Light {
     }
     this.aim(S, _t.copy(sun.c).sub(eye).normalize(), sp); const L = U.uSun.value; // up in space the light comes from where the sun really is
     this.n++; _x.set(0, 1, 0).cross(L).normalize(); _y.crossVectors(L, _x);
-    for (const { l, r, every } of this.sh) { if (this.n % every && this.n > 9 && !this.all) continue; const px = 2 * r / l.shadow.mapSize.x; _p.copy(eye).addScaledVector(look, r * .62); _p.addScaledVector(_x, Math.round(_p.dot(_x) / px) * px - _p.dot(_x)).addScaledVector(_y, Math.round(_p.dot(_y) / px) * px - _p.dot(_y)); l.target.position.copy(_p); l.position.copy(_p).addScaledVector(L, 760); l.target.updateMatrixWorld(); l.shadow.needsUpdate = true; }
+    for (const { l, r, every } of this.sh) { if (this.n % (this.low ? every * 4 : every) && this.n > 9 && (!this.all || this.low)) continue; const px = 2 * r / l.shadow.mapSize.x; _p.copy(eye).addScaledVector(look, r * .62); _p.addScaledVector(_x, Math.round(_p.dot(_x) / px) * px - _p.dot(_x)).addScaledVector(_y, Math.round(_p.dot(_y) / px) * px - _p.dot(_y)); l.target.position.copy(_p); l.position.copy(_p).addScaledVector(L, 760); l.target.updateMatrixWorld(); l.shadow.needsUpdate = true; }
   }
   aim(a, b, k) { const w = a.angleTo(b), o = U.uSun.value; if (w > 3.1 || w < 1e-4) return o.copy(k < .5 ? a : b); return o.copy(a).multiplyScalar(Math.sin((1 - k) * w)).addScaledVector(b, Math.sin(k * w)).normalize(); }
   // p: one end, q: other end (or none), r: reach, c: colour, k: strength
