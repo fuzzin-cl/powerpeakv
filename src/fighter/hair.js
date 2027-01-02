@@ -154,6 +154,7 @@ vec4 ribbon(float side,float t,float k){ vec4 q=modelViewMatrix*vec4(hP,1.); flo
   vec3 T=normalize(mat3(modelViewMatrix)*hT), S=cross(T,per?normalize(-q.xyz):vec3(0.,0.,1.)); S/=max(length(S),.05);
   float w=aP0.w*s*uWide*(1.1*pow(max(0.,1.-t),.55)+.03); if(per)w=max(w,-q.z*.0011/projectionMatrix[1][1]*(1.-.5*t)); q.xyz+=S*side*(w+k)+T*k*.7*step(.99,t); return q; }`;
 
+export const strands = { k: 1 }; // share of the strands that is drawn: a tenth in Graphics > Super low. Fewer are drawn wider
 export class Hair {
   // bone: head bone, uni: the model's palette / flash / glow uniforms
   constructor(bone, uni) {
@@ -172,10 +173,10 @@ glow=uGlow*.45; hdr=uGlow*.28*hi; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); g
     this.capMat = toon({ side: THREE.DoubleSide, uniforms: uni, fpars: 'uniform vec3 uPal[12]; uniform float uFlash,uGlow,uVeil;', color: 'if(uVeil>0.)discard; col=uPal[10]*vec3(.46,.42,.58); edge=0.; glow=uGlow*.45; if(uFlash>0.){ col=mix(col,vec3(1.),uFlash); glow=max(glow,uFlash); }' });
     this.group = new THREE.Group(); this.group.scale.setScalar(FIT); this.group.position.copy(ORIGIN).multiplyScalar(-FIT); bone.add(this.group);
     ready();
-    const g = build(pick('hairA')), wp = new V(), lod = (_, __, cam) => { const G = this.a.geometry, d = this.bone.getWorldPosition(wp).distanceTo(cam.position) * Math.tan(cam.fov * RAD / 2), k = Math.min(1, Math.max(.12, 5 / d)); G.instanceCount = Math.ceil(G.userData.n * k); wide.value = 1 / Math.sqrt(k); inkW.value = G.userData.ink; push.value = G.userData.push; clean.value = G.userData.clean; };
+    const g = build(pick('hairA')), wp = new V(), lod = (_, __, cam) => { const G = this.a.geometry, d = this.bone.getWorldPosition(wp).distanceTo(cam.position) * Math.tan(cam.fov * RAD / 2), k = Math.max(.05, strands.k * Math.min(1, Math.max(.12, 5 / d))); G.instanceCount = Math.ceil(G.userData.n * k); wide.value = 1 / Math.sqrt(k); inkW.value = G.userData.ink; push.value = G.userData.push; clean.value = G.userData.clean; };
     this.a = new THREE.Mesh(g, this.mat); this.o = new THREE.Mesh(g, this.ink); this.cap = new THREE.Mesh(cap(), this.capMat); for (const m of [this.a, this.o, this.cap]) { m.frustumCulled = false; this.group.add(m); }
     this.rim = new THREE.Mesh(g.userData.thin, halo); this.rim.frustumCulled = false; this.group.add(this.rim);
-    this.a.onBeforeRender = this.o.onBeforeRender = lod; this.a.castShadow = this.a.receiveShadow = this.cap.receiveShadow = true; this.a.customDepthMaterial = this.depth; this.a.onBeforeShadow = () => { const G = this.a.geometry; G.instanceCount = Math.ceil(G.userData.n * .3); wideS.value = 1.9; };
+    this.a.onBeforeRender = this.o.onBeforeRender = lod; this.a.castShadow = this.a.receiveShadow = this.cap.receiveShadow = true; this.a.customDepthMaterial = this.depth; this.a.onBeforeShadow = () => { const G = this.a.geometry; G.instanceCount = Math.ceil(G.userData.n * .3 * strands.k); wideS.value = 1.9 / Math.sqrt(strands.k); };
     this.L = new V(); this.S = new V(); this.last = null; this.rise = 0;
   }
   style(n) { this.name = n; const g = build(pick(n)); this.a.geometry = this.o.geometry = g; this.rim.geometry = g.userData.thin; this.u.uFlow.value = g.userData.flow; this.u.uOld.value = g.userData.old; }

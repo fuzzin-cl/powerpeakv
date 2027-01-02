@@ -7,6 +7,7 @@ import { Drift } from './world/drift.js';
 import { cityFrames, terrainMaterial, ocean, lava, sky, Field, natureMaterial, makeClouds, Grass } from './world/scenery.js';
 import { Cities } from './world/city.js';
 import { FX, orbMesh, discMesh, C } from './fx/effects.js';
+import { strands } from './fighter/hair.js';
 import { resetMagic, shotMesh, dropShot, isSpell, stepSpell, swat, swatLine, reflect, unseen } from './game/magic.js';
 import { loadFighter, FORMS, HIP } from './fighter/model.js';
 import { Fighter, TIERS, LONG } from './game/fighter.js';
@@ -318,7 +319,7 @@ G.setSplit = setSplit;
 G.tick = tick; G.drive = drive; G.control = d => control(d);
 // drop render resolution on slow GPUs, climb back when there is headroom. If a drop buys no speed the GPU was not the limit, so undo it
 const PRM = Math.min(devicePixelRatio, 1.5), ad = { pr: PRM, n: 0, t: 0, hold: 0, prev: 0, from: 0, back: 0, cpu: 0 };
-function detail(n) { for (const p of [post, ...views.map(v => v.half)]) if (p) p.fine = n < 3; light.low = n > 3; light.quality(n > 3 ? 512 : n < 3 && !G.split ? 2048 : 1024); grass.thin = grass2.thin = n > 2; grass.off = grass2.off = n > 3; grass.key = grass2.key = ''; }
+function detail(n) { strands.k = n > 3 ? .1 : 1; for (const p of [post, ...views.map(v => v.half)]) if (p) p.fine = n < 3; light.low = n > 3; light.quality(n > 3 ? 512 : n < 3 && !G.split ? 2048 : 1024); grass.thin = grass2.thin = n > 2; grass.off = grass2.off = n > 3; grass.key = grass2.key = ''; }
 G.quality = n => { if (!post || n === ad.q) return; ad.q = n; detail(n); ad.pr = [PRM, PRM, Math.min(PRM, 1), Math.min(PRM, .75), Math.min(PRM, .45)][n]; ad.from = ad.cpu = ad.n = 0; ad.hold = 3; renderer.setPixelRatio(ad.pr); layout(true); }; // 0 automatic, 1 high, 2 medium, 3 low, 4 super low: no grass, rough shadows, under half the resolution
 function adapt(t) {
   if (G.set.gfx) return; if (t - ad.prev > 120) { ad.n = 0; ad.t = t; } ad.prev = t; if (t - ad.t < 1000) { ad.n++; return; }
