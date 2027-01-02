@@ -14,13 +14,15 @@ import { upAt, height, sunGap, EDGE } from '../world/gravity.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _c = new V(), level = (v, u) => v.addScaledVector(u, -v.dot(u)), REACH = 3.9;
 const FREE = 1.5, MORE = 2.3, ROUND = 2.6, DRAIN = 12; // seconds of steering before the first round, extra seconds for winning one, longest round, energy a second
 export const SPEED = [70, 140, 230, 300, 380, 460]; // flat out, per form
-const TUNNEL = [4.6, 6.5, 9, 12.5, 17, 20], DRAG = [.04, .03, .018, .0118, .0082, .0062]; // tunnel radius; speed somebody thrown loses per meter of rock
+const DRAG = [.04, .03, .018, .0118, .0082, .0062]; // speed somebody thrown loses per meter of rock
 const human = f => !f.G.ais.some(x => x.f === f);
-const bore = (P, at, dir, r, ah) => { if (at.length() - ah < CORE_R + 25) r /= .38; P.capsule(at.clone(), _a.copy(at).addScaledVector(dir, ah).clone(), r); }; // the core only gives way to bigger cuts
-// Somebody hits the ground at q, n pointing out of it: the faster, the bigger the crater. A wide bowl rather than a pit, so that those who cannot fly get out
-export const craterR = sp => Math.min(140, 10 + sp * .24);
+// How wide a tunnel somebody leaves in the rock, per form: flying through it themselves, or knocked or carried through it by that form. The harder they were hit (sp: how fast they go), the wider
+const OWN = [6, 9, 14, 21, 30, 42], HIT = [5, 9, 15, 24, 36, 52]; export const tunnelR = (tier, sp, own) => own ? OWN[tier] : HIT[tier] * (.7 + Math.min(.7, sp / 700));
+export const bore = (P, at, dir, r, ah) => { if (at.length() - ah < CORE_R + 25) r = Math.max(r, Math.min(r, 26) / .38); P.capsule(at.clone(), _a.copy(at).addScaledVector(dir, ah).clone(), r); }; // the core only gives way to bigger cuts
+// Somebody hits the ground at q, n pointing out of it: the faster, and the higher the form behind it, the bigger the crater. A wide bowl rather than a pit, so that those who cannot fly get out
+const craterR = (sp, tier) => Math.min(200, (10 + sp * .24) * [.9, 1, 1.15, 1.35, 1.6, 1.9][tier]);
 export function crater(G, q, n, sp, by) {
-  const r = craterR(sp); q = q.clone(); n = n.clone(); G.planet.sphere(_a.copy(q).addScaledVector(n, r * .4), r); G.cities.blast(q, r * .8, r * 2); G.cities.wake(q, r * 1.4); G.nature(q, r * 1.25);
+  const r = craterR(sp, by.tier); q = q.clone(); n = n.clone(); G.planet.sphere(_a.copy(q).addScaledVector(n, r * .4), r); G.cities.blast(q, r * .8, r * 2); G.cities.wake(q, r * 1.4); G.nature(q, r * 1.25);
   G.fx.groundRing(q, r * 4 + 14, .9); G.fx.dust(q, r * .5 + 3, 12, n); G.fx.rubble(q, n, r * .45 + 2, 20, 36 + r * .8); G.fx.shell(q, r * 1.8, by.col, .45); if (r > 40) G.fx.heat(q, r * .7); G.shake(Math.min(1.2, .5 + r * .008), false, q, 160 + r * 3); sfx('boom', Math.min(1, r / 80), q);
 }
 export class Grab extends Clash {
@@ -46,14 +48,14 @@ export class Grab extends Clash {
     const ai = G.ais.find(x => x.f === a), u = upAt(this.at).clone(), want = ai ? this.pilot(ai, u) : _b.copy(a.eye?.look || a.aim).clone(), I = a.in, top = SPEED[a.tier] * (this.dug > 0 ? .62 : 1), brake = !ai && I.move.dot(want) < -.3;
     if (!a.flies && want.dot(u) > -.05) { const g = P.raycast(this.at, _a.copy(u).negate(), 60); if (g < 0 || g > 20) level(want, u).addScaledVector(u, -.25); } // Base can only leap with them
     this.dir.lerp(want.normalize(), 1 - Math.exp(-(6 - a.tier * .4) * dt)); if (this.dir.lengthSq() < .01) this.dir.copy(want); this.dir.normalize(); this.sp += ((brake ? 10 : top * (ai || I.dash ? 1 : .55)) - this.sp) * (1 - Math.exp(-(brake ? 5 : 2.4) * dt));
-    this.dug -= dt; this.crashT -= dt; this.wallT -= dt; const was = this.dug > 0, go = this.sp * dt, n = Math.min(16, Math.ceil(go / 2) || 1), r = TUNNEL[a.tier];
+    this.dug -= dt; this.crashT -= dt; this.wallT -= dt; const was = this.dug > 0, go = this.sp * dt, n = Math.min(16, Math.ceil(go / 2) || 1), r = tunnelR(a.tier, this.sp);
     for (let i = 0; i < n; i++) {
       this.at.addScaledVector(this.dir, go / n); if (this.at.length() > EDGE) this.at.setLength(EDGE); this.cut -= go / n; const s = P.solid(this.at); if (s < -1.5 && !(this.dug > 0 && this.cut <= 0 && P.solid(_a.copy(this.at).addScaledVector(this.dir, r)) > -2)) continue;
       if (this.dug <= 0) { P.normal(this.at, _c); if (this.dir.dot(_c) > -.25 || this.sp < 30) { this.at.addScaledVector(_c, Math.min(3, s + 1.6)); this.scrape = true; continue; } if (this.crashT <= 0) this.crash(_c.clone()); if (b.hp <= 0) { this.end(); return true; } }
       if (this.cut <= 0) { this.cut = r * .7; bore(P, this.at, this.dir, r, r * .9 + this.sp * .05); } this.dug = .25;
     }
     if (this.dug > 0) { this.harm((26 + this.sp * .22) * dt); G.shake(.25 + a.tier * .06, true, this.at, 160); if (Math.random() < dt * 30) G.fx.spark(b.p, 5, 40 + this.sp * .2, C.yel, .3, _b.copy(this.dir).negate()); if ((this.ht -= dt) <= 0) { this.ht = .14; G.fx.rubble(b.p, _b.copy(this.dir).negate(), r * .5, 5, 30 + this.sp * .15); sfx('hit', 0, b.p); } }
-    else if (was) { G.fx.ring(this.at, r * 2.4, this.dir, C.whi, .4); G.fx.dust(this.at, r, 10, u); G.fx.rubble(this.at, this.dir, r * .7, 18, 50 + this.sp * .15); sfx('boom', .4, this.at); } // out the other side
+    else if (was) { G.fx.ring(this.at, r * 2, this.dir, C.whi, .4); G.fx.dust(this.at, r, 10, u); G.fx.rubble(this.at, this.dir, r * .7, 18, 50 + this.sp * .15); sfx('boom', .4, this.at); } // out the other side
     if (this.scrape) { this.scrape = false; if (this.sp > 40) { this.harm(26 * dt); if (Math.random() < dt * 25) { G.fx.spark(b.p, 4, 34, C.yel, .25, u); G.fx.dust(this.at, 2, 2, u); } } }
     const w = this.dug <= 0 && this.wallT <= 0 && this.sp > 34 && G.cities.hit(this.at, 2); if (w) { this.wallT = .1; this.harm(14 + this.sp * .1); const s = G.cities.take(w); if (s) G.cities.shatter(Object.assign(s, { gen: 1 }), s.parts, 8, _c.copy(this.at).addScaledVector(this.dir, -6).clone(), 26 + a.tier * 9); G.fx.star(this.at, 5, C.whi, .2); G.fx.rubble(this.at, this.dir, 5, 12, 36); G.shake(.4, false, this.at, 160); sfx('boom', .3, this.at); this.sp *= .88; }
     if (sunGap(this.at) < 100) this.harm(90 * dt); if (b.hp <= 0 || !a.act || !b.act) { this.end(); return true; }

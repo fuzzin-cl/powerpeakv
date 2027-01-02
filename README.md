@@ -41,6 +41,8 @@ Every match starts on foot in the arena: a flat white tile square, 240 m a side,
 
 Base has no aura of any kind. Every form from Awakened on has an outline aura that is always lit. Its thickness follows the ki bar, and a full bar makes it flare, with energy streaming up through it and lightning crackling in it. It goes out while someone is invisible or hiding among after images.
 
+The higher the form, the more of the planet goes: tunnels flown through rock, or made by somebody knocked, thrown or carried through it, get wider with every form, and the harder the hit the wider still (`tunnelR` in `grab.js`). Impact craters grow the same way (`craterR`).
+
 Basic attacks are slowest in Base (70%) and speed up with each form to full speed at Supergod (`PACE`). Legendary is the biggest step up, in attack speed and in movement.
 
 The numbers are in `TIERS` in `fighter.js`; `ground: true` keeps a form on foot. Once the planet has broken apart, or deep down a shaft, everyone floats.
