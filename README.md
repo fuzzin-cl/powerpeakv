@@ -98,7 +98,7 @@ Controllers also work alone, online and in the menus: sticks move and look, A up
 ![Split screen](screenshots/split-1-broken-planet.jpg)
 
 ## Online
-Online opens the lobby: open games on the left; on the right, create a public game (listed for everyone) or a private one (only with the link or five-letter code), and a box for a code. The host can switch between public and private at any time. In every mode except Players only the host can start alone against the computer.
+Online opens the lobby: open games on the left; on the right, create a public game (listed for everyone) or a private one (only with the link or five-letter code), and a box for a code. The host can switch between public and private at any time. In every mode except Players only the host can start alone against the computer. In duos the lobby shows the pairs: pick an empty place to move there, or another player's to ask for a swap, which happens once they pick you back. Places nobody takes go to the computer.
 
 While a public game is being fought, a light flashes at the top right of the title, pause and result screens. It opens the lobby, where you take over one of that fight's computer fighters. Once the planet starts breaking up nobody new gets in until the next fight. When a player leaves, the computer takes their fighter back.
 
